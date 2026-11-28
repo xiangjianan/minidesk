@@ -753,13 +753,6 @@ function handleListClick(event: MouseEvent, period: TodoPeriod): void {
  * aria-hidden + inert 隐藏——直接新增会把空提醒塞进看不见的列表里，
  * 且 createTodo 的 nextTick 聚焦对 inert 输入框静默失败。
  */
-function handleTodoHeadingClick(event: MouseEvent, list: TodoListConfig): void {
-  const target = event.target as HTMLElement | null;
-  if (target?.closest("button, input, textarea, .todo-heading-actions")) return;
-  event.stopPropagation();
-  emit("toggleListCollapsed", list.id, !list.collapsed);
-}
-
 function handleHeadingAddClick(list: TodoListConfig): void {
   if (list.collapsed) emit("toggleListCollapsed", list.id, false);
   emit("create", list.id);
@@ -2357,7 +2350,6 @@ onUnmounted(() => focusRegionAnimation?.cancel());
           class="todo-heading"
           :class="{ 'is-sort-drop-target': list.collapsed && dragHoverListId === list.id }"
           :draggable="!isListTitleEditing(list.id)"
-          @click="handleTodoHeadingClick($event, list)"
           @contextmenu="openHeadingActions($event, list.id)"
           @dragstart="handleListDragStart($event, list.id)"
           @dragend="draggedListId = null"

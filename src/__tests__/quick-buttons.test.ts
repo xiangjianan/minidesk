@@ -1515,7 +1515,7 @@ describe("QuickButtons", () => {
     wrapper.unmount();
   });
 
-  it("toggles collapse on heading click and does not rename inline on double-clicking its heading", async () => {
+  it("toggles collapse only from the collapse icon and does not rename inline on double-clicking its heading", async () => {
     const wrapper = mountQuickButtons({
       tags: [{ id: "tag-work", title: "工作" }],
       buttons: [{ id: "b1", title: "Btn", value: "v", type: "link", tagId: "tag-work", hidden: false }],
@@ -1524,8 +1524,11 @@ describe("QuickButtons", () => {
     await wrapper.get(".quick-tag-heading").trigger("click");
     await wrapper.get(".quick-tag-heading").trigger("dblclick");
     expect(wrapper.find(".quick-tag-title-input").exists()).toBe(false);
-    expect(wrapper.emitted("toggleTagCollapsed")).toEqual([["tag-work"]]);
+    expect(wrapper.emitted("toggleTagCollapsed")).toBeUndefined();
     expect(wrapper.emitted("saveTag")).toBeUndefined();
+
+    await wrapper.get(".quick-tag-collapse-button").trigger("click");
+    expect(wrapper.emitted("toggleTagCollapsed")).toEqual([["tag-work"]]);
     wrapper.unmount();
   });
 

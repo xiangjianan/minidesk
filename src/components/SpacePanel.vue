@@ -16,7 +16,7 @@ import {
   CircleHelp as HelpCircleOutline,
   Ellipsis,
   Smartphone,
-  ChevronRight,
+  ChevronDown as ChevronDownOutline,
   Maximize2,
   Minimize2,
   Pin,
@@ -28,6 +28,7 @@ import {
 import type { DropdownOption } from "naive-ui";
 import type { AppLanguage, GuideKey, LineItem, WorkspaceMoveTarget, WorkspaceSpace } from "../types";
 import { getUiText } from "../state/i18n";
+import { nextQuickColor } from "../state/quickColors";
 import { createExclusiveContextMenu } from "../utils/contextMenu";
 import { renderIcon, CopyActionIcon as CopyOutline, PasteActionIcon as ClipboardOutline } from "../utils/dropdownIcons";
 import { buildCardColorMenuOption, parseCardColorMenuKey } from "../utils/cardColorMenu";
@@ -48,6 +49,7 @@ interface TextPanelExpose {
 
 const SPACE_MULTI_COLUMN_THRESHOLD = 600;
 const SPACE_COLUMN_TARGET_WIDTH = 300;
+const COLLAPSE_ANIMATION_MS = 260;
 
 const props = withDefaults(defineProps<{
   spaces: WorkspaceSpace[];
@@ -67,7 +69,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
   activate: [id: string];
-  create: [];
+  create: [title?: string, backgroundColor?: string | null];
   rename: [id: string, title: string];
   editDone: [id: string];
   update: [id: string, lines: LineItem[]];
@@ -87,7 +89,10 @@ const emit = defineEmits<{
 }>();
 
 const panelRef = ref<HTMLElement | null>(null);
-const renameDialogRef = ref<{ open: (id: string, currentTitle: string) => Promise<void> } | null>(null);
+const renameDialogRef = ref<{
+  openCreate: (defaultColor?: string | null) => Promise<void>;
+  openRename: (id: string, currentTitle: string, currentColor?: string) => Promise<void>;
+} | null>(null);
 const renameDialogOpen = ref(false);
 const draggedSpaceId = ref<string | null>(null);
 const todoDropHover = ref(false);
@@ -96,6 +101,8 @@ const focusedSpaceId = ref<string | null>(null);
 const menu = ref<{ x: number; y: number; spaceId: string; anchor?: HTMLElement; cardMenu?: boolean } | null>(null);
 const smartPastePending = ref(false);
 const measuredColumnCount = ref(1);
+const closingSpaceIds = ref<Set<string>>(new Set());
+const closingTimers = new Map<string, number>();
 let measuredPanelWidth = 0;
 let panelResizeObserver: ResizeObserver | undefined;
 let disposePointerSort: (() => void) | undefined;
@@ -170,6 +177,32 @@ function isSpaceCollapsed(space: WorkspaceSpace): boolean {
   return space.collapsed !== false;
 }
 
+function markCardClosing(id: string): void {
+  const prev = closingTimers.get(id);
+  if (prev !== undefined) window.clearTimeout(prev);
+  closingSpaceIds.value = new Set([...closingSpaceIds.value, id]);
+  const timer = window.setTimeout(() => {
+    closingTimers.delete(id);
+    const next = new Set(closingSpaceIds.value);
+    next.delete(id);
+    closingSpaceIds.value = next;
+  }, COLLAPSE_ANIMATION_MS);
+  closingTimers.set(id, timer);
+}
+
+function clearCardClosing(id: string): void {
+  const prev = closingTimers.get(id);
+  if (prev !== undefined) {
+    window.clearTimeout(prev);
+    closingTimers.delete(id);
+  }
+  if (closingSpaceIds.value.has(id)) {
+    const next = new Set(closingSpaceIds.value);
+    next.delete(id);
+    closingSpaceIds.value = next;
+  }
+}
+
 function getSpace(id: string): WorkspaceSpace | undefined {
   return props.spaces.find((space) => space.id === id);
 }
@@ -208,9 +241,18 @@ function refreshColumnCount(): void {
   if (count !== measuredColumnCount.value) measuredColumnCount.value = count;
 }
 
-watch(() => props.spaces, (nextSpaces) => {
+watch(() => props.spaces, (nextSpaces, prevSpaces) => {
   if (focusedSpaceId.value && !nextSpaces.some((space) => space.id === focusedSpaceId.value)) {
     focusedSpaceId.value = null;
+  }
+  if (prevSpaces) {
+    const prevCollapsed = new Map(prevSpaces.map((space) => [space.id, isSpaceCollapsed(space)]));
+    for (const space of nextSpaces) {
+      const wasCollapsed = prevCollapsed.get(space.id);
+      const nowCollapsed = isSpaceCollapsed(space);
+      if (wasCollapsed === false && nowCollapsed) markCardClosing(space.id);
+      else if (!nowCollapsed) clearCardClosing(space.id);
+    }
   }
   refreshColumnCount();
 }, { deep: false });
@@ -246,6 +288,8 @@ onUnmounted(() => {
   disposePointerSort = undefined;
   panelResizeObserver?.disconnect();
   panelResizeObserver = undefined;
+  for (const timer of closingTimers.values()) window.clearTimeout(timer);
+  closingTimers.clear();
 });
 
 function buildSpaceMoveOptions(): DropdownOption[] {
@@ -326,6 +370,7 @@ async function runPasteOnSpace(spaceId: string, mode: "paste" | "smart-paste"): 
   const space = getSpace(spaceId);
   if (!space) return;
   if (!focusedSpaceId.value && isSpaceCollapsed(space)) {
+    clearCardClosing(spaceId);
     emit("toggleCollapse", spaceId, false);
     await nextTick();
   }
@@ -369,6 +414,8 @@ function toggleCardCollapse(space: WorkspaceSpace, focusAfterExpand = false): vo
   closeMenu();
   exclusiveMenu.notifyOpen();
   const nextCollapsed = !isSpaceCollapsed(space);
+  if (nextCollapsed) markCardClosing(space.id);
+  else clearCardClosing(space.id);
   emit("activate", space.id);
   emit("toggleCollapse", space.id, nextCollapsed);
   if (!nextCollapsed && focusAfterExpand) {
@@ -380,6 +427,7 @@ function toggleCardCollapse(space: WorkspaceSpace, focusAfterExpand = false): vo
 
 function expandAndFocusCard(space: WorkspaceSpace): void {
   closeMenu();
+  clearCardClosing(space.id);
   emit("activate", space.id);
   if (isSpaceCollapsed(space)) {
     emit("toggleCollapse", space.id, false);
@@ -389,12 +437,18 @@ function expandAndFocusCard(space: WorkspaceSpace): void {
   });
 }
 
+function openCreateDialog(): void {
+  closeMenu();
+  renameDialogOpen.value = true;
+  void renameDialogRef.value?.openCreate(nextQuickColor(props.spaces));
+}
+
 function openRenameDialog(id: string): void {
   const space = getSpace(id);
   if (!space) return;
   closeMenu();
   renameDialogOpen.value = true;
-  void renameDialogRef.value?.open(space.id, space.title);
+  void renameDialogRef.value?.openRename(space.id, space.title, space.backgroundColor);
 }
 
 watch(
@@ -407,21 +461,26 @@ watch(
   { immediate: true },
 );
 
-function handleRenameConfirm(id: string, title: string): void {
-  const shouldFocusEditor = props.editSpaceId === id;
+function handleDialogConfirm(payload: { id?: string; title: string; backgroundColor: string | null }): void {
   renameDialogOpen.value = false;
-  emit("rename", id, title);
-  emit("editDone", id);
+  if (!payload.id) {
+    focusedSpaceId.value = null;
+    emit("create", payload.title, payload.backgroundColor);
+    return;
+  }
+  const shouldFocusEditor = props.editSpaceId === payload.id;
+  emit("rename", payload.id, payload.title);
+  emit("editDone", payload.id);
   if (shouldFocusEditor) {
     void nextTick(() => {
-      getTextPanel(id)?.focusEditor();
+      getTextPanel(payload.id!)?.focusEditor();
     });
   }
 }
 
-function handleRenameCancel(id: string): void {
+function handleDialogCancel(id?: string): void {
   renameDialogOpen.value = false;
-  emit("editDone", id);
+  if (id) emit("editDone", id);
 }
 
 function openCardMenu(event: MouseEvent, id: string, anchorButton?: HTMLElement): void {
@@ -475,12 +534,19 @@ function handleMenuSelect(key: string): void {
   if (key === "color" || key === "max-columns" || key === "move-space") return;
   closeMenu();
   if (key === "create") {
-    focusedSpaceId.value = null;
-    emit("create");
+    openCreateDialog();
     return;
   }
   if (key === "toggle-all-collapsed") {
-    emit("toggleAllCollapsed", !allCollapsed.value);
+    const nextCollapsed = !allCollapsed.value;
+    if (nextCollapsed) {
+      for (const space of props.spaces) {
+        if (!isSpaceCollapsed(space)) markCardClosing(space.id);
+      }
+    } else {
+      for (const space of props.spaces) clearCardClosing(space.id);
+    }
+    emit("toggleAllCollapsed", nextCollapsed);
     return;
   }
   if (key.startsWith("max-columns:")) {
@@ -594,6 +660,7 @@ function handleCardDrop(event: DragEvent, id: string): void {
   if (todoPayload) {
     event.preventDefault();
     event.stopPropagation();
+    clearCardClosing(id);
     emit("dropTodo", todoPayload, id);
     void nextTick(() => getTextPanel(id)?.scrollToEnd());
     return;
@@ -604,6 +671,7 @@ function handleCardDrop(event: DragEvent, id: string): void {
   if (!text?.trim() || !space) return;
   event.preventDefault();
   event.stopPropagation();
+  clearCardClosing(id);
   emit("update", id, appendContinuingListFormat(space.lines, text));
   if (isSpaceCollapsed(space)) emit("toggleCollapse", id, false);
 }
@@ -642,16 +710,11 @@ function handlePanelTodoDrop(event: DragEvent): void {
   event.preventDefault();
   event.stopPropagation();
   const targetId = focusedSpaceId.value ?? activeSpace.value?.id;
+  if (targetId) clearCardClosing(targetId);
   emit("dropTodo", payload, targetId);
   if (targetId) {
     void nextTick(() => getTextPanel(targetId)?.scrollToEnd());
   }
-}
-
-function handleHeaderPaste(): void {
-  const targetId = activeSpace.value?.id;
-  if (!targetId) return;
-  void runPasteOnSpace(targetId, "paste");
 }
 </script>
 
@@ -674,20 +737,9 @@ function handleHeaderPaste(): void {
           type="button"
           :aria-label="uiText.space.add"
           :title="uiText.space.add"
-          @click.stop="focusedSpaceId = null; emit('create')"
+          @click.stop="openCreateDialog"
         >
           <NIcon :component="AddOutline" />
-        </button>
-        <button
-          v-if="activeSpace"
-          class="icon-button desk-paste-button"
-          type="button"
-          :aria-label="uiText.common.paste"
-          :title="uiText.common.paste"
-          @mousedown.prevent
-          @click.stop="handleHeaderPaste"
-        >
-          <NIcon :component="ClipboardOutline" />
         </button>
         <button
           class="icon-button"
@@ -851,15 +903,20 @@ function handleHeaderPaste(): void {
                 class="space-card-head"
                 :data-space-tab-id="space.id"
                 draggable="true"
-                :aria-expanded="!isSpaceCollapsed(space)"
-                @click="toggleCardCollapse(space)"
                 @contextmenu.stop.prevent="openCardMenu($event, space.id)"
                 @dragstart="handleCardDragStart($event, space.id)"
                 @dragend="handleCardDragEnd"
               >
-                <span class="space-card-chevron" aria-hidden="true">
-                  <NIcon :component="ChevronRight" />
-                </span>
+                <button
+                  type="button"
+                  class="space-collapse-button icon-button"
+                  :class="{ 'is-collapsed': isSpaceCollapsed(space) }"
+                  :aria-label="isSpaceCollapsed(space) ? uiText.space.expandCard : uiText.space.collapseCard"
+                  :aria-expanded="!isSpaceCollapsed(space)"
+                  @click.stop="toggleCardCollapse(space)"
+                >
+                  <NIcon :component="ChevronDownOutline" />
+                </button>
 
                 <span class="space-card-dot" aria-hidden="true" />
 
@@ -929,41 +986,48 @@ function handleHeaderPaste(): void {
                 </div>
               </div>
 
-              <div
-                v-if="isSpaceCollapsed(space)"
-                class="space-card-preview"
-                :class="{ 'is-empty': !getSpacePreview(space) }"
-                @click="expandAndFocusCard(space)"
-              >
-                {{ getSpacePreview(space) || uiText.space.emptyPreview }}
+              <div class="space-card-preview-shell">
+                <div class="space-card-preview-clip">
+                  <div
+                    class="space-card-preview"
+                    :class="{ 'is-empty': !getSpacePreview(space) }"
+                    @click="expandAndFocusCard(space)"
+                  >
+                    {{ getSpacePreview(space) || uiText.space.emptyPreview }}
+                  </div>
+                </div>
               </div>
 
-              <div
-                v-else
-                class="space-card-body"
-                :style="{ '--space-card-editor-height': getCardEditorHeight(space) }"
-                @pointerdown="space.id !== activeSpaceId && emit('activate', space.id)"
-              >
-                <TextPanel
-                  :ref="(el) => setTextPanelRef(space.id, el)"
-                  :key="space.id"
-                  class="space-text-panel"
-                  :title-id="`space-${space.id}-title`"
-                  :title="space.title"
-                  :lines="space.lines"
-                  :placeholder="uiText.desk.notesEmpty"
-                  :language="props.language"
-                  hide-header
-                  delegate-blank-context-menu
-                  @title-update="(_titleId, title) => handleRename(space.id, title)"
-                  @update="(lines) => handleUpdate(space.id, lines)"
-                  @focus="emit('activate', space.id); emit('focus', 'workspace', $event)"
-                  @guide="(anchor, immediate) => emit('guide', 'workspace', anchor, immediate)"
-                  @blank-context-menu="openHeaderMenu"
-                  :polish="props.polish"
-                  @polish-message="(phase, message, anchor) => emit('polishMessage', phase, message, anchor)"
-                  @blur="emit('blur')"
-                />
+              <div class="space-card-body-shell">
+                <div class="space-card-body-clip">
+                  <div
+                    v-if="!isSpaceCollapsed(space) || closingSpaceIds.has(space.id)"
+                    class="space-card-body"
+                    :style="{ '--space-card-editor-height': getCardEditorHeight(space) }"
+                    @pointerdown="space.id !== activeSpaceId && emit('activate', space.id)"
+                  >
+                    <TextPanel
+                      :ref="(el) => setTextPanelRef(space.id, el)"
+                      :key="space.id"
+                      class="space-text-panel"
+                      :title-id="`space-${space.id}-title`"
+                      :title="space.title"
+                      :lines="space.lines"
+                      :placeholder="uiText.desk.notesEmpty"
+                      :language="props.language"
+                      hide-header
+                      delegate-blank-context-menu
+                      @title-update="(_titleId, title) => handleRename(space.id, title)"
+                      @update="(lines) => handleUpdate(space.id, lines)"
+                      @focus="emit('activate', space.id); emit('focus', 'workspace', $event)"
+                      @guide="(anchor, immediate) => emit('guide', 'workspace', anchor, immediate)"
+                      @blank-context-menu="openHeaderMenu"
+                      :polish="props.polish"
+                      @polish-message="(phase, message, anchor) => emit('polishMessage', phase, message, anchor)"
+                      @blur="emit('blur')"
+                    />
+                  </div>
+                </div>
               </div>
             </article>
           </div>
@@ -974,8 +1038,8 @@ function handleHeaderPaste(): void {
     <SpaceRenameDialog
       ref="renameDialogRef"
       :language="props.language"
-      @confirm="handleRenameConfirm"
-      @cancel="handleRenameCancel"
+      @confirm="handleDialogConfirm"
+      @cancel="handleDialogCancel"
     />
 
     <ContextMenu

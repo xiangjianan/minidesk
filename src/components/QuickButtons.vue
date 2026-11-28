@@ -381,13 +381,6 @@ function setInlineRenameInput(el: Element | ComponentPublicInstance | null): voi
   inlineRenameInput = el instanceof HTMLInputElement ? el : null;
 }
 
-function handleTagHeadingClick(event: MouseEvent, group: QuickButtonGroup): void {
-  if (group.id === QUICK_BUTTON_EMPTY_GROUP_ID) return;
-  const target = event.target as HTMLElement | null;
-  if (target?.closest("button, input, textarea")) return;
-  emit("toggleTagCollapsed", group.id);
-}
-
 function startInlineTagRename(groupId: string, groupTitle: string): void {
   if (!isRealTagGroup(groupId)) return;
   editingTagId.value = groupId;
@@ -984,7 +977,6 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
             class="quick-tag-heading"
             :class="{ 'is-dragging': draggingTagId === group.id, 'is-static': !group.reorderable, 'is-editing': editingTagId === group.id, 'is-sort-drop-target': group.collapsed && dragHoverGroupId === group.id }"
             :draggable="group.reorderable && editingTagId !== group.id"
-            @click="handleTagHeadingClick($event, group)"
             @contextmenu="openTagMenu($event, group.id)"
             @dragstart="group.reorderable && editingTagId !== group.id && handleTagDragStart($event, group.id)"
             @dragover="handleTagDragOver($event, group.id)"

@@ -1011,17 +1011,21 @@ function activateSpace(id: string): void {
   persistNow();
 }
 
-function createSpace(): void {
+function createSpace(title?: string, backgroundColor?: string | null): void {
   const id = createId();
+  const resolvedTitle = title ? limitTitle(title) : nextSpaceTitle();
+  const resolvedColor = backgroundColor === undefined
+    ? nextQuickColor(activeWorkspace.value.spaces)
+    : (backgroundColor ? normalizeQuickColor(backgroundColor) : undefined);
   activeWorkspace.value.spaces.push({
     id,
-    title: nextSpaceTitle(),
+    title: resolvedTitle || nextSpaceTitle(),
     lines: [],
-    backgroundColor: nextQuickColor(activeWorkspace.value.spaces),
+    ...(resolvedColor ? { backgroundColor: resolvedColor } : {}),
     collapsed: false,
   });
   activeWorkspace.value.activeSpaceId = id;
-  pendingEditSpaceId.value = id;
+  if (!title) pendingEditSpaceId.value = id;
   syncLegacySpaceLines();
   persistNow();
 }
@@ -3766,7 +3770,7 @@ function shouldSkipGlobalUndo(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
   if (target.closest(".image-editor")) return true;
-  if (target.closest(".title-edit-input, .space-tab-edit-input, .todo-list-create-input, .gif-theme-custom-dialog")) return true;
+  if (target.closest(".title-edit-input, .space-tab-edit-input, .space-rename-input, .todo-list-create-input, .gif-theme-custom-dialog")) return true;
   if (target instanceof HTMLTextAreaElement && target.closest(".text-panel")) return true;
   return false;
 }

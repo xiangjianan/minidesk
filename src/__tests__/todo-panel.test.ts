@@ -790,7 +790,7 @@ describe("TodoPanel", () => {
     wrapper.unmount();
   });
 
-  it("toggles collapse when clicking or double-clicking a list heading instead of inline renaming", async () => {
+  it("toggles collapse only from the collapse icon and does not inline-rename when double-clicking a list heading", async () => {
     const wrapper = mount(TodoPanel, {
       props: {
         todoLists: defaultTodoLists,
@@ -812,8 +812,11 @@ describe("TodoPanel", () => {
     await wrapper.get('.todo-section[data-list-id="morning"] .editable-title').trigger("dblclick");
 
     expect(wrapper.find('.todo-section[data-list-id="morning"] .title-edit-input').exists()).toBe(false);
-    expect(wrapper.emitted("toggleListCollapsed")?.[0]).toEqual(["morning", true]);
+    expect(wrapper.emitted("toggleListCollapsed")).toBeUndefined();
     expect(wrapper.emitted("updateListTitle")).toBeUndefined();
+
+    await wrapper.get('.todo-section[data-list-id="morning"] .todo-collapse-button').trigger("click");
+    expect(wrapper.emitted("toggleListCollapsed")?.[0]).toEqual(["morning", true]);
   });
 
   it("opens the shared list menu from a reminder group title and edits the title", async () => {
