@@ -63,20 +63,21 @@ function mountSpacePanel(
 }
 
 describe("SpacePanel", () => {
-  it("renders all notebooks collapsed by default on first load and shows 1-line previews", () => {
+  it("expands the first notebook by default on first load, collapses subsequent ones, and hides line counts", () => {
     const wrapper = mountSpacePanel([
       { id: "a", title: "常用命令", lines: [{ text: "npm run dev", indent: 0 }, { text: "npm test", indent: 0 }], backgroundColor: "#22c55e" },
-      { id: "b", title: "空白笔记", lines: [] },
+      { id: "b", title: "空白笔记", lines: [{ text: "line 1", indent: 0 }, { text: "line 2", indent: 0 }] },
     ]);
 
     const cards = wrapper.findAll(".space-card");
     expect(cards).toHaveLength(2);
-    expect(cards.every((card) => card.classes().includes("is-collapsed"))).toBe(true);
-    expect(wrapper.findAll("textarea")).toHaveLength(0);
-    expect(cards[0].get(".space-card-preview").text()).toBe("npm run dev · npm test");
+    expect(cards[0].classes()).not.toContain("is-collapsed");
+    expect(cards[1].classes()).toContain("is-collapsed");
+    expect(wrapper.findAll("textarea")).toHaveLength(1);
     expect(cards[0].classes()).toContain("has-card-color");
     expect(cards[0].attributes("style")).toContain("--space-card-color: #22c55e");
-    expect(cards[1].get(".space-card-preview").text()).toBe("空白记事本");
+    expect(cards[1].get(".space-card-preview").text()).toBe("line 1 · line 2");
+    expect(wrapper.find(".space-card-line-count").exists()).toBe(false);
     wrapper.unmount();
   });
 
@@ -101,7 +102,7 @@ describe("SpacePanel", () => {
 
   it("expands a collapsed card from the left collapse button or preview, not by clicking the title", async () => {
     const wrapper = mountSpacePanel([
-      { id: "a", title: "A", lines: [{ text: "hello", indent: 0 }] },
+      { id: "a", title: "A", lines: [{ text: "hello", indent: 0 }], collapsed: true },
     ]);
 
     await wrapper.get(".space-card-head").trigger("click");
@@ -160,17 +161,24 @@ describe("SpacePanel", () => {
     wrapper.unmount();
   });
 
-  it("orders pinned cards before unpinned cards and toggles pin from card menu", async () => {
+  it("removes the pin feature from cards, menus, and fullscreen mode", async () => {
     const wrapper = mountSpacePanel([
-      { id: "a", title: "普通 A", lines: [] },
-      { id: "b", title: "置顶 B", lines: [], pinned: true },
-      { id: "c", title: "普通 C", lines: [] },
+      { id: "a", title: "笔记 A", lines: [] },
+      { id: "b", title: "笔记 B", lines: [], pinned: true },
+      { id: "c", title: "笔记 C", lines: [] },
     ]);
 
-    expect(wrapper.findAll(".space-card-title").map((el) => el.text())).toEqual(["置顶 B", "普通 A", "普通 C"]);
+    expect(wrapper.findAll(".space-card-title").map((el) => el.text())).toEqual(["笔记 A", "笔记 B", "笔记 C"]);
+    expect(wrapper.find(".space-card-pin-indicator").exists()).toBe(false);
     await wrapper.findAll(".space-card-head")[1].trigger("contextmenu");
-    await wrapper.get('[data-key="toggle-pin"]').trigger("click");
-    expect(wrapper.emitted("togglePin")?.[0]).toEqual(["a"]);
+    expect(wrapper.find('[data-key="toggle-pin"]').exists()).toBe(false);
+
+    await wrapper.findAll('[data-testid="space-focus-button"]')[0].trigger("click");
+    expect(wrapper.findAll(".space-focus-head .space-card-actions > button").map((b) => b.attributes("data-testid"))).toEqual([
+      "space-exit-focus",
+      "space-card-paste-button",
+      "space-card-menu-button",
+    ]);
     wrapper.unmount();
   });
 
@@ -262,7 +270,7 @@ describe("SpacePanel", () => {
     wrapper.unmount();
   });
 
-  it("toggles the notebook menu, removes top-level header paste, and creates spaces via modal (cancel does not add)", async () => {
+  it("toggles the notebook menu without header add/paste buttons and creates colorless spaces via modal (cancel does not add)", async () => {
     const wrapper = mount(SpacePanel, {
       attachTo: document.body,
       props: {
@@ -273,22 +281,26 @@ describe("SpacePanel", () => {
     });
     try {
       expect(wrapper.find(".desk-zone-heading .desk-paste-button").exists()).toBe(false);
+      expect(wrapper.find(".desk-zone-heading .space-add-button").exists()).toBe(false);
       const button = wrapper.get('[data-testid="notebook-menu"]');
       await button.trigger("click");
       expect(wrapper.find(".dropdown-option").exists()).toBe(true);
       await button.trigger("click");
       expect(wrapper.find(".dropdown-option").exists()).toBe(false);
 
-      // Click "+" -> opens "新建记事本" modal; Cancel must NOT emit create.
-      await wrapper.get(".space-add-button").trigger("click");
+      // Click menu -> "新建记事本" opens modal; Cancel must NOT emit create.
+      await button.trigger("click");
+      await wrapper.get('[data-key="create"]').trigger("click");
       await flushPromises();
       expect(document.querySelector(".space-rename-dialog")?.getAttribute("aria-label")).toBe("新建记事本");
+      expect(document.querySelector(".space-rename-dialog .quick-color-none")?.getAttribute("aria-pressed")).toBe("true");
       document.querySelector<HTMLButtonElement>(".space-rename-cancel")?.click();
       await flushPromises();
       expect(wrapper.emitted("create")).toBeUndefined();
 
-      // Re-open, type name, save -> emits create with title & default color.
-      await wrapper.get(".space-add-button").trigger("click");
+      // Re-open, type name, save -> emits create with title & null (no color by default).
+      await button.trigger("click");
+      await wrapper.get('[data-key="create"]').trigger("click");
       await flushPromises();
       const input = document.querySelector<HTMLInputElement>(".space-rename-dialog .space-rename-input");
       expect(input).not.toBeNull();
@@ -297,7 +309,7 @@ describe("SpacePanel", () => {
       await wrapper.vm.$nextTick();
       document.querySelector<HTMLFormElement>(".space-rename-dialog form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
       await flushPromises();
-      expect(wrapper.emitted("create")?.[0]).toEqual(["灵感笔记", "#3b82f6"]);
+      expect(wrapper.emitted("create")?.[0]).toEqual(["灵感笔记", null]);
     } finally {
       wrapper.unmount();
     }
@@ -319,14 +331,15 @@ describe("SpacePanel", () => {
     await wrapper.setProps({ polish: async () => null });
     expect(wrapper.find('[data-key="smart-paste"]').exists()).toBe(true);
 
+    // First space defaults to expanded -> clicking toggles all to collapsed (true).
     await wrapper.get('[data-key="toggle-all-collapsed"]').trigger("click");
-    expect(wrapper.emitted("toggleAllCollapsed")?.[0]).toEqual([false]);
+    expect(wrapper.emitted("toggleAllCollapsed")?.[0]).toEqual([true]);
 
     await heading.trigger("contextmenu");
     await wrapper.get('[data-key="guide"]').trigger("click");
     expect(wrapper.emitted("guide")?.[0]).toEqual(["workspace", heading.element, true]);
 
-    await wrapper.setProps({ language: "en" });
+    await wrapper.setProps({ language: "en", spaces: [{ id: "note", title: "笔记", lines: [], collapsed: true }] });
     await heading.trigger("contextmenu");
     expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual([
       "New notebook",
@@ -476,7 +489,7 @@ describe("SpacePanel", () => {
 
   it("appends dragged text onto a targeted card and expands it when collapsed", async () => {
     const wrapper = mountSpacePanel([
-      { id: "a", title: "A", lines: [{ text: "旧内容", indent: 0 }] },
+      { id: "a", title: "A", lines: [{ text: "旧内容", indent: 0 }], collapsed: true },
     ]);
     const textTransfer = {
       types: ["text/plain"],
@@ -494,7 +507,7 @@ describe("SpacePanel", () => {
     wrapper.unmount();
   });
 
-  it("matches reminder card rim, collapse transition, and uniform 14px collapse icons in desk.css", () => {
+  it("matches reminder card rim, transitions, hover-hide behavior, and circular color swatches in desk.css", () => {
     const deskCss = readFileSync(resolve(process.cwd(), "src/desk.css"), "utf8");
     expect(deskCss).toContain(".workbench-shell .space-card::after");
     expect(deskCss).toContain(".workbench-shell .space-card-body-shell");
@@ -502,6 +515,11 @@ describe("SpacePanel", () => {
     expect(deskCss).toContain(".workbench-shell .todo-collapse-button svg");
     expect(deskCss).toContain(".workbench-shell .space-card-dot");
     expect(deskCss).toContain(".workbench-shell .space-focus-shell");
+    expect(deskCss).toContain(".workbench-shell .space-focus-switch-enter-active");
+    expect(deskCss).toContain(".workbench-shell .space-focus-switch-leave-active");
+    expect(deskCss).not.toContain(".workbench-shell .space-card:focus-within .space-card-actions");
+    expect(deskCss).toContain(".workbench-shell .space-card .space-card-actions:has(:focus-visible)");
+    expect(deskCss).toMatch(/\.quick-list-colors \.quick-color-swatch,\s*\.quick-list-colors \.quick-color-none\s*\{[^}]*min-height:\s*28px/s);
     expect(deskCss).toContain("--space-card-color");
   });
 });

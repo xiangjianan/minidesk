@@ -15,6 +15,8 @@ import {
   AlarmClock as AlarmOutline,
   CheckCheck as CheckmarkDoneOutline,
   ChevronDown as ChevronDownOutline,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Pencil as CreateOutline,
   EyeOff as EyeOffOutline,
   Eye as EyeOutline,
@@ -105,6 +107,7 @@ const emit = defineEmits<{
   createList: [anchor?: HTMLElement, title?: string, backgroundColor?: string | null];
   updateListTitle: [listId: TodoListId, title: string, backgroundColor?: string | null];
   toggleListCollapsed: [listId: TodoListId, collapsed: boolean];
+  toggleAllListsCollapsed: [collapsed: boolean];
   toggleListCompact: [listId: TodoListId, compact: boolean];
   deleteList: [listId: TodoListId, anchor?: HTMLElement];
   columnCountChange: [count: number];
@@ -290,6 +293,9 @@ const effectiveTodoLists = computed(() => {
     title: getDisplayTodoListTitle(list, props.language),
   }));
 });
+const allListsCollapsed = computed(() =>
+  effectiveTodoLists.value.length > 0 && effectiveTodoLists.value.every((list) => Boolean(list.collapsed)),
+);
 // Number of masonry columns: derived from the measured panel width and clamped
 // to the list count so a few lists never leave empty columns. 1 = single column.
 const columnCount = ref(1);
@@ -439,6 +445,13 @@ const menuOptions = computed<DropdownOption[]>(() => {
   if (!menu.value?.id) {
     options.push({ label: uiText.value.todo.newList, key: "create-list", icon: renderIcon(AddOutline) });
     options.push({ label: uiText.value.todo.clearAllCompleted, key: "clear-all-completed", icon: renderIcon(CheckmarkDoneOutline) });
+    if (effectiveTodoLists.value.length > 0) {
+      options.push({
+        label: allListsCollapsed.value ? uiText.value.space.expandAll : uiText.value.space.collapseAll,
+        key: "toggle-all-collapsed",
+        icon: renderIcon(allListsCollapsed.value ? ChevronsUpDown : ChevronsDownUp),
+      });
+    }
   }
   if (menu.value?.id) {
     if (menu.value.target && menu.value.selection?.text) options.push({ label: uiText.value.common.cut, key: "cut", disabled: todo?.done === true, icon: renderIcon(CutOutline) });
@@ -1589,6 +1602,11 @@ async function handleMenuSelect(key: string): Promise<void> {
   if (key === "clear-all-completed") {
     closeMenu();
     emit("clearAllCompleted", anchor);
+    return;
+  }
+  if (key === "toggle-all-collapsed") {
+    closeMenu();
+    emit("toggleAllListsCollapsed", !allListsCollapsed.value);
     return;
   }
   if (key.startsWith("max-columns:")) {

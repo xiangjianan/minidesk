@@ -826,8 +826,10 @@ describe("Naive UI component usage", () => {
 
     expect(space).toContain('class="space-cards-stage"');
     expect(space).toContain('class="space-focus-shell"');
+    expect(space).toContain('name="space-focus-switch"');
     expect(space).not.toContain('class="space-tab-indicator"');
-    expect(desk).toContain("@keyframes space-focus-in");
+    expect(desk).toContain(".space-focus-switch-enter-active");
+    expect(desk).toContain(".space-focus-switch-leave-active");
     expect(todo).toContain('name="todo-focus-reveal"');
     expect(todo).toContain(':duration="180"');
     expect(todo).toContain('name="today-focus-move"');

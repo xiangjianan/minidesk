@@ -1244,7 +1244,23 @@ html[data-theme="dark"] .workbench-shell .todo-section.is-collapsed[style*="--to
 .quick-list-colors { display: flex; flex-wrap: wrap; align-items: center; gap: 28px 8px; padding: 0 0 22px; border: 0; margin: 0; }
 .quick-list-colors legend { margin-bottom: 8px; }
 .quick-list-dialog .dialog-actions { justify-content: flex-end; }
-.quick-list-colors .quick-color-swatch, .quick-list-colors .quick-color-none { width: 28px; height: 28px; min-width: 28px; padding: 0; border: 1px solid var(--line-subtle); border-radius: 50%; }
+.quick-list-colors .quick-color-swatch,
+.quick-list-colors .quick-color-none {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  flex: 0 0 28px;
+  aspect-ratio: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  padding: 0;
+  border: 1px solid var(--line-subtle);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
 .quick-list-colors .selected { outline: 2px solid var(--text); outline-offset: 2px; }
 .quick-color-custom { position: relative; display: inline-flex; align-items: center; height: 28px; }
 .quick-color-custom-label { position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); white-space: nowrap; }
@@ -1256,7 +1272,7 @@ html[data-theme="dark"] .quick-list-colors .quick-color-swatch,
 html[data-theme="dark"] .quick-color-custom-preview {
   background: color-mix(in srgb, var(--quick-list-color) 24%, var(--card));
 }
-.quick-color-custom-preview { position: relative; display: inline-block; width: 30px; height: 28px; border: 1px solid var(--line-subtle); border-radius: 4px; }
+.quick-color-custom-preview { position: relative; display: inline-block; width: 28px; height: 28px; border: 1px solid var(--line-subtle); border-radius: 50%; box-sizing: border-box; }
 .quick-color-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .quick-color-custom-preview:focus-within { outline: 2px solid var(--text); outline-offset: 2px; }
 
@@ -2599,23 +2615,6 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color > .sp
   font-size: 11px;
 }
 
-.workbench-shell .space-card-pin-indicator {
-  display: inline-flex;
-  align-items: center;
-  color: var(--desk-accent-amber);
-}
-.workbench-shell .space-card-pin-indicator .n-icon,
-.workbench-shell .space-card-pin-indicator svg {
-  width: 12px;
-  height: 12px;
-}
-
-.workbench-shell .space-card-line-count {
-  font-size: 11px;
-  color: var(--muted);
-  white-space: nowrap;
-}
-
 .workbench-shell .space-card-actions {
   display: inline-flex;
   align-items: center;
@@ -2626,7 +2625,7 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color > .sp
 }
 
 .workbench-shell .space-card:hover .space-card-actions,
-.workbench-shell .space-card:focus-within .space-card-actions,
+.workbench-shell .space-card .space-card-actions:has(:focus-visible),
 .workbench-shell .space-card.is-menu-selected .space-card-actions,
 .workbench-shell .space-focus-head .space-card-actions {
   opacity: 1;
@@ -2645,9 +2644,6 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color > .sp
 .workbench-shell .space-card-action-btn:focus-visible {
   background: color-mix(in srgb, var(--foreground) 8%, transparent);
   color: var(--foreground);
-}
-.workbench-shell .space-card-action-btn.is-pinned {
-  color: var(--desk-accent-amber);
 }
 .workbench-shell .space-card-action-btn .n-icon,
 .workbench-shell .space-card-action-btn svg {
@@ -2737,11 +2733,10 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color > .sp
   content: none;
 }
 
-/* Fullscreen Focus Mode */
+/* Fullscreen Focus Mode & Card Stack Switch Transition */
 .workbench-shell .space-focus-shell {
   flex: 1 1 auto;
   min-height: 0;
-  animation: space-focus-in 150ms var(--motion-ease);
 }
 
 .workbench-shell .space-focus-head {
@@ -2756,21 +2751,40 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color > .sp
   flex-direction: column;
 }
 
-@keyframes space-focus-in {
-  from {
-    opacity: 0.82;
-    transform: scale(0.99);
+.workbench-shell .space-focus-switch-enter-active {
+  transition:
+    opacity 180ms var(--motion-ease),
+    transform 200ms var(--motion-ease);
+}
+
+.workbench-shell .space-focus-switch-leave-active {
+  transition:
+    opacity 130ms var(--motion-ease),
+    transform 150ms var(--motion-ease);
+}
+
+.workbench-shell .space-focus-switch-enter-from {
+  opacity: 0;
+  transform: scale(0.975) translateY(4px);
+}
+
+.workbench-shell .space-focus-switch-leave-to {
+  opacity: 0;
+  transform: scale(0.985) translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workbench-shell .space-focus-switch-enter-active,
+  .workbench-shell .space-focus-switch-leave-active {
+    transition: opacity 80ms linear;
   }
-  to {
-    opacity: 1;
-    transform: scale(1);
+  .workbench-shell .space-focus-switch-enter-from,
+  .workbench-shell .space-focus-switch-leave-to {
+    transform: none;
   }
 }
 
 @container (max-width: 260px) {
-  .workbench-shell .space-card-line-count {
-    display: none;
-  }
   .workbench-shell .space-card-actions {
     opacity: 1;
   }

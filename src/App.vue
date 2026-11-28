@@ -18,7 +18,7 @@ import SettingsMenu from "./components/SettingsMenu.vue";
 import SpacePanel from "./components/SpacePanel.vue";
 import TodoPanel from "./components/TodoPanel.vue";
 import { normalizeSpaceMaxColumns, normalizeTodoMaxColumns, resolveTodoColumns } from "./state/columns";
-import { nextQuickColor, normalizeQuickColor } from "./state/quickColors";
+import { normalizeQuickColor } from "./state/quickColors";
 import WorkbenchShell from "./components/WorkbenchShell.vue";
 import WorkspaceSwitcher from "./components/WorkspaceSwitcher.vue";
 import { getCompanionGifSrc, getCompanionNotificationIconSrc } from "./state/companionGifThemes";
@@ -1014,9 +1014,7 @@ function activateSpace(id: string): void {
 function createSpace(title?: string, backgroundColor?: string | null): void {
   const id = createId();
   const resolvedTitle = title ? limitTitle(title) : nextSpaceTitle();
-  const resolvedColor = backgroundColor === undefined
-    ? nextQuickColor(activeWorkspace.value.spaces)
-    : (backgroundColor ? normalizeQuickColor(backgroundColor) : undefined);
+  const resolvedColor = backgroundColor ? normalizeQuickColor(backgroundColor) : undefined;
   activeWorkspace.value.spaces.push({
     id,
     title: resolvedTitle || nextSpaceTitle(),
@@ -1041,14 +1039,6 @@ function toggleAllSpacesCollapsed(collapsed: boolean): void {
   for (const space of activeWorkspace.value.spaces) {
     space.collapsed = collapsed;
   }
-  persistNow();
-}
-
-function toggleSpacePin(id: string): void {
-  const space = activeWorkspace.value.spaces.find((item) => item.id === id);
-  if (!space) return;
-  if (space.pinned) delete space.pinned;
-  else space.pinned = true;
   persistNow();
 }
 
@@ -2603,6 +2593,14 @@ function toggleQuickTagCollapsed(id: string): void {
   persistNow();
 }
 
+function toggleAllQuickTagsCollapsed(collapsed: boolean): void {
+  for (const tag of activeWorkspace.value.quickTags) {
+    tag.collapsed = collapsed;
+  }
+  activeWorkspace.value.quickOtherCollapsed = collapsed;
+  persistNow();
+}
+
 function deleteQuickTag(id: string, anchor?: HTMLElement): void {
   deleteQuickTagWithButtons(id, anchor);
 }
@@ -2930,6 +2928,13 @@ function toggleTodoListCollapsed(listId: TodoListId, collapsed: boolean): void {
   const list = activeWorkspace.value.todoLists.find((item) => item.id === listId);
   if (!list) return;
   list.collapsed = collapsed;
+  persistNow();
+}
+
+function toggleAllTodoListsCollapsed(collapsed: boolean): void {
+  for (const list of activeWorkspace.value.todoLists) {
+    list.collapsed = collapsed;
+  }
   persistNow();
 }
 
@@ -4407,6 +4412,7 @@ function moveItem<T extends { id: string }>(items: T[], dragId: string, targetId
           @move-tag-to-workspace="moveQuickTagAcrossWorkspaces"
           @save-tag="saveQuickTag"
           @toggle-tag-collapsed="toggleQuickTagCollapsed"
+          @toggle-all-tags-collapsed="toggleAllQuickTagsCollapsed"
           @delete-tag="deleteQuickTag"
           @delete-tag-with-buttons="deleteQuickTagWithButtons"
           @guide="handleGuideClick"
@@ -4434,6 +4440,7 @@ function moveItem<T extends { id: string }>(items: T[], dragId: string, targetId
           @create-list="createTodoList"
           @update-list-title="updateTodoListTitle"
           @toggle-list-collapsed="toggleTodoListCollapsed"
+          @toggle-all-lists-collapsed="toggleAllTodoListsCollapsed"
           @toggle-list-compact="toggleTodoListCompact"
           @delete-list="deleteTodoList"
           @column-count-change="onTodoColumnCountChange"
@@ -4485,7 +4492,6 @@ function moveItem<T extends { id: string }>(items: T[], dragId: string, targetId
           @reorder="reorderSpaces"
           @toggle-collapse="toggleSpaceCollapsed"
           @toggle-all-collapsed="toggleAllSpacesCollapsed"
-          @toggle-pin="toggleSpacePin"
           @update-color="updateSpaceColor"
           @update-max-columns="updateSpaceMaxColumns"
           @move-space-to-workspace="moveSpaceAcrossWorkspaces"

@@ -16,6 +16,8 @@ import {
   Plus as AddOutline,
   LayoutGrid as AppsOutline,
   ChevronDown as ChevronDownOutline,
+  ChevronsDownUp,
+  ChevronsUpDown,
   CloudUpload as CloudUploadOutline,
   Pencil as CreateOutline,
   FileText as DocumentTextOutline,
@@ -81,6 +83,7 @@ const emit = defineEmits<{
   moveToTag: [buttonId: string, tagId?: string, targetId?: string, insertBefore?: boolean];
   saveTag: [payload: { id?: string; title: string; backgroundColor?: string | null }];
   toggleTagCollapsed: [id: string];
+  toggleAllTagsCollapsed: [collapsed: boolean];
   deleteTag: [id: string, anchor?: HTMLElement];
   deleteTagWithButtons: [tagId: string, anchor?: HTMLElement];
   guide: [key: GuideKey, anchor: HTMLElement, immediate?: boolean];
@@ -280,6 +283,12 @@ const moveButtonMenuChildren = computed<DropdownOption[]>(() =>
     children: (target.quickGroups ?? []).map((group) => ({ label: group.title, key: `move-button:${target.id}:${group.id}` })),
   })),
 );
+const collapsibleGroups = computed(() =>
+  groupedButtons.value.filter((group) => group.id !== QUICK_BUTTON_EMPTY_GROUP_ID),
+);
+const allTagsCollapsed = computed(() =>
+  collapsibleGroups.value.length > 0 && collapsibleGroups.value.every((group) => Boolean(group.collapsed)),
+);
 const areaMenuOptions = computed<DropdownOption[]>(() => [
   { label: uiText.value.quick.newList, key: "create-list", icon: renderIcon(AddOutline) },
   { label: uiText.value.common.create, key: "add", icon: renderIcon(AddOutline) },
@@ -289,6 +298,13 @@ const areaMenuOptions = computed<DropdownOption[]>(() => [
     : []),
   { label: props.showHidden ? uiText.value.quick.hideHidden : uiText.value.quick.showHidden, key: "toggle-show-hidden", icon: renderIcon(props.showHidden ? EyeOffOutline : EyeOutline) },
   { label: props.compact ? uiText.value.quick.largeButtons : uiText.value.quick.compactButtons, key: "toggle-compact", icon: renderIcon(ResizeOutline) },
+  ...(collapsibleGroups.value.length > 0
+    ? [{
+        label: allTagsCollapsed.value ? uiText.value.space.expandAll : uiText.value.space.collapseAll,
+        key: "toggle-all-collapsed",
+        icon: renderIcon(allTagsCollapsed.value ? ChevronsUpDown : ChevronsDownUp),
+      }]
+    : []),
   { ...guideMenuOption.value, icon: renderIcon(HelpCircleOutline) },
 ]);
 const menuOptions = computed<DropdownOption[]>(() => {
@@ -584,6 +600,10 @@ function handleMenuSelect(key: string): void {
   }
   if (key === "toggle-compact") {
     emit("toggleCompact");
+    return;
+  }
+  if (key === "toggle-all-collapsed") {
+    emit("toggleAllTagsCollapsed", !allTagsCollapsed.value);
     return;
   }
   if (key === "create-list") {

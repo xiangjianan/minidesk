@@ -1569,19 +1569,33 @@ describe("QuickButtons", () => {
     expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual([
       "新建分组",
       "切换为紧凑按钮",
+      "全部收起",
       "Tips",
     ]);
 
+    await wrapper.get('[data-key="toggle-all-collapsed"]').trigger("click");
+    expect(wrapper.emitted("toggleAllTagsCollapsed")?.[0]).toEqual([true]);
+    await wrapper.setProps({
+      tags: [{ id: "other", title: "其他", collapsed: true }],
+      otherCollapsed: true,
+    });
+    await wrapper.get(".quick-menu-button").trigger("click");
+    expect(wrapper.get('[data-key="toggle-all-collapsed"]').text()).toBe("全部展开");
+    await wrapper.get('[data-key="toggle-all-collapsed"]').trigger("click");
+    expect(wrapper.emitted("toggleAllTagsCollapsed")?.[1]).toEqual([false]);
+
+    await wrapper.get(".quick-menu-button").trigger("click");
     expect(wrapper.find('[data-key="toggle-show-hidden"]').exists()).toBe(false);
     expect(wrapper.emitted("toggleShowHidden")).toBeUndefined();
     await wrapper.findAll(".dropdown-option").find((option) => option.text() === "切换为紧凑按钮")?.trigger("click");
     expect(wrapper.emitted("toggleCompact")).toHaveLength(1);
 
-    await wrapper.setProps({ showHidden: true });
+    await wrapper.setProps({ showHidden: true, tags: [{ id: "other", title: "其他", collapsed: false }], otherCollapsed: false });
     await wrapper.get(".quick-menu-button").trigger("click");
     expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual([
       "新建分组",
       "切换为紧凑按钮",
+      "全部收起",
       "Tips",
     ]);
 

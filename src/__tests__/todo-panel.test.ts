@@ -128,7 +128,16 @@ describe("TodoPanel", () => {
     await trigger.trigger("click");
     const toolbarKeys = wrapper.findAll(".dropdown-option").map(option => option.attributes("data-key"));
     expect(wrapper.findAll(".dropdown-option").map(option => option.text()))
-      .toEqual(["新建分组", "清理所有已完成", "最多展示列数", "Tips"]);
+      .toEqual(["新建分组", "清理所有已完成", "全部收起", "最多展示列数", "Tips"]);
+    await wrapper.get('[data-key="toggle-all-collapsed"]').trigger("click");
+    expect(wrapper.emitted("toggleAllListsCollapsed")?.[0]).toEqual([true]);
+    await wrapper.setProps({
+      todoLists: defaultTodoLists.map((list) => ({ ...list, collapsed: true })),
+    });
+    await trigger.trigger("click");
+    expect(wrapper.get('[data-key="toggle-all-collapsed"]').text()).toBe("全部展开");
+    await wrapper.get('[data-key="toggle-all-collapsed"]').trigger("click");
+    expect(wrapper.emitted("toggleAllListsCollapsed")?.[1]).toEqual([false]);
     await wrapper.get(".todo-panel").trigger("contextmenu");
     expect(wrapper.findAll(".dropdown-option").map(option => option.attributes("data-key"))).toEqual(toolbarKeys);
     await wrapper.get('[data-key="clear-all-completed"]').trigger("click");

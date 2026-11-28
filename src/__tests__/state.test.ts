@@ -171,7 +171,7 @@ describe("state compatibility", () => {
     const ws = () => state.workspaces[0];
 
     expect(state.language).toBe("zh");
-    expect(ws().spaces).toEqual([{ id: "workspace", title: "随手记", lines: [], backgroundColor: "#3b82f6" }]);
+    expect(ws().spaces).toEqual([{ id: "workspace", title: "随手记", lines: [], collapsed: false }]);
     expect(ws().activeSpaceId).toBe("workspace");
     expect(ws().showCompletedTodos).toEqual({ morning: false });
     expect(ws().quickOtherCollapsed).toBe(false);
@@ -968,7 +968,7 @@ describe("state compatibility", () => {
 
     expect(state.workspaces).toHaveLength(1);
     expect(state.activeWorkspaceId).toBe(state.workspaces[0].id);
-    expect(state.workspaces[0].spaces).toEqual([{ id: "workspace", title: "随手记", lines: [], backgroundColor: "#3b82f6" }]);
+    expect(state.workspaces[0].spaces).toEqual([{ id: "workspace", title: "随手记", lines: [], collapsed: false }]);
     expect(state.workspaces[0].todoLists.map((list) => list.id)).toEqual(["morning"]);
   });
 

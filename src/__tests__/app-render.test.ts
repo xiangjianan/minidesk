@@ -434,10 +434,10 @@ describe("App shell", () => {
     expect(wrapper.find(".image-empty").exists()).toBe(false);
     expect(wrapper.find(".empty-hint").exists()).toBe(false);
     expect(wrapper.find(".todo-empty-hint").text()).toBe("");
-    // Default collapsed on first load; clicking the card head expands its editor.
-    expect(wrapper.find(".space-text-panel textarea").exists()).toBe(false);
-    await wrapper.get(".space-collapse-button").trigger("click");
+    // Default first notebook is expanded on first load; clicking the left chevron collapses it.
     expect(wrapper.get(".space-text-panel textarea").attributes("placeholder")).toBe("记录想法、笔记");
+    await wrapper.get(".space-collapse-button").trigger("click");
+    expect(wrapper.get(".space-card").classes()).toContain("is-collapsed");
 
     wrapper.unmount();
   });
@@ -1926,7 +1926,6 @@ describe("App shell", () => {
     const wrapper = mountApp();
 
     try {
-      await wrapper.get(".space-collapse-button").trigger("click");
       await wrapper.get("textarea").trigger("focus");
 
       await vi.advanceTimersByTimeAsync(200);
@@ -1962,7 +1961,6 @@ describe("App shell", () => {
 
     try {
       // 聚焦空文本编辑器 → 「工作空间」区域的普通指南气泡 + GIF。
-      await wrapper.get(".space-collapse-button").trigger("click");
       await wrapper.get("textarea").trigger("focus");
       await vi.advanceTimersByTimeAsync(200);
       await wrapper.vm.$nextTick();
@@ -1998,7 +1996,6 @@ describe("App shell", () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"), quickButtons: [{ id: "seed", title: "Seed", value: "text", type: "text" }] }));
     const wrapper = mountApp();
     try {
-      await wrapper.get(".space-collapse-button").trigger("click");
       await wrapper.get("textarea").trigger("focus");
       await vi.advanceTimersByTimeAsync(200);
       await wrapper.get('[data-testid="companion-gif"]').trigger("click");
@@ -2101,7 +2098,6 @@ describe("App shell", () => {
       expect(wrapper.get('[data-testid="save-status"]').attributes("data-state")).toBe("saved");
       expect(wrapper.get('[data-testid="save-status"]').attributes("aria-label")).toBe("今日桌面：轻盈");
 
-      await wrapper.get(".space-collapse-button").trigger("click");
       const textarea = wrapper.get("textarea");
       await textarea.trigger("dblclick");
       await textarea.setValue("临时记录");
@@ -3062,7 +3058,6 @@ describe("App shell", () => {
     const wrapper = mountApp();
 
     try {
-      await wrapper.get(".space-collapse-button").trigger("click");
       const textarea = wrapper.get("textarea");
       await textarea.trigger("dblclick");
       await textarea.setValue("移动端切换前的草稿");
@@ -3098,7 +3093,6 @@ describe("App shell", () => {
     const wrapper = mountApp();
 
     try {
-      await wrapper.get(".space-collapse-button").trigger("click");
       await wrapper.get("textarea").trigger("focus");
       expect(wrapper.find(".focus-companion.is-visible img").exists()).toBe(true);
 
@@ -5198,7 +5192,6 @@ describe("App shell", () => {
 
     try {
       // 前置复现：记事本里选中一段文字（textarea 持焦点 + 非空选区）。
-      await wrapper.get(".space-collapse-button").trigger("click");
       const textarea = wrapper.get(".text-editor-textarea");
       const editor = textarea.element as HTMLTextAreaElement;
       await textarea.trigger("dblclick");
@@ -5249,7 +5242,6 @@ describe("App shell", () => {
 
       // 焦点在记事本文本域里退格：按键必须保持原生行为（删除字符），
       // 不得被全局预览快捷键劫持成 preventDefault + 删除图片确认。
-      await wrapper.get(".space-collapse-button").trigger("click");
       const textarea = wrapper.get(".text-editor-textarea");
       (textarea.element as HTMLTextAreaElement).focus();
       expect(document.activeElement).toBe(textarea.element);
@@ -5296,7 +5288,6 @@ describe("App shell", () => {
       await flushAsyncComponents();
       expect(getImagePreview(wrapper).props("activeId")).toBe("img-1");
 
-      await wrapper.get(".space-collapse-button").trigger("click");
       const textarea = wrapper.get(".text-editor-textarea");
       (textarea.element as HTMLTextAreaElement).focus();
 
@@ -5441,7 +5432,6 @@ describe("App shell", () => {
     const wrapper = mountApp();
 
     try {
-      await wrapper.get(".space-collapse-button").trigger("click");
       await wrapper.get("textarea").trigger("focus");
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true }));
       await vi.advanceTimersByTimeAsync(200);
@@ -8066,7 +8056,6 @@ describe("App shell", () => {
       expect(wrapper.find('[data-testid="companion-confirm"]').text().trim().length).toBeGreaterThan(0);
       const message = wrapper.getComponent(CompanionBubble).props("message");
       await wrapper.get(".image-panel .panel-header").trigger("click");
-      await wrapper.get(".space-collapse-button").trigger("click");
       await wrapper.get("textarea").trigger("focus");
       expect(wrapper.getComponent(CompanionBubble).props("message")).toBe(message);
       expect(wrapper.getComponent(CompanionBubble).props("visible")).toBe(true);

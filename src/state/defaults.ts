@@ -1,5 +1,4 @@
 import { DEFAULT_QUICK_LIST_ID } from "./quickLists";
-import { QUICK_COLORS } from "./quickColors";
 import type { AppLanguage, BoardState, TodoListConfig, TodoListId, TodoMap, WorkspaceData, ZoneVisibility } from "../types";
 import { DEFAULT_COMPANION_GIF_THEME } from "./companionGifThemes";
 import {
@@ -44,7 +43,7 @@ export function defaultWorkspace(id: string = DEFAULT_WORKSPACE_ID, language: Ap
     noteLines: [],
     workspaceLines: [],
     storageLines: [],
-    spaces: [{ id: DEFAULT_SPACE_ID, title: DEFAULT_SPACE_TITLE, lines: [], backgroundColor: QUICK_COLORS[0] }],
+    spaces: [{ id: DEFAULT_SPACE_ID, title: DEFAULT_SPACE_TITLE, lines: [], collapsed: false }],
     activeSpaceId: DEFAULT_SPACE_ID,
     images: [],
     quickTags: [{ id: DEFAULT_QUICK_LIST_ID, title: getUiText(language).quick.otherTag, collapsed: false, column: 0 }],

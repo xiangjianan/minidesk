@@ -19,7 +19,6 @@ import {
   ChevronDown as ChevronDownOutline,
   Maximize2,
   Minimize2,
-  Pin,
   LayoutGrid as GridOutline,
   Check,
   ChevronsDownUp,
@@ -28,7 +27,6 @@ import {
 import type { DropdownOption } from "naive-ui";
 import type { AppLanguage, GuideKey, LineItem, WorkspaceMoveTarget, WorkspaceSpace } from "../types";
 import { getUiText } from "../state/i18n";
-import { nextQuickColor } from "../state/quickColors";
 import { createExclusiveContextMenu } from "../utils/contextMenu";
 import { renderIcon, CopyActionIcon as CopyOutline, PasteActionIcon as ClipboardOutline } from "../utils/dropdownIcons";
 import { buildCardColorMenuOption, parseCardColorMenuKey } from "../utils/cardColorMenu";
@@ -77,7 +75,6 @@ const emit = defineEmits<{
   reorder: [dragId: string, targetId: string, insertBefore?: boolean];
   toggleCollapse: [id: string, collapsed: boolean];
   toggleAllCollapsed: [collapsed: boolean];
-  togglePin: [id: string];
   updateColor: [id: string, color: string | null];
   updateMaxColumns: [count: number];
   focus: [key: GuideKey, element: HTMLElement];
@@ -128,16 +125,6 @@ function getTextPanel(id: string): TextPanelExpose | undefined {
 const uiText = computed(() => getUiText(props.language));
 const exclusiveMenu = createExclusiveContextMenu(closeMenu, () => menu.value?.anchor);
 
-const orderedSpaces = computed(() => {
-  const pinned: WorkspaceSpace[] = [];
-  const regular: WorkspaceSpace[] = [];
-  for (const space of props.spaces) {
-    if (space.pinned) pinned.push(space);
-    else regular.push(space);
-  }
-  return [...pinned, ...regular];
-});
-
 const activeSpace = computed(() =>
   props.spaces.find((space) => space.id === (focusedSpaceId.value ?? props.activeSpaceId)) ?? props.spaces[0],
 );
@@ -151,14 +138,14 @@ const canDeleteSpaces = computed(() => props.spaces.length > 1);
 const normalizedMaxColumns = computed(() => normalizeSpaceMaxColumns(props.maxColumns));
 
 const effectiveColumnCount = computed(() =>
-  Math.max(1, Math.min(normalizedMaxColumns.value, measuredColumnCount.value, Math.max(1, orderedSpaces.value.length))),
+  Math.max(1, Math.min(normalizedMaxColumns.value, measuredColumnCount.value, Math.max(1, props.spaces.length))),
 );
 
 const columnGroups = computed<WorkspaceSpace[][]>(() => {
   const count = effectiveColumnCount.value;
-  if (count <= 1) return [orderedSpaces.value];
+  if (count <= 1) return [props.spaces];
   const distributed = distributeColumns(
-    orderedSpaces.value.map((space) => ({ id: space.id, column: 0, space })),
+    props.spaces.map((space) => ({ id: space.id, column: 0, space })),
     count,
   );
   const columns: WorkspaceSpace[][] = Array.from({ length: count }, () => []);
@@ -174,7 +161,11 @@ const allCollapsed = computed(() =>
 );
 
 function isSpaceCollapsed(space: WorkspaceSpace): boolean {
-  return space.collapsed !== false;
+  if (typeof space.collapsed === "boolean") return space.collapsed;
+  if (props.spaces.every((item) => typeof item.collapsed !== "boolean")) {
+    return space.id !== props.spaces[0]?.id;
+  }
+  return true;
 }
 
 function markCardClosing(id: string): void {
@@ -207,12 +198,6 @@ function getSpace(id: string): WorkspaceSpace | undefined {
   return props.spaces.find((space) => space.id === id);
 }
 
-function getSpaceLineCount(space: WorkspaceSpace): number {
-  const nonEmpty = space.lines.filter((line) => line.text.trim().length > 0);
-  if (nonEmpty.length === 0) return 0;
-  return space.lines.length;
-}
-
 function getSpacePreview(space: WorkspaceSpace): string {
   const nonEmpty = space.lines
     .map((line) => line.text.trim())
@@ -234,7 +219,7 @@ function getCardEditorHeight(space: WorkspaceSpace): string {
 function refreshColumnCount(): void {
   const count = computePanelColumnCount(
     measuredPanelWidth,
-    orderedSpaces.value.length,
+    props.spaces.length,
     SPACE_MULTI_COLUMN_THRESHOLD,
     SPACE_COLUMN_TARGET_WIDTH,
   );
@@ -345,11 +330,6 @@ const menuOptions = computed<DropdownOption[]>(() => {
       key: isFocusedTarget ? "exit-focus" : "focus",
       icon: renderIcon(isFocusedTarget ? Minimize2 : Maximize2),
     },
-    {
-      label: targetSpace?.pinned ? uiText.value.space.unpin : uiText.value.space.pin,
-      key: "toggle-pin",
-      icon: renderIcon(Pin),
-    },
     { label: uiText.value.space.copy, key: "copy", icon: renderIcon(CopyOutline) },
     { label: uiText.value.common.paste, key: "card-paste", icon: renderIcon(ClipboardOutline) },
     ...(props.polish ? [{ label: uiText.value.common.smartPaste, key: "card-smart-paste", icon: renderIcon(SmartPasteIcon), disabled: smartPastePending.value }] : []),
@@ -405,6 +385,12 @@ function enterFocus(id: string): void {
   });
 }
 
+function handleFocusAfterEnter(): void {
+  if (focusedSpaceId.value) {
+    getTextPanel(focusedSpaceId.value)?.focusEditor();
+  }
+}
+
 function exitFocus(): void {
   closeMenu();
   focusedSpaceId.value = null;
@@ -440,7 +426,7 @@ function expandAndFocusCard(space: WorkspaceSpace): void {
 function openCreateDialog(): void {
   closeMenu();
   renameDialogOpen.value = true;
-  void renameDialogRef.value?.openCreate(nextQuickColor(props.spaces));
+  void renameDialogRef.value?.openCreate(null);
 }
 
 function openRenameDialog(id: string): void {
@@ -567,10 +553,6 @@ function handleMenuSelect(key: string): void {
   }
   if (key === "exit-focus") {
     exitFocus();
-    return;
-  }
-  if (key === "toggle-pin") {
-    emit("togglePin", current.spaceId);
     return;
   }
   if (key === "edit") {
@@ -733,15 +715,6 @@ function handlePanelTodoDrop(event: DragEvent): void {
       <h2><NIcon :component="DocumentTextOutline" /><span>{{ uiText.desk.notes }}</span></h2>
       <div class="header-actions" @contextmenu.stop>
         <button
-          class="icon-button space-add-button"
-          type="button"
-          :aria-label="uiText.space.add"
-          :title="uiText.space.add"
-          @click.stop="openCreateDialog"
-        >
-          <NIcon :component="AddOutline" />
-        </button>
-        <button
           class="icon-button"
           type="button"
           data-testid="notebook-menu"
@@ -754,9 +727,11 @@ function handlePanelTodoDrop(event: DragEvent): void {
       </div>
     </div>
 
+    <Transition name="space-focus-switch" mode="out-in" @after-enter="handleFocusAfterEnter">
     <!-- Fullscreen Focus Mode -->
     <div
       v-if="focusedSpace"
+      key="focus"
       class="space-focus-shell"
       :class="{ 'has-card-color': Boolean(focusedSpace.backgroundColor), 'is-drop-target': dragHoverCardId === focusedSpace.id }"
       :style="focusedSpace.backgroundColor ? { '--space-card-color': focusedSpace.backgroundColor } : undefined"
@@ -793,20 +768,11 @@ function handlePanelTodoDrop(event: DragEvent): void {
         <div class="space-card-actions" @click.stop @contextmenu.stop>
           <button
             class="icon-button space-card-action-btn"
-            :class="{ 'is-pinned': focusedSpace.pinned }"
-            type="button"
-            :aria-label="focusedSpace.pinned ? uiText.space.unpin : uiText.space.pin"
-            :title="focusedSpace.pinned ? uiText.space.unpin : uiText.space.pin"
-            @click="emit('togglePin', focusedSpace.id)"
-          >
-            <NIcon :component="Pin" />
-          </button>
-          <button
-            class="icon-button space-card-action-btn"
             type="button"
             data-testid="space-exit-focus"
             :aria-label="uiText.space.exitFocus"
             :title="uiText.space.exitFocus"
+            @mousedown.prevent
             @click="exitFocus"
           >
             <NIcon :component="Minimize2" />
@@ -828,6 +794,7 @@ function handlePanelTodoDrop(event: DragEvent): void {
             data-testid="space-card-menu-button"
             :aria-label="uiText.space.menu"
             :title="uiText.space.menu"
+            @mousedown.prevent
             @click="openCardMenu($event, focusedSpace.id, $event.currentTarget as HTMLElement)"
           >
             <NIcon :component="Ellipsis" />
@@ -862,6 +829,7 @@ function handlePanelTodoDrop(event: DragEvent): void {
     <!-- Card Stack Mode -->
     <div
       v-else
+      key="cards"
       class="space-cards-stage"
       role="list"
       :aria-label="uiText.space.list"
@@ -886,7 +854,6 @@ function handlePanelTodoDrop(event: DragEvent): void {
               :class="{
                 'is-collapsed': isSpaceCollapsed(space),
                 'is-active': space.id === activeSpaceId,
-                'is-pinned': Boolean(space.pinned),
                 'has-card-color': Boolean(space.backgroundColor),
                 'is-menu-selected': Boolean(menu && menu.cardMenu && menu.spaceId === space.id),
                 'is-dragging': draggedSpaceId === space.id,
@@ -913,6 +880,7 @@ function handlePanelTodoDrop(event: DragEvent): void {
                   :class="{ 'is-collapsed': isSpaceCollapsed(space) }"
                   :aria-label="isSpaceCollapsed(space) ? uiText.space.expandCard : uiText.space.collapseCard"
                   :aria-expanded="!isSpaceCollapsed(space)"
+                  @mousedown.prevent
                   @click.stop="toggleCardCollapse(space)"
                 >
                   <NIcon :component="ChevronDownOutline" />
@@ -930,14 +898,6 @@ function handlePanelTodoDrop(event: DragEvent): void {
                     :title="uiText.app.inboxPair"
                     data-testid="inbox-note-indicator"
                   />
-                  <span
-                    v-if="space.pinned"
-                    class="space-card-pin-indicator"
-                    :title="uiText.space.pin"
-                    aria-hidden="true"
-                  >
-                    <NIcon :component="Pin" />
-                  </span>
                   <Transition name="space-unsaved">
                     <span
                       v-if="dirtySpaceIds?.includes(space.id)"
@@ -946,9 +906,6 @@ function handlePanelTodoDrop(event: DragEvent): void {
                       :aria-label="uiText.space.unsaved"
                     />
                   </Transition>
-                  <span v-if="isSpaceCollapsed(space) && getSpaceLineCount(space) > 0" class="space-card-line-count">
-                    {{ uiText.space.lineCount.replace("{count}", String(getSpaceLineCount(space))) }}
-                  </span>
                 </div>
 
                 <div class="space-card-actions" @click.stop @contextmenu.stop>
@@ -958,6 +915,7 @@ function handlePanelTodoDrop(event: DragEvent): void {
                     data-testid="space-focus-button"
                     :aria-label="uiText.space.focus"
                     :title="uiText.space.focus"
+                    @mousedown.prevent
                     @click="enterFocus(space.id)"
                   >
                     <NIcon :component="Maximize2" />
@@ -979,6 +937,7 @@ function handlePanelTodoDrop(event: DragEvent): void {
                     data-testid="space-card-menu-button"
                     :aria-label="uiText.space.menu"
                     :title="uiText.space.menu"
+                    @mousedown.prevent
                     @click="openCardMenu($event, space.id, $event.currentTarget as HTMLElement)"
                   >
                     <NIcon :component="Ellipsis" />
@@ -1034,6 +993,7 @@ function handlePanelTodoDrop(event: DragEvent): void {
         </div>
       </NScrollbar>
     </div>
+    </Transition>
 
     <SpaceRenameDialog
       ref="renameDialogRef"
