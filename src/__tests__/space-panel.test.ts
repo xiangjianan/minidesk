@@ -517,6 +517,9 @@ describe("SpacePanel", () => {
     expect(deskCss).toContain(".workbench-shell .space-focus-shell");
     expect(deskCss).toContain(".workbench-shell .space-focus-switch-enter-active");
     expect(deskCss).toContain(".workbench-shell .space-focus-switch-leave-active");
+    expect(deskCss).toMatch(/\.workbench-shell \.space-card,\s*\.workbench-shell \.space-focus-shell\s*\{[^}]*clip-path:\s*inset\(0 round var\(--desk-card-radius\)\)/s);
+    expect(deskCss).toMatch(/\.workbench-shell \.space-cards-scrollbar \.space-card-columns\s*\{[^}]*padding-block:\s*0 16px/s);
+    expect(deskCss).toMatch(/\.workbench-shell \.space-card-head,\s*\.workbench-shell \.space-focus-head\s*\{[^}]*height:\s*var\(--desk-group-heading-height\)/s);
     expect(deskCss).not.toContain(".workbench-shell .space-card:focus-within .space-card-actions");
     expect(deskCss).toContain(".workbench-shell .space-card .space-card-actions:has(:focus-visible)");
     expect(deskCss).toMatch(/\.quick-list-colors \.quick-color-swatch,\s*\.quick-list-colors \.quick-color-none\s*\{[^}]*min-height:\s*28px/s);

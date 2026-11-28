@@ -444,7 +444,6 @@ const menuOptions = computed<DropdownOption[]>(() => {
   const todo = getMenuTodo();
   if (!menu.value?.id) {
     options.push({ label: uiText.value.todo.newList, key: "create-list", icon: renderIcon(AddOutline) });
-    options.push({ label: uiText.value.todo.clearAllCompleted, key: "clear-all-completed", icon: renderIcon(CheckmarkDoneOutline) });
     if (effectiveTodoLists.value.length > 0) {
       options.push({
         label: allListsCollapsed.value ? uiText.value.space.expandAll : uiText.value.space.collapseAll,
@@ -481,6 +480,7 @@ const menuOptions = computed<DropdownOption[]>(() => {
     options.push({ label: uiText.value.common.delete, key: "delete", icon: renderIcon(TrashOutline, true) });
   }
   if (!menu.value?.id) options.push(columnLimitMenu());
+  if (!menu.value?.id) options.push({ label: uiText.value.todo.clearAllCompleted, key: "clear-all-completed", icon: renderIcon(CheckmarkDoneOutline) });
   if (!menu.value?.id) options.push({ ...guideMenuOption.value, icon: renderIcon(HelpCircleOutline) });
   return options;
 });

@@ -727,7 +727,7 @@ function handlePanelTodoDrop(event: DragEvent): void {
       </div>
     </div>
 
-    <Transition name="space-focus-switch" mode="out-in" @after-enter="handleFocusAfterEnter">
+    <Transition name="space-focus-switch" @after-enter="handleFocusAfterEnter">
     <!-- Fullscreen Focus Mode -->
     <div
       v-if="focusedSpace"

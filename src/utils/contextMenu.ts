@@ -92,7 +92,7 @@ export function organizeContextMenu(options: DropdownOption[]): DropdownOption[]
   const group = (option: DropdownOption): number => {
     const key = String(option.key ?? "");
     if (["guide", "tips"].includes(key)) return 5;
-    if (key.startsWith("delete") || key === "clear-completed") return 4;
+    if (key.startsWith("delete") || key === "clear-completed" || key === "clear-all-completed") return 4;
     if (key.startsWith("move") || key.startsWith("pin-")) return 3;
     if (["export", "cut", "copy", "copy-text", "copy-link", "paste", "smart-paste", "card-paste", "card-smart-paste", "preview", "close-preview", "add", "create", "create-list"].includes(key)) return 0;
     return 1;

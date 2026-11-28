@@ -297,7 +297,6 @@ const areaMenuOptions = computed<DropdownOption[]>(() => [
     ? [{ label: uiText.value.common.smartPaste, key: "smart-paste", icon: renderIcon(SmartPasteIcon) }]
     : []),
   { label: props.showHidden ? uiText.value.quick.hideHidden : uiText.value.quick.showHidden, key: "toggle-show-hidden", icon: renderIcon(props.showHidden ? EyeOffOutline : EyeOutline) },
-  { label: props.compact ? uiText.value.quick.largeButtons : uiText.value.quick.compactButtons, key: "toggle-compact", icon: renderIcon(ResizeOutline) },
   ...(collapsibleGroups.value.length > 0
     ? [{
         label: allTagsCollapsed.value ? uiText.value.space.expandAll : uiText.value.space.collapseAll,
@@ -305,6 +304,7 @@ const areaMenuOptions = computed<DropdownOption[]>(() => [
         icon: renderIcon(allTagsCollapsed.value ? ChevronsUpDown : ChevronsDownUp),
       }]
     : []),
+  { label: props.compact ? uiText.value.quick.largeButtons : uiText.value.quick.compactButtons, key: "toggle-compact", icon: renderIcon(ResizeOutline) },
   { ...guideMenuOption.value, icon: renderIcon(HelpCircleOutline) },
 ]);
 const menuOptions = computed<DropdownOption[]>(() => {

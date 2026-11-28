@@ -1568,8 +1568,8 @@ describe("QuickButtons", () => {
 
     expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual([
       "新建分组",
-      "切换为紧凑按钮",
       "全部收起",
+      "切换为紧凑按钮",
       "Tips",
     ]);
 
@@ -1594,8 +1594,8 @@ describe("QuickButtons", () => {
     await wrapper.get(".quick-menu-button").trigger("click");
     expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual([
       "新建分组",
-      "切换为紧凑按钮",
       "全部收起",
+      "切换为紧凑按钮",
       "Tips",
     ]);
 

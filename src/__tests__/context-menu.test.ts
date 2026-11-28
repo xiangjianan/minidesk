@@ -87,4 +87,24 @@ describe("context menu sections", () => {
     expect(result.find((item) => item.key === "delete")?.disabled).toBe(true);
     expect(organizeContextMenu([])).toEqual([]);
   });
+
+  it("isolates clear-all-completed in its own section directly above Tips", () => {
+    const result = organizeContextMenu([
+      { key: "create-list", label: "新建分组" },
+      { key: "toggle-all-collapsed", label: "全部收起" },
+      { key: "max-columns", label: "最多展示列数" },
+      { key: "clear-all-completed", label: "清理所有已完成" },
+      { key: "guide", label: "Tips" },
+    ]);
+    expect(result.map((item) => (item.type === "divider" ? "---" : item.key))).toEqual([
+      "create-list",
+      "---",
+      "toggle-all-collapsed",
+      "max-columns",
+      "---",
+      "clear-all-completed",
+      "---",
+      "guide",
+    ]);
+  });
 });
