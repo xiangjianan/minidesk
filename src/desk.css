@@ -2338,6 +2338,8 @@ html[data-theme="dark"] .default-message .n-alert {
   .workbench-shell .todo-section,
   .workbench-shell .quick-tag-group,
   .workbench-shell .space-text-panel,
+  .workbench-shell .space-card,
+  .workbench-shell .space-focus-shell,
   .n-dropdown-menu,
   .n-popover,
   .command-palette-dialog,
@@ -2346,5 +2348,402 @@ html[data-theme="dark"] .default-message .n-alert {
   .n-modal.n-card,
   .default-message .n-alert {
     background: var(--card) !important;
+  }
+}
+
+/* ==========================================================================
+   Notebook Card Stack + Fullscreen Focus + Color Dot & Tinted Header
+   ========================================================================== */
+
+.space-color-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--space-card-color, var(--muted));
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.14);
+  flex-shrink: 0;
+}
+.space-color-swatch.is-selected {
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--space-card-color, var(--primary));
+}
+
+.workbench-shell .space-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: visible;
+}
+
+.workbench-shell .space-cards-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  margin-inline: -2px -4px;
+}
+
+.workbench-shell .space-cards-scrollbar {
+  height: 100%;
+}
+
+.workbench-shell .space-cards-scrollbar .space-card-columns {
+  padding: 2px 6px 16px 2px;
+}
+
+.workbench-shell .space-card-columns {
+  display: grid;
+  grid-template-columns: repeat(var(--space-columns, 1), minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+
+.workbench-shell .space-card-column {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.workbench-shell .space-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: var(--desk-card-radius);
+  background: var(--card);
+  box-shadow: var(--desk-card-shadow);
+  overflow: hidden;
+  transition: box-shadow 160ms var(--motion-ease), background-color 160ms var(--motion-ease), opacity 140ms var(--motion-ease);
+}
+
+html[data-theme="dark"] .workbench-shell .space-card {
+  box-shadow: var(--desk-content-shadow);
+}
+
+.workbench-shell .space-card.has-card-color {
+  background: color-mix(in srgb, var(--space-card-color) 3.5%, var(--card));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--space-card-color) 22%, var(--line-subtle)),
+    0 2px 3px rgba(24, 35, 52, 0.025),
+    0 6px 16px rgba(24, 35, 52, 0.025);
+}
+
+html[data-theme="dark"] .workbench-shell .space-card.has-card-color {
+  background: color-mix(in srgb, var(--space-card-color) 5.5%, var(--card));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.055),
+    0 0 0 1px color-mix(in srgb, var(--space-card-color) 24%, rgba(255, 255, 255, 0.065)),
+    0 4px 14px rgba(0, 0, 0, 0.22);
+}
+
+.workbench-shell .space-card:focus-within {
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb, var(--space-card-color, var(--primary)) 46%, transparent),
+    0 6px 18px rgba(24, 35, 52, 0.07);
+}
+
+.workbench-shell .space-card.is-menu-selected:not([data-confirm-target]) {
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--primary) 55%, transparent);
+}
+
+.workbench-shell .space-card.is-dragging {
+  opacity: 0.45;
+}
+
+.workbench-shell .space-card.is-sort-drop-target {
+  box-shadow: 0 0 0 2px var(--primary);
+}
+
+.workbench-shell .space-card.is-drop-target,
+.workbench-shell .space-focus-shell.is-drop-target {
+  box-shadow: 0 0 0 2px var(--primary), 0 8px 22px color-mix(in srgb, var(--primary) 16%, transparent);
+  background: color-mix(in srgb, var(--primary) 8%, var(--card));
+}
+
+.workbench-shell .space-card-head,
+.workbench-shell .space-focus-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 6px 8px 6px 10px;
+  user-select: none;
+  -webkit-user-select: none;
+  background: color-mix(in srgb, var(--desk-group-surface) 58%, var(--card));
+  border-bottom: 1px solid var(--line-subtle);
+  transition: background-color 140ms var(--motion-ease);
+}
+
+.workbench-shell .space-card-head {
+  cursor: pointer;
+}
+
+.workbench-shell .space-card.is-collapsed .space-card-head {
+  border-bottom-color: transparent;
+}
+
+.workbench-shell .space-card.has-card-color > .space-card-head,
+.workbench-shell .space-focus-shell.has-card-color > .space-focus-head {
+  background: color-mix(in srgb, var(--space-card-color) 11%, var(--card));
+  border-bottom-color: color-mix(in srgb, var(--space-card-color) 18%, var(--line-subtle));
+}
+
+html[data-theme="dark"] .workbench-shell .space-card.has-card-color > .space-card-head,
+html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color > .space-focus-head {
+  background: color-mix(in srgb, var(--space-card-color) 15%, var(--card));
+  border-bottom-color: color-mix(in srgb, var(--space-card-color) 22%, rgba(255, 255, 255, 0.07));
+}
+
+.workbench-shell .space-card.is-collapsed.has-card-color > .space-card-head {
+  border-bottom-color: transparent;
+}
+
+.workbench-shell .space-card-head:hover {
+  background: color-mix(in srgb, var(--desk-tab-hover) 55%, var(--card));
+}
+
+.workbench-shell .space-card.has-card-color > .space-card-head:hover {
+  background: color-mix(in srgb, var(--space-card-color) 16%, var(--card));
+}
+
+html[data-theme="dark"] .workbench-shell .space-card.has-card-color > .space-card-head:hover {
+  background: color-mix(in srgb, var(--space-card-color) 21%, var(--card));
+}
+
+.workbench-shell .space-card-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  flex-shrink: 0;
+  transition: transform 160ms var(--motion-ease), color 140ms var(--motion-ease);
+}
+.workbench-shell .space-card-chevron .n-icon,
+.workbench-shell .space-card-chevron svg {
+  width: 14px;
+  height: 14px;
+}
+.workbench-shell .space-card:not(.is-collapsed) .space-card-chevron {
+  transform: rotate(90deg);
+}
+
+.workbench-shell .space-card-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--space-card-color, color-mix(in srgb, var(--muted) 42%, transparent));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--space-card-color, var(--muted)) 18%, transparent);
+}
+
+.workbench-shell .space-card-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workbench-shell .space-card-title-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid var(--line-focus);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 13.5px;
+  font-weight: 600;
+  outline: none;
+}
+
+.workbench-shell .space-card-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.workbench-shell .space-card-pin-indicator {
+  display: inline-flex;
+  align-items: center;
+  color: var(--desk-accent-amber);
+}
+.workbench-shell .space-card-pin-indicator .n-icon,
+.workbench-shell .space-card-pin-indicator svg {
+  width: 12px;
+  height: 12px;
+}
+
+.workbench-shell .space-card-line-count {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.workbench-shell .space-card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity 130ms var(--motion-ease);
+}
+
+.workbench-shell .space-card:hover .space-card-actions,
+.workbench-shell .space-card:focus-within .space-card-actions,
+.workbench-shell .space-card.is-menu-selected .space-card-actions,
+.workbench-shell .space-focus-head .space-card-actions {
+  opacity: 1;
+}
+
+.workbench-shell .space-card-action-btn {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.workbench-shell .space-card-action-btn:hover,
+.workbench-shell .space-card-action-btn:focus-visible {
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  color: var(--foreground);
+}
+.workbench-shell .space-card-action-btn.is-pinned {
+  color: var(--desk-accent-amber);
+}
+.workbench-shell .space-card-action-btn .n-icon,
+.workbench-shell .space-card-action-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.workbench-shell .space-card-preview {
+  padding: 6px 12px 10px 34px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: color 130ms var(--motion-ease);
+}
+.workbench-shell .space-card-preview:hover {
+  color: var(--text);
+}
+.workbench-shell .space-card-preview.is-empty {
+  opacity: 0.62;
+  font-style: normal;
+}
+
+.workbench-shell .space-card-body {
+  height: var(--space-card-editor-height, 128px);
+  min-height: 96px;
+  max-height: 260px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.workbench-shell .space-card-body > .space-text-panel,
+.workbench-shell .space-focus-body > .space-text-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+/* Fullscreen Focus Mode */
+.workbench-shell .space-focus-shell {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--desk-card-radius);
+  background: var(--card);
+  box-shadow: var(--desk-card-shadow);
+  overflow: hidden;
+  animation: space-focus-in 150ms var(--motion-ease);
+}
+
+html[data-theme="dark"] .workbench-shell .space-focus-shell {
+  box-shadow: var(--desk-content-shadow);
+}
+
+.workbench-shell .space-focus-shell.has-card-color {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--space-card-color) 24%, var(--line-subtle)),
+    0 2px 3px rgba(24, 35, 52, 0.025),
+    0 6px 16px rgba(24, 35, 52, 0.025);
+}
+
+.workbench-shell .space-focus-head {
+  padding: 7px 10px;
+  gap: 8px;
+}
+
+.workbench-shell .space-focus-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), inset 0 0 0 1px var(--line-subtle);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 130ms var(--motion-ease);
+}
+.workbench-shell .space-focus-back:hover {
+  background: var(--desk-tab-hover);
+}
+.workbench-shell .space-focus-back .n-icon,
+.workbench-shell .space-focus-back svg {
+  width: 13px;
+  height: 13px;
+}
+
+.workbench-shell .space-focus-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+@keyframes space-focus-in {
+  from {
+    opacity: 0.82;
+    transform: scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@container (max-width: 260px) {
+  .workbench-shell .space-card-line-count {
+    display: none;
+  }
+  .workbench-shell .space-card-actions {
+    opacity: 1;
   }
 }

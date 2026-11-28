@@ -19,7 +19,7 @@ function mountPastePanel(polish: (kind: PolishKind, text: string) => Promise<Pol
   const readText = vi.fn().mockResolvedValue(raw);
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { readText } });
   const wrapper = mount(SpacePanel, { props: {
-    spaces: [{ id: "notes", title: "Notes", lines: [{ text: "Keep the first line", indent: 0 }, { text: "Last line", indent: 0 }] }],
+    spaces: [{ id: "notes", title: "Notes", lines: [{ text: "Keep the first line", indent: 0 }, { text: "Last line", indent: 0 }], collapsed: false }],
     activeSpaceId: "notes", polish,
   }, attachTo: document.body });
   wrappers.push(wrapper);

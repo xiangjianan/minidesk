@@ -147,6 +147,9 @@ export interface WorkspaceSpace {
   id: string;
   title: string;
   lines: LineItem[];
+  backgroundColor?: string;
+  collapsed?: boolean;
+  pinned?: boolean;
 }
 
 /**
@@ -182,6 +185,8 @@ export interface WorkspaceData {
   todoLayoutManual: boolean;
   /** Responsive reminder column limit, defaulting to one for older workspaces. */
   todoMaxColumns?: number;
+  /** Responsive notebook card column limit, defaulting to one for older workspaces. */
+  spaceMaxColumns?: number;
   /** Relative area widths in visible-zone order (assets, notes, tasks, workspace). */
   zoneWidthRatios?: number[];
   todoListOrder?: string[];

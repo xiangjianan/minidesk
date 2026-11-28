@@ -147,12 +147,31 @@ describe("state compatibility", () => {
     expect(ws().activeSpaceId).toBe("workspace");
   });
 
+  it("defaults legacy notebook column limits to one and preserves valid settings and space metadata", () => {
+    expect(defaultWorkspace().spaceMaxColumns).toBe(1);
+    for (const value of [undefined, 0, 7, 1.5, "2"]) {
+      expect(normalizeWorkspaceData({ ...defaultWorkspace(), spaceMaxColumns: value }).spaceMaxColumns).toBe(1);
+    }
+    const state = defaultState();
+    state.workspaces[0].spaceMaxColumns = 2;
+    state.workspaces[0].spaces = [
+      { id: "a", title: "A", lines: [], backgroundColor: "#22C55E", collapsed: false, pinned: true },
+      { id: "b", title: "B", lines: [], backgroundColor: "invalid-color" as unknown as string, collapsed: true },
+    ];
+    const restored = normalizeImportedState(getSerializableState(state)).workspaces[0];
+    expect(restored.spaceMaxColumns).toBe(2);
+    expect(restored.spaces).toEqual([
+      { id: "a", title: "A", lines: [], backgroundColor: "#22c55e", collapsed: false, pinned: true },
+      { id: "b", title: "B", lines: [], collapsed: true },
+    ]);
+  });
+
   it("creates one default workspace space for new users", () => {
     const state = defaultState();
     const ws = () => state.workspaces[0];
 
     expect(state.language).toBe("zh");
-    expect(ws().spaces).toEqual([{ id: "workspace", title: "随手记", lines: [] }]);
+    expect(ws().spaces).toEqual([{ id: "workspace", title: "随手记", lines: [], backgroundColor: "#3b82f6" }]);
     expect(ws().activeSpaceId).toBe("workspace");
     expect(ws().showCompletedTodos).toEqual({ morning: false });
     expect(ws().quickOtherCollapsed).toBe(false);
@@ -949,7 +968,7 @@ describe("state compatibility", () => {
 
     expect(state.workspaces).toHaveLength(1);
     expect(state.activeWorkspaceId).toBe(state.workspaces[0].id);
-    expect(state.workspaces[0].spaces).toEqual([{ id: "workspace", title: "随手记", lines: [] }]);
+    expect(state.workspaces[0].spaces).toEqual([{ id: "workspace", title: "随手记", lines: [], backgroundColor: "#3b82f6" }]);
     expect(state.workspaces[0].todoLists.map((list) => list.id)).toEqual(["morning"]);
   });
 

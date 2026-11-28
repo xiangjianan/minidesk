@@ -17,7 +17,8 @@ import QuickButtons from "./components/QuickButtons.vue";
 import SettingsMenu from "./components/SettingsMenu.vue";
 import SpacePanel from "./components/SpacePanel.vue";
 import TodoPanel from "./components/TodoPanel.vue";
-import { normalizeTodoMaxColumns, resolveTodoColumns } from "./state/columns";
+import { normalizeSpaceMaxColumns, normalizeTodoMaxColumns, resolveTodoColumns } from "./state/columns";
+import { nextQuickColor, normalizeQuickColor } from "./state/quickColors";
 import WorkbenchShell from "./components/WorkbenchShell.vue";
 import WorkspaceSwitcher from "./components/WorkspaceSwitcher.vue";
 import { getCompanionGifSrc, getCompanionNotificationIconSrc } from "./state/companionGifThemes";
@@ -494,9 +495,15 @@ function selectSpaceFromPalette(id: string): void {
   if (!activeWorkspace.value.zoneVisibility.workspace) {
     toggleActiveWorkspaceZone("workspace");
   }
+  const space = activeWorkspace.value.spaces.find((item) => item.id === id);
+  if (space && space.collapsed !== false) {
+    space.collapsed = false;
+  }
   activateSpace(id);
   void nextTick(() => {
-    const textarea = document.querySelector<HTMLTextAreaElement>(".workspace-panel .text-editor-textarea");
+    const textarea = document.querySelector<HTMLTextAreaElement>(
+      `.workspace-panel [data-space-card-id="${cssAttrValue(id)}"] .text-editor-textarea`,
+    ) ?? document.querySelector<HTMLTextAreaElement>(".workspace-panel .text-editor-textarea");
     textarea?.click();
     textarea?.focus({ preventScroll: true });
   });
@@ -976,11 +983,11 @@ function updateSpaceLines(id: string, lines: LineItem[]): void {
 }
 
 /**
- * 提醒事项拖到笔记本区域：把待办文本追加为当前便签的最后一行（SpacePanel 的
- * drop 上抛 `${listId}:${todoId}`）。最后一行是编号/短横线列表时延续该格式；
- * 粘贴语义 —— 原待办保留不动。
+ * 提醒事项拖到笔记本区域：把待办文本追加为目标便签（或当前便签）的最后一行
+ * （SpacePanel 的 drop 上抛 `${listId}:${todoId}` 与可选目标便签 id）。
+ * 最后一行是编号/短横线列表时延续该格式；粘贴语义 —— 原待办保留不动。
  */
-function appendDroppedTodoToNote(payload: string): void {
+function appendDroppedTodoToNote(payload: string, targetSpaceId?: string): void {
   const separatorIndex = payload.indexOf(":");
   if (separatorIndex <= 0) return;
   const listId = payload.slice(0, separatorIndex) as TodoListId;
@@ -988,9 +995,12 @@ function appendDroppedTodoToNote(payload: string): void {
   const todo = activeWorkspace.value.todos[listId]?.find((item) => item.id === todoId);
   const text = todo?.text.trim();
   if (!text) return;
-  const space = activeWorkspace.value.spaces.find((item) => item.id === activeWorkspace.value.activeSpaceId)
+  const space = (targetSpaceId ? activeWorkspace.value.spaces.find((item) => item.id === targetSpaceId) : undefined)
+    ?? activeWorkspace.value.spaces.find((item) => item.id === activeWorkspace.value.activeSpaceId)
     ?? activeWorkspace.value.spaces[0];
   if (!space) return;
+  if (space.collapsed !== false) space.collapsed = false;
+  activeWorkspace.value.activeSpaceId = space.id;
   updateSpaceLines(space.id, appendContinuingListFormat(space.lines, text));
   showBubbleText(uiText.value.app.todoPastedToSpace);
 }
@@ -1007,10 +1017,48 @@ function createSpace(): void {
     id,
     title: nextSpaceTitle(),
     lines: [],
+    backgroundColor: nextQuickColor(activeWorkspace.value.spaces),
+    collapsed: false,
   });
   activeWorkspace.value.activeSpaceId = id;
   pendingEditSpaceId.value = id;
   syncLegacySpaceLines();
+  persistNow();
+}
+
+function toggleSpaceCollapsed(id: string, collapsed: boolean): void {
+  const space = activeWorkspace.value.spaces.find((item) => item.id === id);
+  if (!space) return;
+  space.collapsed = collapsed;
+  persistNow();
+}
+
+function toggleAllSpacesCollapsed(collapsed: boolean): void {
+  for (const space of activeWorkspace.value.spaces) {
+    space.collapsed = collapsed;
+  }
+  persistNow();
+}
+
+function toggleSpacePin(id: string): void {
+  const space = activeWorkspace.value.spaces.find((item) => item.id === id);
+  if (!space) return;
+  if (space.pinned) delete space.pinned;
+  else space.pinned = true;
+  persistNow();
+}
+
+function updateSpaceColor(id: string, color: string | null): void {
+  const space = activeWorkspace.value.spaces.find((item) => item.id === id);
+  if (!space) return;
+  const normalized = color ? normalizeQuickColor(color) : undefined;
+  if (normalized) space.backgroundColor = normalized;
+  else delete space.backgroundColor;
+  persistNow();
+}
+
+function updateSpaceMaxColumns(count: number): void {
+  activeWorkspace.value.spaceMaxColumns = normalizeSpaceMaxColumns(count);
   persistNow();
 }
 
@@ -1277,7 +1325,7 @@ async function confirmWorkspaceExport(): Promise<void> {
     Object.assign(serialized, { todoLists: empty.todoLists, todos: empty.todos, showCompletedTodos: empty.showCompletedTodos, todoLayoutManual: false, todoMaxColumns: empty.todoMaxColumns, todoListOrder: undefined, todoColumnLayouts: undefined });
   }
   if (!zones.includes("workspace")) {
-    Object.assign(serialized, { noteLines: [], workspaceLines: [], storageLines: [], spaces: empty.spaces, activeSpaceId: empty.activeSpaceId });
+    Object.assign(serialized, { noteLines: [], workspaceLines: [], storageLines: [], spaces: empty.spaces, activeSpaceId: empty.activeSpaceId, spaceMaxColumns: empty.spaceMaxColumns });
   }
   const excludedTitles: Record<ZoneKey, string[]> = { assets: ["image-title"], notes: ["quick-title"], tasks: ["todo-morning-title", "todo-noon-title", "todo-evening-title"], workspace: ["workspace-title", "storage-title", "note-title"] };
   for (const zone of exportZoneKeys) if (!zones.includes(zone)) {
@@ -4407,6 +4455,7 @@ function moveItem<T extends { id: string }>(items: T[], dragId: string, targetId
           :active-space-id="activeWorkspace.activeSpaceId"
           :dirty-space-ids="activeWorkspace.spaces.filter(space => dirtyNotebookIds.has(`${activeWorkspace.id}:${space.id}`)).map(space => space.id)"
           :edit-space-id="pendingEditSpaceId"
+          :max-columns="activeWorkspace.spaceMaxColumns ?? 1"
           :language="state.language"
           :move-targets="workspaceMoveTargets"
           :polish="aiEnabled ? polishClipboard : undefined"
@@ -4417,6 +4466,11 @@ function moveItem<T extends { id: string }>(items: T[], dragId: string, targetId
           @update="updateSpaceLines"
           @delete="deleteSpace"
           @reorder="reorderSpaces"
+          @toggle-collapse="toggleSpaceCollapsed"
+          @toggle-all-collapsed="toggleAllSpacesCollapsed"
+          @toggle-pin="toggleSpacePin"
+          @update-color="updateSpaceColor"
+          @update-max-columns="updateSpaceMaxColumns"
           @move-space-to-workspace="moveSpaceAcrossWorkspaces"
           @drop-todo="appendDroppedTodoToNote"
           @focus="(_, element) => handleGuideFocus('workspace', element)"

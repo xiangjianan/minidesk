@@ -1,5 +1,6 @@
 import { normalizeZoneWidthRatios } from "../layoutPrefs";
-import { normalizeTodoColumnLayouts, normalizeTodoMaxColumns } from "../columns";
+import { normalizeSpaceMaxColumns, normalizeTodoColumnLayouts, normalizeTodoMaxColumns } from "../columns";
+import { normalizeQuickColor } from "../quickColors";
 import { DEFAULT_SPACE_ID, DEFAULT_WORKSPACE_ID } from "../defaults";
 import { isValidNotifyAt, normalizeNotifyPresetTimes, normalizeNotifyPresetMinutes } from "../deadlines";
 import type {
@@ -63,6 +64,7 @@ export function getSerializableWorkspace(
     quickLayoutManual: workspace.quickLayoutManual,
     todoLayoutManual: workspace.todoLayoutManual,
     todoMaxColumns: normalizeTodoMaxColumns(workspace.todoMaxColumns),
+    spaceMaxColumns: normalizeSpaceMaxColumns(workspace.spaceMaxColumns),
     ...(normalizeZoneWidthRatios(workspace.zoneWidthRatios) ? { zoneWidthRatios: normalizeZoneWidthRatios(workspace.zoneWidthRatios) } : {}),
     todoListOrder: workspace.todoListOrder ?? workspace.todoLists.map((list) => list.id),
     todoColumnLayouts: normalizeTodoColumnLayouts(workspace.todoColumnLayouts ?? (workspace.todoLayoutManual ? { 1: workspace.todoLists.map((list) => ({ id: list.id, column: 0 })) } : {}), workspace.todoLists),
@@ -168,9 +170,16 @@ export function cloneLines(lines: LineItem[]): LineItem[] {
 }
 
 function cloneSpaces(spaces: WorkspaceSpace[]): WorkspaceSpace[] {
-  return spaces.map((space) => ({
-    ...space,
-    lines: cloneLines(space.lines),
-  }));
+  return spaces.map((space) => {
+    const backgroundColor = normalizeQuickColor(space.backgroundColor);
+    return {
+      id: space.id,
+      title: space.title,
+      lines: cloneLines(space.lines),
+      ...(backgroundColor ? { backgroundColor } : {}),
+      ...(typeof space.collapsed === "boolean" ? { collapsed: space.collapsed } : {}),
+      ...(space.pinned === true ? { pinned: true } : {}),
+    };
+  });
 }
 

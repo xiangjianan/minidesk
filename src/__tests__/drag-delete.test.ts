@@ -41,7 +41,7 @@ describe("drag to delete", () => {
     [".todo-item[data-todo-id='todo-1'] .todo-drag-handle", false],
     [".quick-tag-group[data-tag-id='tag-1'] .quick-tag-heading", true],
     [".todo-section[data-list-id='work'] .todo-heading", true],
-    [".space-tab[data-space-tab-id='space-1']", true],
+    [".space-card-head[data-space-tab-id='space-1']", true],
   ])("uses the existing deletion flow for %s", async (selector, confirms) => {
     const wrapper = mountApp();
     try {

@@ -427,13 +427,16 @@ describe("App shell", () => {
     expect(wrapper.text()).toContain("记事本");
     expect(wrapper.findComponent({ name: "ImagePreview" }).exists()).toBe(false);
     expect(wrapper.find(".workbench-zone-notes > .quick-block").exists()).toBe(true);
-    expect(wrapper.findAll(".space-tab").map((tab) => tab.text())).toEqual(["随手记"]);
+    expect(wrapper.findAll(".space-card-title").map((card) => card.text())).toEqual(["随手记"]);
     expect(wrapper.find('[data-testid="workbench-theme"]').exists()).toBe(false);
     expect(wrapper.find('[aria-label="快捷按钮菜单"]').exists()).toBe(true);
     expect(wrapper.find('[aria-label="设置"]').exists()).toBe(true);
     expect(wrapper.find(".image-empty").exists()).toBe(false);
     expect(wrapper.find(".empty-hint").exists()).toBe(false);
     expect(wrapper.find(".todo-empty-hint").text()).toBe("");
+    // Default collapsed on first load; clicking the card head expands its editor.
+    expect(wrapper.find(".space-text-panel textarea").exists()).toBe(false);
+    await wrapper.get(".space-card-head").trigger("click");
     expect(wrapper.get(".space-text-panel textarea").attributes("placeholder")).toBe("记录想法、笔记");
 
     wrapper.unmount();
@@ -460,7 +463,7 @@ describe("App shell", () => {
       expect(wrapper.text()).toContain("Reminders");
       expect(wrapper.text()).not.toContain("💻 Work");
       expect(wrapper.text()).not.toContain("📚 Study");
-      expect(wrapper.findAll(".space-tab").map((tab) => tab.text())).toEqual(["Quick Notes"]);
+      expect(wrapper.findAll(".space-card-title").map((card) => card.text())).toEqual(["Quick Notes"]);
       expect(wrapper.text()).not.toContain("快捷按钮");
       expect(JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}").language).toBe("en");
     } finally {
@@ -1923,6 +1926,7 @@ describe("App shell", () => {
     const wrapper = mountApp();
 
     try {
+      await wrapper.get(".space-card-head").trigger("click");
       await wrapper.get("textarea").trigger("focus");
 
       await vi.advanceTimersByTimeAsync(200);
@@ -1958,6 +1962,7 @@ describe("App shell", () => {
 
     try {
       // 聚焦空文本编辑器 → 「工作空间」区域的普通指南气泡 + GIF。
+      await wrapper.get(".space-card-head").trigger("click");
       await wrapper.get("textarea").trigger("focus");
       await vi.advanceTimersByTimeAsync(200);
       await wrapper.vm.$nextTick();
@@ -1993,6 +1998,7 @@ describe("App shell", () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"), quickButtons: [{ id: "seed", title: "Seed", value: "text", type: "text" }] }));
     const wrapper = mountApp();
     try {
+      await wrapper.get(".space-card-head").trigger("click");
       await wrapper.get("textarea").trigger("focus");
       await vi.advanceTimersByTimeAsync(200);
       await wrapper.get('[data-testid="companion-gif"]').trigger("click");
@@ -2069,7 +2075,7 @@ describe("App shell", () => {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
-        spaces: [{ id: "workspace", title: "工作空间", lines: [{ text: "已有内容", indent: 0 }] }],
+        spaces: [{ id: "workspace", title: "工作空间", lines: [{ text: "已有内容", indent: 0 }], collapsed: false }],
         activeSpaceId: "workspace",
       }),
     );
@@ -2095,6 +2101,7 @@ describe("App shell", () => {
       expect(wrapper.get('[data-testid="save-status"]').attributes("data-state")).toBe("saved");
       expect(wrapper.get('[data-testid="save-status"]').attributes("aria-label")).toBe("今日桌面：轻盈");
 
+      await wrapper.get(".space-card-head").trigger("click");
       const textarea = wrapper.get("textarea");
       await textarea.trigger("dblclick");
       await textarea.setValue("临时记录");
@@ -2622,7 +2629,7 @@ describe("App shell", () => {
       STORAGE_KEY,
       JSON.stringify({
         spaces: [
-          { id: "workspace", title: "工作空间", lines: [{ text: "行一", indent: 0 }, { text: "行二", indent: 0 }] },
+          { id: "workspace", title: "工作空间", lines: [{ text: "行一", indent: 0 }, { text: "行二", indent: 0 }], collapsed: false },
           { id: "project", title: "项目", lines: [{ text: "其他", indent: 0 }] },
         ],
         activeSpaceId: "workspace",
@@ -3055,6 +3062,7 @@ describe("App shell", () => {
     const wrapper = mountApp();
 
     try {
+      await wrapper.get(".space-card-head").trigger("click");
       const textarea = wrapper.get("textarea");
       await textarea.trigger("dblclick");
       await textarea.setValue("移动端切换前的草稿");
@@ -3089,14 +3097,18 @@ describe("App shell", () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"), quickButtons: [{ id: "seed", title: "Seed", value: "text", type: "text" }] }));
     const wrapper = mountApp();
 
-    await wrapper.get("textarea").trigger("focus");
-    expect(wrapper.find(".focus-companion.is-visible img").exists()).toBe(true);
+    try {
+      await wrapper.get(".space-card-head").trigger("click");
+      await wrapper.get("textarea").trigger("focus");
+      expect(wrapper.find(".focus-companion.is-visible img").exists()).toBe(true);
 
-    wrapper.getComponent(SettingsMenu).vm.$emit("theme", wrapper.getComponent(SettingsMenu).props("theme") === "dark" ? "light" : "dark");
-    await wrapper.vm.$nextTick();
+      wrapper.getComponent(SettingsMenu).vm.$emit("theme", wrapper.getComponent(SettingsMenu).props("theme") === "dark" ? "light" : "dark");
+      await wrapper.vm.$nextTick();
 
-    expect(wrapper.find(".focus-companion.is-visible").exists()).toBe(false);
-    wrapper.unmount();
+      expect(wrapper.find(".focus-companion.is-visible").exists()).toBe(false);
+    } finally {
+      wrapper.unmount();
+    }
   });
 
   it("主题手动切换固化为明/暗两态，不再轮换出跟随系统", async () => {
@@ -5186,6 +5198,7 @@ describe("App shell", () => {
 
     try {
       // 前置复现：记事本里选中一段文字（textarea 持焦点 + 非空选区）。
+      await wrapper.get(".space-card-head").trigger("click");
       const textarea = wrapper.get(".text-editor-textarea");
       const editor = textarea.element as HTMLTextAreaElement;
       await textarea.trigger("dblclick");
@@ -5236,6 +5249,7 @@ describe("App shell", () => {
 
       // 焦点在记事本文本域里退格：按键必须保持原生行为（删除字符），
       // 不得被全局预览快捷键劫持成 preventDefault + 删除图片确认。
+      await wrapper.get(".space-card-head").trigger("click");
       const textarea = wrapper.get(".text-editor-textarea");
       (textarea.element as HTMLTextAreaElement).focus();
       expect(document.activeElement).toBe(textarea.element);
@@ -5282,6 +5296,7 @@ describe("App shell", () => {
       await flushAsyncComponents();
       expect(getImagePreview(wrapper).props("activeId")).toBe("img-1");
 
+      await wrapper.get(".space-card-head").trigger("click");
       const textarea = wrapper.get(".text-editor-textarea");
       (textarea.element as HTMLTextAreaElement).focus();
 
@@ -5426,6 +5441,7 @@ describe("App shell", () => {
     const wrapper = mountApp();
 
     try {
+      await wrapper.get(".space-card-head").trigger("click");
       await wrapper.get("textarea").trigger("focus");
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true }));
       await vi.advanceTimersByTimeAsync(200);
@@ -8050,6 +8066,7 @@ describe("App shell", () => {
       expect(wrapper.find('[data-testid="companion-confirm"]').text().trim().length).toBeGreaterThan(0);
       const message = wrapper.getComponent(CompanionBubble).props("message");
       await wrapper.get(".image-panel .panel-header").trigger("click");
+      await wrapper.get(".space-card-head").trigger("click");
       await wrapper.get("textarea").trigger("focus");
       expect(wrapper.getComponent(CompanionBubble).props("message")).toBe(message);
       expect(wrapper.getComponent(CompanionBubble).props("visible")).toBe(true);
@@ -8068,7 +8085,7 @@ describe("App shell", () => {
       STORAGE_KEY,
       JSON.stringify({
         images: [{ id: "img-1", src: "data:image/png;base64,a", createdAt: 1 }],
-        spaces: [{ id: "workspace", title: "工作空间", lines: [{ text: "已有内容", indent: 0 }] }],
+        spaces: [{ id: "workspace", title: "工作空间", lines: [{ text: "已有内容", indent: 0 }], collapsed: false }],
         activeSpaceId: "workspace",
       }),
     );
@@ -8171,7 +8188,7 @@ describe("App shell", () => {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
-        spaces: [{ id: "workspace", title: "工作空间", lines: [{ text: "已有内容", indent: 0 }] }],
+        spaces: [{ id: "workspace", title: "工作空间", lines: [{ text: "已有内容", indent: 0 }], collapsed: false }],
         activeSpaceId: "workspace",
       }),
     );
@@ -8277,7 +8294,7 @@ describe("App shell", () => {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
-        spaces: [{ id: "workspace", title: "工作空间", lines: [{ text: "已有内容", indent: 0 }] }],
+        spaces: [{ id: "workspace", title: "工作空间", lines: [{ text: "已有内容", indent: 0 }], collapsed: false }],
         activeSpaceId: "workspace",
       }),
     );
@@ -8532,7 +8549,7 @@ describe("App shell", () => {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
-        spaces: [{ id: "workspace", title: "工作空间", lines: [{ text: "已有内容", indent: 0 }] }],
+        spaces: [{ id: "workspace", title: "工作空间", lines: [{ text: "已有内容", indent: 0 }], collapsed: false }],
         activeSpaceId: "workspace",
       }),
     );

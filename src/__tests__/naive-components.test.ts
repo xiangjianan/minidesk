@@ -818,23 +818,22 @@ describe("Naive UI component usage", () => {
     expect(styles).toMatch(/\.companion-popover-arrow\s*\{[^}]*background: var\(--popover\) !important/s);
   });
 
-  it("animates reminder reveal and workspace tab switches", () => {
+  it("animates reminder reveal and notebook card focus transitions", () => {
     const space = read("src/components/SpacePanel.vue");
     const todo = read("src/components/TodoPanel.vue");
     const styles = read("src/styles.css");
+    const desk = read("src/desk.css");
 
-    expect(space).toContain('name="space-panel-switch"');
-    expect(space).toContain('mode="out-in"');
-    expect(space).toContain(':duration="90"');
-    expect(space).toContain('class="space-text-stage"');
+    expect(space).toContain('class="space-cards-stage"');
+    expect(space).toContain('class="space-focus-shell"');
     expect(space).not.toContain('class="space-tab-indicator"');
+    expect(desk).toContain("@keyframes space-focus-in");
     expect(todo).toContain('name="todo-focus-reveal"');
     expect(todo).toContain(':duration="180"');
     expect(todo).toContain('name="today-focus-move"');
     expect(todo).toContain('name="floating-pop"');
     expect(todo).toContain(':duration="240"');
     expect(styles).toMatch(/:root\s*\{[^}]*--motion-medium: 240ms/s);
-    expect(styles).toMatch(/\.space-panel-switch-enter-active,[\s\S]*?\.space-panel-switch-leave-active\s*\{[^}]*opacity 90ms/s);
     expect(styles).not.toContain(".space-tab-indicator");
     expect(styles).toMatch(/\.todo-list-shell\s*\{[^}]*grid-template-rows var\(--motion-medium\)/s);
     expect(styles).toMatch(/\.todo-list-shell\.is-hidden\s*\{[^}]*grid-template-rows: 0fr/s);
@@ -1007,33 +1006,15 @@ describe("Naive UI component usage", () => {
     expect(settings).toContain('"data-testid": "settings-version"');
   });
 
-  it("keeps overflowing workspace tabs scrollable before the top action bar", () => {
+  it("keeps notebook cards scrollable inside Naive scrollbar with responsive multi-column layout", () => {
     const space = read("src/components/SpacePanel.vue");
-    const styles = read("src/styles.css");
+    const desk = read("src/desk.css");
 
     expect(space).toContain("NScrollbar");
-    expect(space).toContain('class="space-tabs-scrollbar"');
-    expect(space).toContain('trigger="none"');
-    expect(space).toContain("@wheel=\"handleTabsWheel\"");
-    expect(styles).toMatch(/\.space-tabs\s*\{[^}]*overflow-x: auto/s);
-    expect(styles).toMatch(/\.space-tabs\s*\{[^}]*height: 34px/s);
-    expect(styles).toMatch(/\.space-tabs-scrollbar\s*\{[^}]*max-width: 100%/s);
-    expect(styles).not.toMatch(/\.space-tabs-scrollbar\s*\{[^}]*calc\(100% - 101px\)/s);
-    expect(ruleBodies(styles, ".space-tabs-scrollbar").join("\n")).toContain("height: 38px");
-    expect(styles).toMatch(/\.space-tabs-scrollbar\s*\{[^}]*border-bottom: 0\.5px solid var\(--line-control\)/s);
-    expect(styles).toMatch(/\.space-add-button\s*\{[^}]*margin-left: 4px/s);
-    expect(styles).toMatch(/button\.space-add-button,[\s\S]*?\.space-add-button\.icon-button\s*\{[^}]*border: 0/s);
-    expect(styles).toMatch(/button\.space-add-button,[\s\S]*?\.space-add-button\.icon-button\s*\{[^}]*box-shadow: none/s);
-    expect(styles).toMatch(/\.space-add-button\.icon-button:hover,[\s\S]*?\.space-add-button\.icon-button:focus-visible\s*\{[^}]*background: var\(--button-hover\)/s);
-    expect(styles).toMatch(/\.space-add-button\.icon-button:hover,[\s\S]*?\.space-add-button\.icon-button:focus-visible\s*\{[^}]*color: var\(--primary\)/s);
-    expect(styles).toMatch(/\.space-add-button\.icon-button:hover,[\s\S]*?\.space-add-button\.icon-button:focus-visible\s*\{[^}]*box-shadow: none/s);
-    expect(styles).toMatch(/\.space-tabs\s*\{[^}]*scrollbar-width: none/s);
-    expect(styles).toMatch(/\.space-tabs:hover\s*\{[^}]*scrollbar-width: auto/s);
-    expect(styles).toMatch(/\.space-tabs::-webkit-scrollbar\s*\{[^}]*height: 0/s);
-    expect(styles).toMatch(/\.space-tabs:hover::-webkit-scrollbar\s*\{[^}]*height: var\(--scrollbar-size\)/s);
-    expect(styles).not.toMatch(/\.workspace-panel \.space-tabs\s*\{[^}]*overflow-x: scroll/s);
-    expect(styles).not.toContain("scrollbar-gutter: stable");
-    expect(styles).toMatch(/\.space-tabs\s*\{[^}]*overscroll-behavior-x: contain/s);
+    expect(space).toContain('class="space-cards-scrollbar"');
+    expect(space).toContain('class="space-card-columns"');
+    expect(desk).toContain(".workbench-shell .space-cards-scrollbar");
+    expect(desk).toContain("grid-template-columns: repeat(var(--space-columns, 1), minmax(0, 1fr))");
   });
 
   it("uses a mobile handoff page instead of mobile board regions", () => {
