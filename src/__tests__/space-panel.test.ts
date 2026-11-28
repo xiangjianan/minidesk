@@ -113,7 +113,7 @@ describe("SpacePanel", () => {
     wrapper.unmount();
   });
 
-  it("enters and exits fullscreen focus mode via button and Escape key", async () => {
+  it("enters and exits fullscreen focus mode via top-right buttons and Escape key", async () => {
     const wrapper = mountSpacePanel([
       { id: "a", title: "长文草稿", lines: [{ text: "内容", indent: 0 }], backgroundColor: "#3b82f6" },
       { id: "b", title: "其他", lines: [] },
@@ -123,6 +123,8 @@ describe("SpacePanel", () => {
     expect(wrapper.find(".space-focus-shell").exists()).toBe(true);
     expect(wrapper.find(".space-cards-stage").exists()).toBe(false);
     expect(wrapper.get(".space-focus-shell").attributes("style")).toContain("--space-card-color: #3b82f6");
+    // Exit button sits in the top-right actions cluster (same corner as the expand button).
+    expect(wrapper.find(".space-focus-head .space-card-actions [data-testid='space-exit-focus']").exists()).toBe(true);
     expect(wrapper.findComponent(TextPanel).exists()).toBe(true);
 
     // Escape exits focus mode
@@ -131,11 +133,27 @@ describe("SpacePanel", () => {
     expect(wrapper.find(".space-focus-shell").exists()).toBe(false);
     expect(wrapper.find(".space-cards-stage").exists()).toBe(true);
 
-    // Back button also exits focus mode
+    // Top-right exit button also exits focus mode
     await wrapper.findAll('[data-testid="space-focus-button"]')[0].trigger("click");
     expect(wrapper.find(".space-focus-shell").exists()).toBe(true);
     await wrapper.get('[data-testid="space-exit-focus"]').trigger("click");
     expect(wrapper.find(".space-focus-shell").exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("places a quick-paste button immediately left of the card three-dot menu button", async () => {
+    Object.assign(navigator, { clipboard: { readText: vi.fn().mockResolvedValue("卡片粘贴内容"), writeText: vi.fn() } });
+    const wrapper = mountSpacePanel([
+      { id: "a", title: "A", lines: [{ text: "原有", indent: 0 }], collapsed: false },
+    ]);
+    const actions = wrapper.findAll(".space-card-actions > button").map((btn) => btn.attributes("data-testid"));
+    expect(actions).toEqual(["space-focus-button", "space-card-paste-button", "space-card-menu-button"]);
+
+    await wrapper.get('[data-testid="space-card-paste-button"]').trigger("click");
+    await flushPromises();
+    const update = wrapper.emitted("update")?.at(-1);
+    expect(update?.[0]).toBe("a");
+    expect((update?.[1] as { text: string }[]).map((line) => line.text).join("\n")).toBe("原有\n卡片粘贴内容");
     wrapper.unmount();
   });
 
@@ -323,24 +341,40 @@ describe("SpacePanel", () => {
     wrapper.unmount();
   });
 
-  it("edits a space name via title double click and guards Chinese IME composition", async () => {
-    const wrapper = mountSpacePanel([{ id: "workspace", title: "工作空间", lines: [] }]);
+  it("does not rename on title double click and renames via formal modal dialog from the card menu", async () => {
+    const wrapper = mount(SpacePanel, {
+      attachTo: document.body,
+      props: {
+        spaces: [{ id: "workspace", title: "工作空间", lines: [] }],
+        activeSpaceId: "workspace",
+      },
+      global: { stubs: { Dropdown: dropdownStub, NDropdown: dropdownStub } },
+    });
+    try {
+      await wrapper.get(".space-card-title").trigger("dblclick");
+      await wrapper.vm.$nextTick();
+      expect(document.querySelector(".space-rename-dialog")).toBeNull();
+      expect(wrapper.find(".space-tab-edit-input").exists()).toBe(false);
 
-    await wrapper.get(".space-card-title").trigger("dblclick");
-    await wrapper.vm.$nextTick();
-    const input = wrapper.get(".space-tab-edit-input");
-    await input.setValue("资料");
-    await input.trigger("compositionstart");
-    await input.trigger("keydown.enter");
-    expect(wrapper.emitted("rename")).toBeUndefined();
+      await wrapper.get(".space-card-head").trigger("contextmenu");
+      await wrapper.get('[data-key="edit"]').trigger("click");
+      await flushPromises();
 
-    await input.trigger("compositionend");
-    await input.trigger("keydown.enter");
-    expect(wrapper.emitted("rename")?.[0]).toEqual(["workspace", "资料"]);
-    wrapper.unmount();
+      const input = document.querySelector<HTMLInputElement>(".space-rename-dialog .space-tab-edit-input");
+      expect(input).not.toBeNull();
+      expect(input?.value).toBe("工作空间");
+      input!.value = "资料";
+      input!.dispatchEvent(new Event("input", { bubbles: true }));
+      await wrapper.vm.$nextTick();
+      document.querySelector<HTMLFormElement>(".space-rename-dialog form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await wrapper.vm.$nextTick();
+      expect(wrapper.emitted("rename")?.[0]).toEqual(["workspace", "资料"]);
+    } finally {
+      wrapper.unmount();
+    }
   });
 
-  it("starts editing newly created space via editSpaceId and focuses its editor on Enter", async () => {
+  it("opens the rename dialog for newly created space via editSpaceId and focuses its editor on save", async () => {
     const wrapper = mount(SpacePanel, {
       attachTo: document.body,
       props: {
@@ -351,11 +385,14 @@ describe("SpacePanel", () => {
       global: { stubs: { Dropdown: dropdownStub, NDropdown: dropdownStub } },
     });
     try {
+      await flushPromises();
+      const input = document.querySelector<HTMLInputElement>(".space-rename-dialog .space-tab-edit-input");
+      expect(input).not.toBeNull();
+      input!.value = "会议纪要";
+      input!.dispatchEvent(new Event("input", { bubbles: true }));
       await wrapper.vm.$nextTick();
-      const input = wrapper.get(".space-tab-edit-input");
-      await input.setValue("会议纪要");
-      await input.trigger("keydown.enter");
-      await wrapper.vm.$nextTick();
+      document.querySelector<HTMLFormElement>(".space-rename-dialog form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await flushPromises();
       expect(wrapper.emitted("rename")?.[0]).toEqual(["new-1", "会议纪要"]);
       expect(wrapper.emitted("editDone")?.[0]).toEqual(["new-1"]);
       expect(document.activeElement).toBe(wrapper.get("textarea").element);
@@ -391,7 +428,7 @@ describe("SpacePanel", () => {
     await cards[0].get(".space-card-head").trigger("dragstart", { dataTransfer });
     await cards[1].trigger("dragover", { dataTransfer });
     await cards[1].trigger("drop", { dataTransfer });
-    expect(wrapper.emitted("reorder")?.[0]).toEqual(["a", "b"]);
+    expect(wrapper.emitted("reorder")?.[0]).toEqual(["a", "b", true]);
     await cards[0].get(".space-card-head").trigger("dragend");
 
     const todoTransfer = {
@@ -426,9 +463,10 @@ describe("SpacePanel", () => {
     wrapper.unmount();
   });
 
-  it("includes card color & focus layout rules in desk.css", () => {
+  it("includes frosted-glass rim, card color & focus layout rules in desk.css", () => {
     const deskCss = readFileSync(resolve(process.cwd(), "src/desk.css"), "utf8");
-    expect(deskCss).toContain(".workbench-shell .space-card");
+    expect(deskCss).toContain(".workbench-shell .space-card::after");
+    expect(deskCss).toContain("backdrop-filter: blur(18px) saturate(1.35)");
     expect(deskCss).toContain(".workbench-shell .space-card-dot");
     expect(deskCss).toContain(".workbench-shell .space-focus-shell");
     expect(deskCss).toContain("--space-card-color");

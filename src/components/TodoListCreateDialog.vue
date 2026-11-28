@@ -54,7 +54,7 @@ defineExpose({ open });
 
 <template>
   <NModal :show="show" preset="card" class="quick-dialog todo-list-create-dialog"
-    :mask-closable="false" :title="editingId ? uiText.todo.editList : (dialogTitle ?? uiText.todo.newList)" :aria-label="editingId ? uiText.todo.editList : (dialogTitle ?? uiText.todo.newList)"
+    :mask-closable="false" :title="editingId ? uiText.common.rename : (dialogTitle ?? uiText.todo.newList)" :aria-label="editingId ? uiText.common.rename : (dialogTitle ?? uiText.todo.newList)"
     @close="show = false" @esc="show = false" @after-leave="clear">
     <form class="quick-form" autocomplete="off" @submit.prevent="confirm">
       <label for="todo-list-create-input">
@@ -63,7 +63,7 @@ defineExpose({ open });
           :input-props="{ id: 'todo-list-create-input', class: 'todo-list-create-input', name: 'mini-desk-todo-list-title', autocomplete: 'off' }" />
       </label>
       <p v-if="duplicate && (attempted || Boolean(limitTitle(title)))" role="alert">{{ uiText.todo.duplicateList }}</p>
-      <fieldset class="quick-list-colors"><legend>{{ uiText.quick.buttonColor }}</legend>
+      <fieldset v-if="!editingId" class="quick-list-colors"><legend>{{ uiText.quick.buttonColor }}</legend>
         <button type="button" class="quick-color-none" :class="{ selected: color === null }" :aria-label="uiText.quick.noColor" :title="uiText.quick.noColor" :aria-pressed="color === null" @click="color = null">∅</button>
         <button v-for="swatch in QUICK_COLORS" :key="swatch" type="button" class="quick-color-swatch" :class="{ selected: color === swatch }" :style="{ '--quick-list-color': swatch }" :aria-label="swatch" :aria-pressed="color === swatch" @click="color = swatch" />
         <label class="quick-color-custom"><span class="quick-color-custom-preview" :style="{ '--quick-list-color': customColor }"><input v-model="customColor" type="color" :aria-label="uiText.quick.customColor" @input="color = ($event.target as HTMLInputElement).value" /></span><span class="quick-color-custom-label">{{ uiText.quick.customColor }}</span></label>

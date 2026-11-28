@@ -18,9 +18,11 @@ const props = withDefaults(defineProps<{
   maxLength?: number;
   editLabel?: string;
   menuEnabled?: boolean;
+  dblclickEdit?: boolean;
 }>(), {
   editLabel: "重命名",
   menuEnabled: true,
+  dblclickEdit: true,
 });
 
 const emit = defineEmits<{
@@ -68,6 +70,7 @@ async function enterEditing(): Promise<void> {
 }
 
 async function startEditing(event: MouseEvent): Promise<void> {
+  if (!props.dblclickEdit) return;
   event.preventDefault();
   event.stopPropagation();
   await enterEditing();

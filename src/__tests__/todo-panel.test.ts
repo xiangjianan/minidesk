@@ -639,7 +639,7 @@ describe("TodoPanel", () => {
     expect(wrapper.find(".todo-add-list-button").exists()).toBe(false);
 
     await wrapper.get('.todo-section[data-list-id="morning"]').trigger("contextmenu");
-    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual(["新建", "粘贴", "编辑分组", "隐藏已完成", "清理已完成", "删除分组"]);
+    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual(["新建", "粘贴", "重命名", "卡片颜色", "隐藏已完成", "清理已完成", "删除分组"]);
 
     await wrapper.get(".todo-panel").trigger("contextmenu");
     await wrapper.findAll(".dropdown-option").find((option) => option.text() === "新建分组")?.trigger("click");
@@ -790,7 +790,7 @@ describe("TodoPanel", () => {
     wrapper.unmount();
   });
 
-  it("emits list title updates", async () => {
+  it("toggles collapse when clicking or double-clicking a list heading instead of inline renaming", async () => {
     const wrapper = mount(TodoPanel, {
       props: {
         todoLists: defaultTodoLists,
@@ -808,11 +808,12 @@ describe("TodoPanel", () => {
       },
     });
 
+    await wrapper.get('.todo-section[data-list-id="morning"] .editable-title').trigger("click");
     await wrapper.get('.todo-section[data-list-id="morning"] .editable-title').trigger("dblclick");
-    await wrapper.get('.todo-section[data-list-id="morning"] .title-edit-input').setValue("上午");
-    await wrapper.get('.todo-section[data-list-id="morning"] .title-edit-input').trigger("blur");
 
-    expect(wrapper.emitted("updateListTitle")?.[0]).toEqual(["morning", "上午"]);
+    expect(wrapper.find('.todo-section[data-list-id="morning"] .title-edit-input').exists()).toBe(false);
+    expect(wrapper.emitted("toggleListCollapsed")?.[0]).toEqual(["morning", true]);
+    expect(wrapper.emitted("updateListTitle")).toBeUndefined();
   });
 
   it("opens the shared list menu from a reminder group title and edits the title", async () => {
@@ -835,13 +836,14 @@ describe("TodoPanel", () => {
 
     await wrapper.get('.todo-section[data-list-id="morning"] .todo-heading').trigger("contextmenu");
 
-    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual(["新建", "粘贴", "编辑分组", "隐藏已完成", "清理已完成", "删除分组"]);
+    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual(["新建", "粘贴", "重命名", "卡片颜色", "隐藏已完成", "清理已完成", "删除分组"]);
 
-    await wrapper.findAll(".dropdown-option").find((option) => option.text() === "编辑分组")?.trigger("click");
+    await wrapper.findAll(".dropdown-option").find((option) => option.text() === "重命名")?.trigger("click");
     await nextTick();
 
     const dialog = getLatestListCreateDialogElement();
-    expect(dialog?.getAttribute("aria-label")).toBe("编辑分组");
+    expect(dialog?.getAttribute("aria-label")).toBe("重命名");
+    expect(dialog?.querySelector(".quick-list-colors")).toBeNull();
     expect(dialog?.querySelector("input")?.value).toBe(defaultTodoLists[0].title);
     const input = dialog!.querySelector("input")!;
     input.value = "新的名称";
@@ -902,12 +904,20 @@ describe("TodoPanel", () => {
 
     expect(wrapper.get('.todo-section[data-list-id="morning"] .editable-title').text()).toBe("🌅 自定义早上");
 
-    await wrapper.get('.todo-section[data-list-id="morning"] .editable-title').trigger("dblclick");
-    await wrapper.get('.todo-section[data-list-id="morning"] .title-edit-input').setValue("上午计划");
-    await wrapper.get('.todo-section[data-list-id="morning"] .title-edit-input').trigger("blur");
+    await wrapper.get('.todo-section[data-list-id="morning"] .todo-heading').trigger("contextmenu");
+    await wrapper.findAll(".dropdown-option").find((option) => option.text() === "重命名")?.trigger("click");
+    await nextTick();
+    const dialog = getLatestListCreateDialogElement();
+    const input = dialog!.querySelector("input")!;
+    input.value = "上午计划";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    dialog!.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await nextTick();
 
     expect(wrapper.emitted("titleUpdate")?.[0]).toEqual(["todo-morning-title", "上午计划"]);
     expect(wrapper.emitted("updateListTitle")).toBeUndefined();
+    wrapper.unmount();
   });
 
   it("waits for initial column placement before enabling saved-list animations", async () => {
@@ -983,6 +993,7 @@ describe("TodoPanel", () => {
     const wrapper = mount(TodoPanel, {
       props: {
         todoLists: defaultTodoLists,
+        editListId: "morning",
         todos: { morning: [], noon: [], evening: [] },
         showCompleted: { morning: false, noon: false, evening: false },
         titles: DEFAULT_TITLES,
@@ -997,7 +1008,6 @@ describe("TodoPanel", () => {
     });
     const dataTransfer = { effectAllowed: "", setData: vi.fn() };
 
-    await wrapper.get('.todo-section[data-list-id="morning"] .editable-title').trigger("dblclick");
     await nextTick();
     const dragEvent = new Event("dragstart", { bubbles: true, cancelable: true }) as DragEvent;
     Object.defineProperty(dragEvent, "dataTransfer", { value: dataTransfer });
@@ -1430,7 +1440,7 @@ describe("TodoPanel", () => {
 
     await wrapper.get('.todo-section[data-period="morning"] .todo-section-menu-button').trigger("click");
 
-    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual(["新建", "粘贴", "编辑分组", "显示已完成", "清理已完成", "删除分组"]);
+    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual(["新建", "粘贴", "重命名", "卡片颜色", "显示已完成", "清理已完成", "删除分组"]);
 
     await wrapper.findAll(".dropdown-option").find((option) => option.text() === "显示已完成")?.trigger("click");
     expect(wrapper.emitted("toggleCompletedVisibility")?.[0]).toEqual(["morning", true]);
@@ -1475,7 +1485,7 @@ describe("TodoPanel", () => {
     expect(values(wrapper)).toEqual(["早上未完成", "早上已完成", "中午未完成"]);
 
     await wrapper.get('.todo-section[data-period="noon"] .todo-section-menu-button').trigger("click");
-    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual(["新建", "粘贴", "编辑分组", "显示已完成", "清理已完成", "删除分组"]);
+    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual(["新建", "粘贴", "重命名", "卡片颜色", "显示已完成", "清理已完成", "删除分组"]);
 
     wrapper.unmount();
   });
@@ -4329,7 +4339,7 @@ describe("TodoPanel", () => {
     await wrapper.get('.todo-section[data-period="morning"]').trigger("contextmenu");
     const optionTexts = wrapper.findAll(".dropdown-option").map((option) => option.text());
 
-    expect(optionTexts).toEqual(["新建", "粘贴", "编辑分组", "显示已完成", "清理已完成", "删除分组"]);
+    expect(optionTexts).toEqual(["新建", "粘贴", "重命名", "卡片颜色", "显示已完成", "清理已完成", "删除分组"]);
     expect(optionTexts).not.toContain("新建分组");
 
     await wrapper.findAll(".dropdown-option").find((option) => option.text() === "粘贴")?.trigger("click");
@@ -5313,7 +5323,7 @@ describe("TodoPanel 编辑快捷键", () => {
 
     await wrapper.get('.todo-section[data-list-id="morning"] .todo-heading').trigger("contextmenu");
 
-    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual(["新建", "粘贴", "智能粘贴", "编辑分组", "隐藏已完成", "清理已完成", "删除分组"]);
+    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual(["新建", "粘贴", "智能粘贴", "重命名", "卡片颜色", "隐藏已完成", "清理已完成", "删除分组"]);
     wrapper.unmount();
   });
 

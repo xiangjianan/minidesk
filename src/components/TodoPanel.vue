@@ -68,6 +68,7 @@ import { splitDroppedTodoText } from "../utils/textEditor";
 import { copySelection, copyTextToClipboard, getSelectionRange, probeClipboardForTextPaste } from "../utils/clipboard";
 import { createExclusiveContextMenu } from "../utils/contextMenu";
 import { renderIcon, CopyActionIcon as CopyOutline, PasteActionIcon as ClipboardOutline } from "../utils/dropdownIcons";
+import { buildCardColorMenuOption, parseCardColorMenuKey } from "../utils/cardColorMenu";
 import { isImeComposing } from "../utils/ime";
 import type { PolishKind, PolishResult, PolishStyle, PolishTodoItem } from "../sync/polishClient";
 import { runSmartPaste, smartPasteMessages, runSelectionPolish, selectionPolishMessages } from "../utils/smartPaste";
@@ -420,7 +421,8 @@ const menuOptions = computed<DropdownOption[]>(() => {
     const list = getListById(menu.value.period);
     if (!list) return [guideMenuOption.value];
     return [
-      { label: uiText.value.todo.editList, key: "edit-list", icon: renderIcon(CreateOutline) },
+      { label: uiText.value.common.rename, key: "edit-list", icon: renderIcon(CreateOutline) },
+      buildCardColorMenuOption(list.backgroundColor, uiText.value),
       { label: isCompletedVisible(list.id) ? uiText.value.todo.hideCompleted : uiText.value.todo.showCompleted, key: "toggle-completed", icon: renderIcon(isCompletedVisible(list.id) ? EyeOffOutline : EyeOutline) },
       { label: uiText.value.common.create, key: "create", icon: renderIcon(AddOutline) },
       { label: uiText.value.common.paste, key: "paste", icon: renderIcon(ClipboardOutline) },
@@ -751,6 +753,13 @@ function handleListClick(event: MouseEvent, period: TodoPeriod): void {
  * aria-hidden + inert 隐藏——直接新增会把空提醒塞进看不见的列表里，
  * 且 createTodo 的 nextTick 聚焦对 inert 输入框静默失败。
  */
+function handleTodoHeadingClick(event: MouseEvent, list: TodoListConfig): void {
+  const target = event.target as HTMLElement | null;
+  if (target?.closest("button, input, textarea, .todo-heading-actions")) return;
+  event.stopPropagation();
+  emit("toggleListCollapsed", list.id, !list.collapsed);
+}
+
 function handleHeadingAddClick(list: TodoListConfig): void {
   if (list.collapsed) emit("toggleListCollapsed", list.id, false);
   emit("create", list.id);
@@ -1627,6 +1636,14 @@ async function handleMenuSelect(key: string): Promise<void> {
     }
     return;
   }
+  if (key === "color") return;
+  const colorChoice = parseCardColorMenuKey(key);
+  if (colorChoice !== undefined) {
+    closeMenu();
+    const list = getListById(period);
+    if (list) emit("updateListTitle", list.id, list.title, colorChoice);
+    return;
+  }
   if (key === "edit-list") {
     closeMenu();
     const list = getListById(period);
@@ -2340,6 +2357,7 @@ onUnmounted(() => focusRegionAnimation?.cancel());
           class="todo-heading"
           :class="{ 'is-sort-drop-target': list.collapsed && dragHoverListId === list.id }"
           :draggable="!isListTitleEditing(list.id)"
+          @click="handleTodoHeadingClick($event, list)"
           @contextmenu="openHeadingActions($event, list.id)"
           @dragstart="handleListDragStart($event, list.id)"
           @dragend="draggedListId = null"
@@ -2373,6 +2391,7 @@ onUnmounted(() => focusRegionAnimation?.cancel());
               :value="list.title"
               :auto-edit="Boolean(props.todoLists && props.editListId === list.id)"
               :menu-enabled="false"
+              :dblclick-edit="false"
               @update="(_id, value) => handleListTitleUpdate(list.id, value)"
               @edit-state="(_id, editing) => setListTitleEditing(list.id, editing)"
             />

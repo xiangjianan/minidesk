@@ -693,6 +693,24 @@ function handleTextareaDrop(event: DragEvent): void {
   }
 }
 
+function forwardWheelToScrollableAncestor(textarea: HTMLTextAreaElement, event: WheelEvent): void {
+  const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? textarea.clientHeight : 1);
+  if (!delta) return;
+  let parent = textarea.parentElement;
+  while (parent) {
+    const overflowY = getComputedStyle(parent).overflowY;
+    const maxParentScroll = parent.scrollHeight - parent.clientHeight;
+    if (maxParentScroll > 1 && /auto|scroll/.test(overflowY)) {
+      const nextScrollTop = Math.max(0, Math.min(maxParentScroll, parent.scrollTop + delta));
+      if (nextScrollTop !== parent.scrollTop) {
+        parent.scrollTop = nextScrollTop;
+        return;
+      }
+    }
+    parent = parent.parentElement;
+  }
+}
+
 function handleTextareaWheel(event: WheelEvent): void {
   // Ctrl+滚轮也用于触控板缩放，不拦截；横向滚轮不参与纵向边界判断。
   if (event.ctrlKey || event.deltaY === 0) return;
@@ -704,10 +722,11 @@ function handleTextareaWheel(event: WheelEvent): void {
     (event.deltaY > 0 && textarea.scrollTop >= maxScrollTop)
   ) {
     // 镜像只能同步 scrollTop，无法跟随原生输入框的边界回弹或外层滚动。
-    // 在边界消耗滚轮，并修正已有的越界偏移；即便没有 scroll 事件也同步镜像。
+    // 在边界消耗原生滚轮并保持镜像贴合，同时把余量传递给外层可滚动分组容器。
     event.preventDefault();
     textarea.scrollTop = maxScrollTop <= 1 ? 0 : Math.max(0, Math.min(textarea.scrollTop, maxScrollTop));
     syncMirrorScroll(event);
+    forwardWheelToScrollableAncestor(textarea, event);
   }
 }
 

@@ -7,7 +7,7 @@ const CONTEXT_MENU_OPENED = "mini-desk-context-menu-opened";
  * 右键菜单里需要加「彩色流动」效果的智能项：克隆星标重点提醒的渐变流动。
  * 智能粘贴/AI润色（子菜单风格项不算主入口）是两条 AI 润色主入口，用同样流动渐变突出，方便用户一眼识别。
  */
-const POLISH_MENU_KEYS = new Set(["smart-paste", "smart-polish"]);
+const POLISH_MENU_KEYS = new Set(["smart-paste", "card-smart-paste", "smart-polish"]);
 
 function resolveOptionLabel(label: DropdownOption["label"]): string {
   // label 被联合类型与索引签名拓宽成 unknown；调用方只用字符串标签，这里统一归一成 string。
@@ -94,7 +94,7 @@ export function organizeContextMenu(options: DropdownOption[]): DropdownOption[]
     if (["guide", "tips"].includes(key)) return 5;
     if (key.startsWith("delete") || key === "clear-completed") return 4;
     if (key.startsWith("move") || key.startsWith("pin-")) return 3;
-    if (["export", "cut", "copy", "copy-text", "copy-link", "paste", "smart-paste", "preview", "close-preview", "add", "create", "create-list"].includes(key)) return 0;
+    if (["export", "cut", "copy", "copy-text", "copy-link", "paste", "smart-paste", "card-paste", "card-smart-paste", "preview", "close-preview", "add", "create", "create-list"].includes(key)) return 0;
     return 1;
   };
   const sorted = options.filter((option) => option.type !== "divider")

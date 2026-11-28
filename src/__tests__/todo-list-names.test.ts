@@ -101,7 +101,7 @@ describe("reminder group names", () => {
     wrapper.unmount();
   });
 
-  it("supports choosing and clearing group colors when creating or editing a reminder list", async () => {
+  it("preserves existing color when renaming and supports choosing group color when creating a reminder list", async () => {
     const wrapper = mount(TodoListCreateDialog, {
       props: { language: "zh", lists: [{ ...list("work", "工作"), backgroundColor: "#3b82f6" }] },
       global: { stubs: {
@@ -114,10 +114,9 @@ describe("reminder group names", () => {
       } },
     });
     await wrapper.vm.open(undefined, { ...list("work", "工作"), backgroundColor: "#3b82f6" });
-    expect(wrapper.get('.quick-color-swatch[aria-label="#3b82f6"]').classes()).toContain("selected");
-    await wrapper.get(".quick-color-none").trigger("click");
+    expect(wrapper.find(".quick-list-colors").exists()).toBe(false);
     await wrapper.get("form").trigger("submit");
-    expect(wrapper.emitted("confirm")?.[0]).toEqual([undefined, "工作", "work", null]);
+    expect(wrapper.emitted("confirm")?.[0]).toEqual([undefined, "工作", "work", "#3b82f6"]);
 
     await wrapper.vm.open();
     await wrapper.get('input:not([type="color"])').setValue("个人");

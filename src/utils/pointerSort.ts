@@ -55,7 +55,8 @@ export function installPointerSort(root: HTMLElement, selector: string, pauseAut
     startX = x = event.clientX; startY = y = event.clientY;
     const surface = candidate.closest<HTMLElement>(".todo-item")
       ?? (candidate.matches(".todo-heading") ? candidate.closest<HTMLElement>(".todo-section") : null)
-      ?? (candidate.matches(".quick-tag-heading") ? candidate.closest<HTMLElement>(".quick-tag-group") : null) ?? candidate;
+      ?? (candidate.matches(".quick-tag-heading") ? candidate.closest<HTMLElement>(".quick-tag-group") : null)
+      ?? (candidate.matches(".space-card-head") ? candidate.closest<HTMLElement>(".space-card") : null) ?? candidate;
     const rect = surface.getBoundingClientRect();
     offsetX = startX - rect.left; offsetY = startY - rect.top;
     // Prevent the browser from initiating native drag or selecting heading text.
@@ -71,7 +72,8 @@ export function installPointerSort(root: HTMLElement, selector: string, pauseAut
       started = true;
       const element = source.closest<HTMLElement>(".todo-item")
         ?? (source.matches(".todo-heading") ? source.closest<HTMLElement>(".todo-section") : null)
-        ?? (source.matches(".quick-tag-heading") ? source.closest<HTMLElement>(".quick-tag-group") : null) ?? source;
+        ?? (source.matches(".quick-tag-heading") ? source.closest<HTMLElement>(".quick-tag-group") : null)
+        ?? (source.matches(".space-card-head") ? source.closest<HTMLElement>(".space-card") : null) ?? source;
       const rect = element.getBoundingClientRect();
       preview = element.cloneNode(true) as HTMLElement;
       preview.setAttribute("aria-hidden", "true");
@@ -93,11 +95,11 @@ export function installPointerSort(root: HTMLElement, selector: string, pauseAut
         }
 
       }
-      if (source.matches(".todo-heading, .quick-tag-heading") && element !== source) {
+      if (source.matches(".todo-heading, .quick-tag-heading, .space-card-head") && element !== source) {
         // Recreate the workbench ancestry so the entire cloned list retains
         // its real styles, including collapsed state, colors and item layout.
         const list = preview;
-        list.classList.remove("is-list-dragging");
+        list.classList.remove("is-list-dragging", "is-dragging");
         list.querySelector(".quick-tag-heading")?.classList.remove("is-dragging");
         list.style.cssText = element.style.cssText;
         list.style.height = `${rect.height}px`;
@@ -111,8 +113,8 @@ export function installPointerSort(root: HTMLElement, selector: string, pauseAut
         zone.className = "workbench-zone";
         zone.style.display = "contents";
         const panel = document.createElement("div");
-        const originalPanel = source.closest<HTMLElement>(".quick-block, .todo-panel");
-        panel.className = originalPanel?.className ?? (source.matches(".todo-heading") ? "todo-panel" : "quick-block");
+        const originalPanel = source.closest<HTMLElement>(".quick-block, .todo-panel, .space-panel");
+        panel.className = originalPanel?.className ?? (source.matches(".todo-heading") ? "todo-panel" : source.matches(".space-card-head") ? "space-panel" : "quick-block");
         panel.style.display = "contents";
         panel.appendChild(list);
         zone.appendChild(panel);
@@ -135,9 +137,9 @@ export function installPointerSort(root: HTMLElement, selector: string, pauseAut
         preview = wrapper;
       }
       document.body.appendChild(preview);
-      const surface = source.closest<HTMLElement>(".todo-item, .todo-section, .quick-button, .quick-tag-group, .space-tab, .workspace-switcher-item");
+      const surface = source.closest<HTMLElement>(".todo-item, .todo-section, .quick-button, .quick-tag-group, .space-card, .space-tab, .workspace-switcher-item");
       if (surface) {
-        gapSelector = '.' + ['todo-item', 'todo-section', 'quick-button', 'quick-tag-group', 'space-tab', 'workspace-switcher-item'].find(name => surface.classList.contains(name));
+        gapSelector = '.' + ['todo-item', 'todo-section', 'quick-button', 'quick-tag-group', 'space-card', 'space-tab', 'workspace-switcher-item'].find(name => surface.classList.contains(name));
         gap = createSortGap(surface, gapSelector);
       }
     }
@@ -161,12 +163,14 @@ export function installPointerSort(root: HTMLElement, selector: string, pauseAut
       gap?.restore(); gap = null;
       if (anchor) {
         const heading = anchor.matches('.todo-section') ? anchor.querySelector('.todo-heading')
-          : anchor.matches('.quick-tag-group') ? anchor.querySelector('.quick-tag-heading') : null;
+          : anchor.matches('.quick-tag-group') ? anchor.querySelector('.quick-tag-heading')
+            : anchor.matches('.space-card') ? anchor.querySelector('.space-card-head') : null;
         const rect = (heading ?? anchor).getBoundingClientRect();
         y = rect.top + rect.height * (before ? 0.25 : 0.75);
         x = rect.left + rect.width * (before ? 0.25 : 0.75);
         target = anchor.matches('.todo-section') ? anchor.querySelector('.todo-heading') ?? anchor
-          : anchor.matches('.quick-tag-group') ? anchor.querySelector('.quick-tag-heading') ?? anchor : anchor;
+          : anchor.matches('.quick-tag-group') ? anchor.querySelector('.quick-tag-heading') ?? anchor
+            : anchor.matches('.space-card') ? anchor.querySelector('.space-card-head') ?? anchor : anchor;
       }
       if (container) target = container;
       else if (hasGap && !anchor && target && root.contains(target)) target = null;

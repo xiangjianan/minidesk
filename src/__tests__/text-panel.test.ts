@@ -2341,6 +2341,43 @@ describe("TextPanel", () => {
     wrapper.unmount();
   });
 
+  it("在边界继续滚动时把滚轮余量传递给外层可滚动分组容器", () => {
+    const outer = document.createElement("div");
+    outer.style.overflowY = "auto";
+    Object.defineProperties(outer, {
+      scrollHeight: { value: 900 },
+      clientHeight: { value: 300 },
+    });
+    outer.scrollTop = 100;
+    document.body.appendChild(outer);
+
+    const wrapper = mount(TextPanel, {
+      attachTo: outer,
+      props: { titleId: "workspace-title", title: "工作空间", lines: [{ text: "首行\n末行", indent: 0 }] },
+    });
+    const textarea = wrapper.get("textarea").element;
+    Object.defineProperties(textarea, {
+      scrollHeight: { value: 500 },
+      clientHeight: { value: 200 },
+    });
+    try {
+      textarea.scrollTop = 300;
+      const down = new WheelEvent("wheel", { deltaY: 60, cancelable: true });
+      textarea.dispatchEvent(down);
+      expect(down.defaultPrevented).toBe(true);
+      expect(outer.scrollTop).toBe(160);
+
+      textarea.scrollTop = 0;
+      const up = new WheelEvent("wheel", { deltaY: -40, cancelable: true });
+      textarea.dispatchEvent(up);
+      expect(up.defaultPrevented).toBe(true);
+      expect(outer.scrollTop).toBe(120);
+    } finally {
+      wrapper.unmount();
+      outer.remove();
+    }
+  });
+
   it("文本以换行结尾时镜像层补末行空行行盒，滚动范围与 textarea 对齐", async () => {
     const wrapper = mount(TextPanel, {
       props: { titleId: "workspace-title", title: "工作空间", lines: [{ text: "第一行", indent: 0 }] },

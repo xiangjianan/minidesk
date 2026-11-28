@@ -1121,8 +1121,21 @@ function deleteSpace(id: string): void {
   }, undefined, { confirmText: uiText.value.app.deleteSpace, cancelText: uiText.value.common.cancel, highlightTarget: getSpaceGroupTargets(id) });
 }
 
-function reorderSpaces(dragId: string, targetId: string): void {
-  moveItem(activeWorkspace.value.spaces, dragId, targetId);
+function reorderSpaces(dragId: string, targetId: string, insertBefore?: boolean): void {
+  if (insertBefore === undefined) {
+    moveItem(activeWorkspace.value.spaces, dragId, targetId);
+  } else {
+    const list = activeWorkspace.value.spaces;
+    const from = list.findIndex((item) => item.id === dragId);
+    if (from < 0 || dragId === targetId) return;
+    const [moved] = list.splice(from, 1);
+    const to = list.findIndex((item) => item.id === targetId);
+    if (to < 0) {
+      list.splice(from, 0, moved);
+      return;
+    }
+    list.splice(insertBefore ? to : to + 1, 0, moved);
+  }
   syncLegacySpaceLines();
   persistNow();
 }

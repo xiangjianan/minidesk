@@ -43,6 +43,7 @@ import { quickSmartPasteMessages, runQuickSmartPaste } from "../utils/smartPaste
 import type { SmartPastePhase } from "../utils/smartPaste";
 import { probeClipboardForTextPaste } from "../utils/clipboard";
 import { renderIcon, CopyActionIcon as CopyOutline, PasteActionIcon as ClipboardOutline } from "../utils/dropdownIcons";
+import { buildCardColorMenuOption, parseCardColorMenuKey } from "../utils/cardColorMenu";
 import { createDragAutoScroll, findDragScrollContainer } from "../utils/dragScroll";
 import HighlightText from "./HighlightText.vue";
 
@@ -292,9 +293,11 @@ const areaMenuOptions = computed<DropdownOption[]>(() => [
 ]);
 const menuOptions = computed<DropdownOption[]>(() => {
   if (menu.value?.tagId && !menu.value.id) {
-    const showHidden = props.tags.find(tag => tag.id === menu.value?.tagId)?.showHidden ?? props.showHidden;
+    const tag = props.tags.find(item => item.id === menu.value?.tagId);
+    const showHidden = tag?.showHidden ?? props.showHidden;
     return [
-      { label: uiText.value.quick.editList, key: "edit-tag", icon: renderIcon(CreateOutline) },
+      { label: uiText.value.common.rename, key: "edit-tag", icon: renderIcon(CreateOutline) },
+      buildCardColorMenuOption(tag?.backgroundColor, uiText.value),
       { label: showHidden ? uiText.value.quick.hideHidden : uiText.value.quick.showHidden, key: "toggle-show-hidden", icon: renderIcon(showHidden ? EyeOffOutline : EyeOutline) },
       ...areaMenuOptions.value.filter((option) => ["add", "paste", "smart-paste"].includes(String(option.key))),
       ...(moveMenuChildren.value.length > 0
@@ -376,6 +379,13 @@ function openEdit(id: string): void {
 
 function setInlineRenameInput(el: Element | ComponentPublicInstance | null): void {
   inlineRenameInput = el instanceof HTMLInputElement ? el : null;
+}
+
+function handleTagHeadingClick(event: MouseEvent, group: QuickButtonGroup): void {
+  if (group.id === QUICK_BUTTON_EMPTY_GROUP_ID) return;
+  const target = event.target as HTMLElement | null;
+  if (target?.closest("button, input, textarea")) return;
+  emit("toggleTagCollapsed", group.id);
 }
 
 function startInlineTagRename(groupId: string, groupTitle: string): void {
@@ -554,6 +564,13 @@ function handleMenuSelect(key: string): void {
   if (key.startsWith("move-ws:")) {
     const workspaceId = key.slice("move-ws:".length);
     if (tagId && !id) emit("moveTagToWorkspace", tagId, workspaceId);
+    return;
+  }
+  if (key === "color") return;
+  const colorChoice = parseCardColorMenuKey(key);
+  if (colorChoice !== undefined && tagId) {
+    const tag = props.tags.find(item => item.id === tagId);
+    if (tag) emit("saveTag", { id: tag.id, title: tag.title, backgroundColor: colorChoice });
     return;
   }
   if (key === "edit-tag" && tagId) {
@@ -967,7 +984,7 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
             class="quick-tag-heading"
             :class="{ 'is-dragging': draggingTagId === group.id, 'is-static': !group.reorderable, 'is-editing': editingTagId === group.id, 'is-sort-drop-target': group.collapsed && dragHoverGroupId === group.id }"
             :draggable="group.reorderable && editingTagId !== group.id"
-            @dblclick="startInlineTagRename(group.id, group.title)"
+            @click="handleTagHeadingClick($event, group)"
             @contextmenu="openTagMenu($event, group.id)"
             @dragstart="group.reorderable && editingTagId !== group.id && handleTagDragStart($event, group.id)"
             @dragover="handleTagDragOver($event, group.id)"

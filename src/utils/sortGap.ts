@@ -133,6 +133,7 @@ export function createSortGap(source: HTMLElement, selector: string) {
       const containers: Record<string, string> = {
         '.todo-item': '.todo-list', '.quick-button': '.quick-buttons',
         '.todo-section': '.todo-column', '.quick-tag-group': '.quick-tag-column',
+        '.space-card': '.space-card-column',
       };
       const destination = (containers[selector] ? hit?.closest<HTMLElement>(containers[selector]) : null)
         ?? (selector === '.todo-item' ? hit?.closest('.todo-section')?.querySelector<HTMLElement>('.todo-list')
@@ -151,7 +152,8 @@ export function createSortGap(source: HTMLElement, selector: string) {
     }
     if (item === source) return;
     const heading = item.matches('.todo-section') ? item.querySelector('.todo-heading')
-      : item.matches('.quick-tag-group') ? item.querySelector('.quick-tag-heading') : null;
+      : item.matches('.quick-tag-group') ? item.querySelector('.quick-tag-heading')
+        : item.matches('.space-card') ? item.querySelector('.space-card-head') : null;
     const layout = layoutBounds(item);
     const visual = item.getBoundingClientRect();
     const headingBounds = heading?.getBoundingClientRect();

@@ -526,7 +526,10 @@ describe("QuickButtons", () => {
 
     await wrapper.get(".quick-tag-heading").trigger("contextmenu");
 
-    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual(["新建", "粘贴", "编辑分组", "查看隐藏", "移动到空间", "生活", "删除分组"]);
+    const topLevelLabels = wrapper.findAll(".dropdown-option")
+      .filter((option) => !String(option.attributes("data-key") ?? "").startsWith("color:") && option.attributes("data-key") !== "color-divider")
+      .map((option) => option.text());
+    expect(topLevelLabels).toEqual(["新建", "粘贴", "重命名", "卡片颜色", "查看隐藏", "移动到空间", "生活", "删除分组"]);
 
     expect(wrapper.find('[data-key="create-list"]').exists()).toBe(false);
     wrapper.unmount();
@@ -588,8 +591,11 @@ describe("QuickButtons", () => {
     });
     const openMenu = () => wrapper.get(".quick-tag-heading").trigger("contextmenu");
     await openMenu();
-    expect(wrapper.findAll(".dropdown-option").map(option => option.text())).toEqual([
-      "新建", "粘贴", "编辑分组", "查看隐藏", "删除分组",
+    const topLevelLabels = wrapper.findAll(".dropdown-option")
+      .filter((option) => !String(option.attributes("data-key") ?? "").startsWith("color:") && option.attributes("data-key") !== "color-divider")
+      .map(option => option.text());
+    expect(topLevelLabels).toEqual([
+      "新建", "粘贴", "重命名", "卡片颜色", "查看隐藏", "删除分组",
     ]);
     expect(wrapper.find('[data-key="toggle-tag-collapsed"]').exists()).toBe(false);
     await wrapper.get('[data-key="toggle-show-hidden"]').trigger("click");
@@ -638,15 +644,20 @@ describe("QuickButtons", () => {
     wrapper.unmount();
   });
 
-  it("opens list editing for the selected heading", async () => {
+  it("opens rename modal and separates card color menu for the selected heading", async () => {
     const wrapper = mountQuickButtons({ tags: [{ id: "tag-a", title: "甲" }, { id: "tag-b", title: "乙", backgroundColor: "#80aed5" }] });
     await wrapper.findAll(".quick-tag-heading")[1].trigger("contextmenu");
     await wrapper.get('[data-key="edit-tag"]').trigger("click");
-    expect(wrapper.get(".quick-list-dialog").text()).toContain("编辑分组");
+    expect(wrapper.get(".quick-list-dialog").text()).toContain("重命名");
+    expect(wrapper.find(".quick-list-dialog .quick-list-colors").exists()).toBe(false);
     expect((wrapper.get(".quick-list-dialog input").element as HTMLInputElement).value).toBe("乙");
-    await wrapper.get('.quick-color-none').trigger('click');
-    await wrapper.get('.quick-list-dialog form').trigger('submit');
-    expect(wrapper.emitted('saveTag')?.[0]).toEqual([{ id: 'tag-b', title: '乙', backgroundColor: null }]);
+    await wrapper.get(".quick-list-dialog input").setValue("丙");
+    await wrapper.get(".quick-list-dialog form").trigger("submit");
+    expect(wrapper.emitted("saveTag")?.[0]).toEqual([{ id: "tag-b", title: "丙", backgroundColor: "#80aed5" }]);
+
+    await wrapper.findAll(".quick-tag-heading")[1].trigger("contextmenu");
+    await wrapper.get('[data-key="color:clear"]').trigger("click");
+    expect(wrapper.emitted("saveTag")?.[1]).toEqual([{ id: "tag-b", title: "乙", backgroundColor: null }]);
     wrapper.unmount();
   });
 
@@ -1504,22 +1515,17 @@ describe("QuickButtons", () => {
     wrapper.unmount();
   });
 
-  it("renames a tag inline by double-clicking its heading", async () => {
+  it("toggles collapse on heading click and does not rename inline on double-clicking its heading", async () => {
     const wrapper = mountQuickButtons({
       tags: [{ id: "tag-work", title: "工作" }],
       buttons: [{ id: "b1", title: "Btn", value: "v", type: "link", tagId: "tag-work", hidden: false }],
     });
 
+    await wrapper.get(".quick-tag-heading").trigger("click");
     await wrapper.get(".quick-tag-heading").trigger("dblclick");
-    expect(wrapper.get(".quick-tag-collapse-button").element.nextElementSibling?.classList.contains("quick-tag-title-input")).toBe(true);
-
-    const input = wrapper.get(".quick-tag-title-input");
-    expect((input.element as HTMLInputElement).selectionStart).toBe(0);
-    expect((input.element as HTMLInputElement).selectionEnd).toBe(2);
-    await input.setValue("工作台");
-    await input.trigger("blur");
-
-    expect(wrapper.emitted("saveTag")?.[0]).toEqual([{ id: "tag-work", title: "工作台" }]);
+    expect(wrapper.find(".quick-tag-title-input").exists()).toBe(false);
+    expect(wrapper.emitted("toggleTagCollapsed")).toEqual([["tag-work"]]);
+    expect(wrapper.emitted("saveTag")).toBeUndefined();
     wrapper.unmount();
   });
 
@@ -2091,7 +2097,10 @@ describe("QuickButtons 跨空间移动", () => {
     await wrapper.get(".quick-tag-title").trigger("contextmenu");
     expect(wrapper.findAll('[data-key^="move-ws:"]')).toHaveLength(0);
     expect(wrapper.find('[data-key="move-tag"]').exists()).toBe(false);
-    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual(["新建", "粘贴", "编辑分组", "查看隐藏", "删除分组"]);
+    const topLevelLabels = wrapper.findAll(".dropdown-option")
+      .filter((option) => !String(option.attributes("data-key") ?? "").startsWith("color:") && option.attributes("data-key") !== "color-divider")
+      .map((option) => option.text());
+    expect(topLevelLabels).toEqual(["新建", "粘贴", "重命名", "卡片颜色", "查看隐藏", "删除分组"]);
     expect(wrapper.find('[data-key="create-list"]').exists()).toBe(false);
     expect(wrapper.get('[data-key="delete-tag"]').text()).toBe("删除分组");
     wrapper.unmount();
