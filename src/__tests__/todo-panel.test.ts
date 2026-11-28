@@ -5753,4 +5753,21 @@ describe("完成提醒共用两秒倒计时", () => {
       expect(values(wrapper)).toEqual(["另一清单"]);
     } finally { wrapper.unmount(); vi.useRealTimers(); }
   });
+
+  it("shows a colored dot left of the reminder group title only when a group color is set", () => {
+    const wrapper = mount(TodoPanel, {
+      props: {
+        todoLists: [
+          { id: "colored", title: "重点", collapsed: false, compact: true, backgroundColor: "#22c55e" },
+          { id: "plain", title: "普通", collapsed: false, compact: true },
+        ],
+        todos: { colored: [], plain: [] },
+        titles: DEFAULT_TITLES,
+      },
+      global: { stubs: { Dropdown: dropdownStub, NDropdown: dropdownStub } },
+    });
+    expect(wrapper.get('.todo-section[data-list-id="colored"]').find(".todo-color-dot").exists()).toBe(true);
+    expect(wrapper.get('.todo-section[data-list-id="plain"]').find(".todo-color-dot").exists()).toBe(false);
+    wrapper.unmount();
+  });
 });

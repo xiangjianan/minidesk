@@ -76,6 +76,8 @@ describe("SpacePanel", () => {
     expect(wrapper.findAll("textarea")).toHaveLength(1);
     expect(cards[0].classes()).toContain("has-card-color");
     expect(cards[0].attributes("style")).toContain("--space-card-color: #22c55e");
+    expect(cards[0].find(".space-card-dot").exists()).toBe(true);
+    expect(cards[1].find(".space-card-dot").exists()).toBe(false);
     expect(cards[1].get(".space-card-preview").text()).toBe("line 1 · line 2");
     expect(wrapper.find(".space-card-line-count").exists()).toBe(false);
     wrapper.unmount();

@@ -901,6 +901,10 @@ function getGroupTagId(groupId: string): string | undefined {
   return groupId === "__other" ? undefined : groupId;
 }
 
+function getGroupColor(groupId: string): string | undefined {
+  return props.tags.find((tag) => tag.id === groupId)?.backgroundColor;
+}
+
 function handleQuickButtonDrop(event: DragEvent, targetButtonId: string, targetGroupId: string): void {
   dragHoverGroupId.value = null;
   if (handleExternalQuickDrop(event, targetGroupId)) return;
@@ -987,7 +991,7 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
           :key="group.id"
           class="quick-tag-group"
           :class="{ 'is-empty': group.id === QUICK_BUTTON_EMPTY_GROUP_ID, 'drag-hover': dragHoverGroupId === group.id }"
-          :style="props.tags.find(tag => tag.id === group.id)?.backgroundColor ? { '--quick-list-color': props.tags.find(tag => tag.id === group.id)?.backgroundColor } : undefined"
+          :style="getGroupColor(group.id) ? { '--quick-list-color': getGroupColor(group.id) } : undefined"
           :data-tag-id="group.id"
           @dragover="handleTagDragOver($event, group.id)"
           @drop.stop.prevent="handleQuickGroupDrop($event, group.id)"
@@ -1015,6 +1019,7 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
             >
               <NIcon :component="ChevronDownOutline" />
             </button>
+            <span v-if="getGroupColor(group.id)" class="group-color-dot quick-tag-color-dot" aria-hidden="true" />
             <input
               v-if="editingTagId === group.id"
               :ref="setInlineRenameInput"

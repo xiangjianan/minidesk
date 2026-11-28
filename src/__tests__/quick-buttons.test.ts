@@ -2159,4 +2159,23 @@ describe("QuickButtons 跨空间移动", () => {
     expect(wrapper.emitted("moveTagToWorkspace")).toBeUndefined();
     wrapper.unmount();
   });
+
+  it("shows a colored dot left of the group title only when a group color is set, and keeps tinted buttons subtle", () => {
+    const wrapper = mountQuickButtons({
+      buttons: [
+        { id: "b1", title: "有颜色按钮", value: "https://a.example", type: "link", tagId: "colored", hidden: false },
+        { id: "b2", title: "无颜色按钮", value: "https://b.example", type: "link", tagId: "plain", hidden: false },
+      ],
+      tags: [
+        { id: "colored", title: "工作", backgroundColor: "#3b82f6" },
+        { id: "plain", title: "日常" },
+      ],
+    });
+    expect(wrapper.get('.quick-tag-group[data-tag-id="colored"]').find(".quick-tag-color-dot").exists()).toBe(true);
+    expect(wrapper.get('.quick-tag-group[data-tag-id="plain"]').find(".quick-tag-color-dot").exists()).toBe(false);
+    const deskCss = readFileSync(resolve(process.cwd(), "src/desk.css"), "utf8");
+    expect(deskCss).toContain("color-mix(in srgb, var(--quick-list-color) 7%, rgba(255, 255, 255, 0.90))");
+    expect(deskCss).toContain("color-mix(in srgb, var(--quick-list-color) 10%, rgba(34, 36, 44, 0.72))");
+    wrapper.unmount();
+  });
 });

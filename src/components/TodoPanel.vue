@@ -2388,6 +2388,7 @@ onUnmounted(() => focusRegionAnimation?.cancel());
           >
             <NIcon :component="ChevronDownOutline" />
           </button>
+          <span v-if="list.backgroundColor" class="group-color-dot todo-color-dot" aria-hidden="true" />
           <h3 :class="{ 'is-notify-flashing': isListTitleNotificationFlashing(list) }">
             <span
               v-if="listHasOverdue(list.id)"

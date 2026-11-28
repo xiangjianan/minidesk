@@ -745,7 +745,7 @@ function handlePanelTodoDrop(event: DragEvent): void {
         :data-space-tab-id="focusedSpace.id"
         @contextmenu.stop.prevent="openCardMenu($event, focusedSpace.id)"
       >
-        <span class="space-card-dot" aria-hidden="true" />
+        <span v-if="focusedSpace.backgroundColor" class="space-card-dot" aria-hidden="true" />
 
         <span class="space-card-title">{{ focusedSpace.title }}</span>
 
@@ -886,7 +886,7 @@ function handlePanelTodoDrop(event: DragEvent): void {
                   <NIcon :component="ChevronDownOutline" />
                 </button>
 
-                <span class="space-card-dot" aria-hidden="true" />
+                <span v-if="space.backgroundColor" class="space-card-dot" aria-hidden="true" />
 
                 <span class="space-card-title">{{ space.title }}</span>
 

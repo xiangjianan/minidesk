@@ -1152,8 +1152,8 @@ html[data-theme="dark"] .workbench-shell {
   }
 }
 
-/* List colors tint the whole group in a gentle tonal hierarchy (card < heading < button)
-   while keeping text contrast and frosted-glass depth in both themes. */
+/* List colors tint the whole group in a gentle, low-contrast tonal hierarchy
+   (card < button < heading) so tinted buttons blend harmoniously into the desk. */
 .workbench-shell .quick-tag-group[style*="--quick-list-color"]:not(.is-empty) {
   background: color-mix(in srgb, var(--quick-list-color) 5%, rgba(255, 255, 255, 0.78));
 }
@@ -1187,19 +1187,22 @@ html[data-theme="dark"] .workbench-shell .quick-tag-group[style*="--quick-list-c
   border-bottom-color: transparent;
 }
 .workbench-shell .quick-tag-group[style*="--quick-list-color"] button.quick-button {
-  background: color-mix(in srgb, var(--quick-list-color) 18%, var(--card));
-  border-color: color-mix(in srgb, var(--quick-list-color) 32%, var(--line-subtle));
+  background: color-mix(in srgb, var(--quick-list-color) 7%, rgba(255, 255, 255, 0.90));
+  border-color: color-mix(in srgb, var(--quick-list-color) 16%, rgba(38, 61, 102, 0.08));
 }
 .workbench-shell .quick-tag-group[style*="--quick-list-color"] button.quick-button:hover,
 .workbench-shell .quick-tag-group[style*="--quick-list-color"] button.quick-button:focus-visible {
-  background: color-mix(in srgb, var(--quick-list-color) 30%, var(--card)) !important;
+  background: color-mix(in srgb, var(--quick-list-color) 14%, rgba(255, 255, 255, 0.96)) !important;
+  border-color: color-mix(in srgb, var(--quick-list-color) 28%, rgba(38, 61, 102, 0.12));
 }
 html[data-theme="dark"] .workbench-shell .quick-tag-group[style*="--quick-list-color"] button.quick-button {
-  background: color-mix(in srgb, var(--quick-list-color) 24%, var(--card));
+  background: color-mix(in srgb, var(--quick-list-color) 10%, rgba(34, 36, 44, 0.72));
+  border-color: color-mix(in srgb, var(--quick-list-color) 18%, rgba(255, 255, 255, 0.08));
 }
 html[data-theme="dark"] .workbench-shell .quick-tag-group[style*="--quick-list-color"] button.quick-button:hover,
 html[data-theme="dark"] .workbench-shell .quick-tag-group[style*="--quick-list-color"] button.quick-button:focus-visible {
-  background: color-mix(in srgb, var(--quick-list-color) 38%, var(--card)) !important;
+  background: color-mix(in srgb, var(--quick-list-color) 18%, rgba(44, 48, 60, 0.88)) !important;
+  border-color: color-mix(in srgb, var(--quick-list-color) 30%, rgba(255, 255, 255, 0.12));
 }
 
 /* Reminder list colors mirror quick-group tonal depth while keeping todo rows flat and legible. */
@@ -2581,13 +2584,27 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color > .sp
   transform: rotate(90deg);
 }
 
-.workbench-shell .space-card-dot {
+.workbench-shell .space-card-dot,
+.workbench-shell .group-color-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   flex-shrink: 0;
-  background: var(--space-card-color, color-mix(in srgb, var(--muted) 42%, transparent));
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--space-card-color, var(--muted)) 18%, transparent);
+  align-self: center;
+}
+.workbench-shell .space-card-dot {
+  background: var(--space-card-color);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--space-card-color) 18%, transparent);
+}
+.workbench-shell .quick-tag-color-dot {
+  margin-inline: 2px 7px;
+  background: var(--quick-list-color);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--quick-list-color) 18%, transparent);
+}
+.workbench-shell .todo-color-dot {
+  margin-inline: 2px 7px;
+  background: var(--todo-list-color);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--todo-list-color) 18%, transparent);
 }
 
 .workbench-shell .space-card-title {
