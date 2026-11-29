@@ -2430,6 +2430,7 @@ html[data-theme="dark"] .default-message .n-alert {
 
 .workbench-shell .space-cards-scrollbar > .n-scrollbar-container {
   scroll-padding-top: var(--desk-group-heading-height);
+  overflow-anchor: none;
 }
 
 .workbench-shell .space-cards-scrollbar .space-card-columns {

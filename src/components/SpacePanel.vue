@@ -99,6 +99,7 @@ const menu = ref<{ x: number; y: number; spaceId: string; anchor?: HTMLElement; 
 const smartPastePending = ref(false);
 const measuredColumnCount = ref(1);
 const closingSpaceIds = ref<Set<string>>(new Set());
+const stickyClosingOffsets = ref<Record<string, number>>({});
 const closingTimers = new Map<string, number>();
 let measuredPanelWidth = 0;
 let panelResizeObserver: ResizeObserver | undefined;
@@ -168,6 +169,13 @@ function isSpaceCollapsed(space: WorkspaceSpace): boolean {
   return true;
 }
 
+function clearStickyClosingOffset(id: string): void {
+  if (!(id in stickyClosingOffsets.value)) return;
+  const next = { ...stickyClosingOffsets.value };
+  delete next[id];
+  stickyClosingOffsets.value = next;
+}
+
 function markCardClosing(id: string): void {
   const prev = closingTimers.get(id);
   if (prev !== undefined) window.clearTimeout(prev);
@@ -177,6 +185,7 @@ function markCardClosing(id: string): void {
     const next = new Set(closingSpaceIds.value);
     next.delete(id);
     closingSpaceIds.value = next;
+    clearStickyClosingOffset(id);
   }, COLLAPSE_ANIMATION_MS);
   closingTimers.set(id, timer);
 }
@@ -192,6 +201,7 @@ function clearCardClosing(id: string): void {
     next.delete(id);
     closingSpaceIds.value = next;
   }
+  clearStickyClosingOffset(id);
 }
 
 function getSpace(id: string): WorkspaceSpace | undefined {
@@ -214,6 +224,14 @@ function getCardEditorHeight(space: WorkspaceSpace): string {
   }, 0);
   const height = Math.min(260, Math.max(96, visualLines * 26 + 34));
   return `${height}px`;
+}
+
+function getCardBodyStyle(space: WorkspaceSpace): Record<string, string> {
+  const offset = stickyClosingOffsets.value[space.id];
+  return {
+    "--space-card-editor-height": getCardEditorHeight(space),
+    ...(offset ? { marginTop: `-${offset}px` } : {}),
+  };
 }
 
 function refreshColumnCount(): void {
@@ -406,9 +424,23 @@ function keepStickyCardAtTop(spaceId: string): void {
   if (!card) return;
   const containerRect = scrollContainer.getBoundingClientRect();
   const cardRect = card.getBoundingClientRect();
-  if (cardRect.top >= containerRect.top - 0.5) return;
-  const targetScrollTop = Math.max(0, Math.floor(scrollContainer.scrollTop + (cardRect.top - containerRect.top)));
+  const scrolledPast = containerRect.top - cardRect.top;
+  if (scrolledPast <= 0.5) return;
+
+  const targetScrollTop = Math.max(0, Math.floor(scrollContainer.scrollTop - scrolledPast));
+  const body = card.querySelector<HTMLElement>(".space-card-body");
+  const bodyHeight = body?.getBoundingClientRect().height ?? 0;
+  const marginOffset = bodyHeight > 0 ? Math.min(Math.round(scrolledPast), Math.round(bodyHeight)) : 0;
+
+  if (body && marginOffset > 0) {
+    stickyClosingOffsets.value = { ...stickyClosingOffsets.value, [spaceId]: marginOffset };
+    body.style.marginTop = `-${marginOffset}px`;
+  }
   scrollContainer.scrollTop = targetScrollTop;
+  // Flush the pre-collapse layout at the visible height so the grid collapse starts
+  // with zero downward jump: lower cards glide upward while the header stays pinned,
+  // and once scroll bottom hits the viewport edge, the header smoothly glides down.
+  void card.offsetHeight;
   void nextTick(() => {
     if (scrollContainer.isConnected && scrollContainer.scrollTop > targetScrollTop) {
       scrollContainer.scrollTop = targetScrollTop;
@@ -989,7 +1021,7 @@ function handlePanelTodoDrop(event: DragEvent): void {
                   <div
                     v-if="!isSpaceCollapsed(space) || closingSpaceIds.has(space.id)"
                     class="space-card-body"
-                    :style="{ '--space-card-editor-height': getCardEditorHeight(space) }"
+                    :style="getCardBodyStyle(space)"
                     @pointerdown="space.id !== activeSpaceId && emit('activate', space.id)"
                   >
                     <TextPanel
