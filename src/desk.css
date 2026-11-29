@@ -1111,11 +1111,12 @@ html[data-theme="dark"] .workbench-shell {
 .workbench-shell .quick-tag-add-button .n-icon { font-size: 16px; }
 
 /* The confirmation tint must follow the header's rounded surface. */
-.workbench-shell :is(.todo-heading, .quick-tag-heading)[data-confirm-target] {
+.workbench-shell :is(.todo-heading, .quick-tag-heading, .space-card-head)[data-confirm-target] {
   border-radius: var(--desk-card-radius) var(--desk-card-radius) 0 0;
 }
 .workbench-shell .todo-section.is-collapsed > .todo-heading[data-confirm-target],
-.workbench-shell .quick-tag-group:has(> .quick-tag-content.is-collapsed) > .quick-tag-heading[data-confirm-target] {
+.workbench-shell .quick-tag-group:has(> .quick-tag-content.is-collapsed) > .quick-tag-heading[data-confirm-target],
+.workbench-shell .space-card.is-collapsed > .space-card-head[data-confirm-target] {
   border-radius: var(--desk-card-radius);
 }
 
@@ -2087,7 +2088,8 @@ html[data-theme="dark"] .workbench-shell .space-text-panel::after {
    the sticky heading's rounded top corners with zero color seam and blocks
    scrolled rows from bleeding through behind ::before. */
 .workbench-shell .todo-heading,
-.workbench-shell .quick-tag-heading {
+.workbench-shell .quick-tag-heading,
+.workbench-shell .space-card > .space-card-head {
   background:
     linear-gradient(rgba(255, 255, 255, 0.36), rgba(255, 255, 255, 0.36)),
     radial-gradient(64% 58% at 10% 6%, rgba(164, 206, 255, 0.44) 0%, transparent 62%),
@@ -2099,7 +2101,8 @@ html[data-theme="dark"] .workbench-shell .space-text-panel::after {
 }
 
 html[data-theme="dark"] .workbench-shell .todo-heading,
-html[data-theme="dark"] .workbench-shell .quick-tag-heading {
+html[data-theme="dark"] .workbench-shell .quick-tag-heading,
+html[data-theme="dark"] .workbench-shell .space-card > .space-card-head {
   background:
     linear-gradient(rgba(24, 26, 32, 0.44), rgba(24, 26, 32, 0.44)),
     radial-gradient(60% 54% at 12% 8%, rgba(66, 133, 244, 0.14) 0%, transparent 62%),
@@ -2366,7 +2369,8 @@ html[data-theme="dark"] .default-message .n-alert {
   .workbench-command-bar,
   .workbench-zone,
   .workbench-shell .todo-heading,
-  .workbench-shell .quick-tag-heading {
+  .workbench-shell .quick-tag-heading,
+  .workbench-shell .space-card > .space-card-head {
     background: var(--desk-surface);
   }
 
@@ -2424,6 +2428,10 @@ html[data-theme="dark"] .default-message .n-alert {
   height: 100%;
 }
 
+.workbench-shell .space-cards-scrollbar > .n-scrollbar-container {
+  scroll-padding-top: var(--desk-group-heading-height);
+}
+
 .workbench-shell .space-cards-scrollbar .space-card-columns {
   display: grid;
   grid-template-columns: repeat(var(--space-columns, 1), minmax(0, 1fr));
@@ -2452,11 +2460,15 @@ html[data-theme="dark"] .default-message .n-alert {
   background: var(--desk-group-content);
   box-shadow: var(--desk-card-shadow);
   clip-path: inset(0 round var(--desk-card-radius));
-  overflow: hidden;
   transition: box-shadow 160ms var(--motion-ease), background-color 160ms var(--motion-ease), opacity 140ms var(--motion-ease);
 }
 
-/* Match .todo-section & .quick-tag-group outer glass rim and top highlight identically. */
+/* Keep .space-card free of overflow: hidden so sticky .space-card-head works inside NScrollbar. */
+.workbench-shell .space-focus-shell {
+  overflow: hidden;
+}
+
+/* Match .todo-section & .quick-tag-group outer glass rim and split bottom corner arc identically. */
 .workbench-shell .space-card::after,
 .workbench-shell .space-focus-shell::after {
   content: "";
@@ -2466,6 +2478,25 @@ html[data-theme="dark"] .default-message .n-alert {
   border: 1px solid rgba(110, 130, 158, 0.16);
   border-radius: inherit;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  pointer-events: none;
+}
+
+.workbench-shell .space-card::after {
+  bottom: var(--desk-card-radius);
+  border-bottom: 0;
+  border-radius: var(--desk-card-radius) var(--desk-card-radius) 0 0;
+}
+
+.workbench-shell .space-card::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: var(--desk-card-radius);
+  z-index: 5;
+  box-sizing: border-box;
+  border: 1px solid #e4e8ef;
+  border-top: 0;
+  border-radius: 0 0 var(--desk-card-radius) var(--desk-card-radius);
   pointer-events: none;
 }
 
@@ -2481,6 +2512,10 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell::after {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
+html[data-theme="dark"] .workbench-shell .space-card::before {
+  border-color: #30323b;
+}
+
 .workbench-shell .space-card.has-card-color,
 .workbench-shell .space-focus-shell.has-card-color {
   background: color-mix(in srgb, var(--space-card-color) 5%, rgba(255, 255, 255, 0.78));
@@ -2489,6 +2524,10 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell::after {
 .workbench-shell .space-card.has-card-color::after,
 .workbench-shell .space-focus-shell.has-card-color::after {
   border-color: color-mix(in srgb, var(--space-card-color) 20%, rgba(110, 130, 158, 0.14));
+}
+
+.workbench-shell .space-card.has-card-color::before {
+  border-color: color-mix(in srgb, var(--space-card-color) 20%, #e4e8ef);
 }
 
 html[data-theme="dark"] .workbench-shell .space-card.has-card-color,
@@ -2501,9 +2540,17 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color::afte
   border-color: color-mix(in srgb, var(--space-card-color) 20%, rgba(210, 222, 245, 0.10));
 }
 
+html[data-theme="dark"] .workbench-shell .space-card.has-card-color::before {
+  border-color: color-mix(in srgb, var(--space-card-color) 20%, #30323b);
+}
+
 .workbench-shell .space-card.is-menu-selected:not([data-confirm-target])::after {
   border-color: color-mix(in srgb, var(--primary) 65%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent);
+}
+
+.workbench-shell .space-card.is-menu-selected:not([data-confirm-target])::before {
+  border-color: color-mix(in srgb, var(--primary) 65%, transparent);
 }
 
 .workbench-shell .space-card.is-dragging {
@@ -2521,6 +2568,10 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color::afte
   box-shadow: inset 0 0 0 1px var(--primary);
 }
 
+.workbench-shell .space-card.is-drop-target::before {
+  border-color: var(--primary);
+}
+
 .workbench-shell .space-card-head,
 .workbench-shell .space-focus-head {
   position: relative;
@@ -2532,37 +2583,84 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color::afte
   min-height: var(--desk-group-heading-height);
   box-sizing: border-box;
   padding: 4px 8px;
+  flex-shrink: 0;
   user-select: none;
   -webkit-user-select: none;
+}
+
+/* Sticky card heading matching .todo-heading and .quick-tag-heading identically. */
+.workbench-shell .space-card > .space-card-head {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  isolation: isolate;
+  border: 0;
+  border-radius: 0;
+}
+
+.workbench-shell .space-card > .space-card-head::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  box-sizing: border-box;
+  border-radius: var(--desk-card-radius) var(--desk-card-radius) 0 0;
+  background: rgba(243, 248, 255, 0.92);
+  border: 1px solid rgba(110, 130, 158, 0.16);
+  border-bottom-color: rgba(38, 61, 102, 0.05);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  pointer-events: none;
+  transition: background-color 140ms var(--motion-ease), border-color 140ms var(--motion-ease);
+}
+
+html[data-theme="dark"] .workbench-shell .space-card > .space-card-head::before {
+  background: rgba(36, 38, 48, 0.92);
+  border-color: rgba(210, 222, 245, 0.10);
+  border-bottom-color: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.workbench-shell .space-card.is-collapsed > .space-card-head::before,
+html[data-theme="dark"] .workbench-shell .space-card.is-collapsed > .space-card-head::before {
+  border-bottom-color: transparent;
+}
+
+.workbench-shell .space-card.has-card-color > .space-card-head::before {
+  background: color-mix(in srgb, var(--space-card-color) 10%, rgba(255, 255, 255, 0.90));
+  border-color: color-mix(in srgb, var(--space-card-color) 20%, rgba(110, 130, 158, 0.14));
+  border-bottom-color: color-mix(in srgb, var(--space-card-color) 18%, rgba(38, 61, 102, 0.05));
+}
+
+html[data-theme="dark"] .workbench-shell .space-card.has-card-color > .space-card-head::before {
+  background: color-mix(in srgb, var(--space-card-color) 13%, rgba(36, 38, 48, 0.92));
+  border-color: color-mix(in srgb, var(--space-card-color) 20%, rgba(210, 222, 245, 0.10));
+  border-bottom-color: color-mix(in srgb, var(--space-card-color) 18%, rgba(255, 255, 255, 0.06));
+}
+
+.workbench-shell .space-card.is-collapsed.has-card-color > .space-card-head::before,
+html[data-theme="dark"] .workbench-shell .space-card.is-collapsed.has-card-color > .space-card-head::before {
+  border-bottom-color: transparent;
+}
+
+.workbench-shell .space-focus-shell > .space-focus-head {
   background: rgba(243, 248, 255, 0.92);
   border-bottom: 1px solid rgba(38, 61, 102, 0.05);
   transition: background-color 140ms var(--motion-ease);
 }
 
-html[data-theme="dark"] .workbench-shell .space-card-head,
-html[data-theme="dark"] .workbench-shell .space-focus-head {
+html[data-theme="dark"] .workbench-shell .space-focus-shell > .space-focus-head {
   background: rgba(36, 38, 48, 0.92);
   border-bottom-color: rgba(255, 255, 255, 0.05);
 }
 
-.workbench-shell .space-card.is-collapsed .space-card-head {
-  border-bottom-color: transparent;
-}
-
-.workbench-shell .space-card.has-card-color > .space-card-head,
 .workbench-shell .space-focus-shell.has-card-color > .space-focus-head {
   background: color-mix(in srgb, var(--space-card-color) 10%, rgba(255, 255, 255, 0.90));
   border-bottom-color: color-mix(in srgb, var(--space-card-color) 18%, rgba(38, 61, 102, 0.05));
 }
 
-html[data-theme="dark"] .workbench-shell .space-card.has-card-color > .space-card-head,
 html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color > .space-focus-head {
   background: color-mix(in srgb, var(--space-card-color) 13%, rgba(36, 38, 48, 0.92));
   border-bottom-color: color-mix(in srgb, var(--space-card-color) 18%, rgba(255, 255, 255, 0.06));
-}
-
-.workbench-shell .space-card.is-collapsed.has-card-color > .space-card-head {
-  border-bottom-color: transparent;
 }
 
 .workbench-shell .space-card-chevron {
