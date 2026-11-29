@@ -2607,8 +2607,15 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color > .sp
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--todo-list-color) 18%, transparent);
 }
 
-.workbench-shell .space-card-title {
+.workbench-shell .space-card-title-group {
+  display: inline-flex;
+  align-items: center;
   flex: 1 1 auto;
+  min-width: 0;
+}
+
+.workbench-shell .space-card-title {
+  flex: 0 1 auto;
   min-width: 0;
   font-size: 13.5px;
   font-weight: 600;

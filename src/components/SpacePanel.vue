@@ -747,15 +747,16 @@ function handlePanelTodoDrop(event: DragEvent): void {
       >
         <span v-if="focusedSpace.backgroundColor" class="space-card-dot" aria-hidden="true" />
 
-        <span class="space-card-title">{{ focusedSpace.title }}</span>
-
-        <Smartphone
-          v-if="focusedSpace.id === inboxNoteTarget"
-          class="inbox-target-icon"
-          :aria-label="uiText.app.inboxPair"
-          :title="uiText.app.inboxPair"
-          data-testid="inbox-note-indicator"
-        />
+        <span class="space-card-title-group">
+          <span class="space-card-title">{{ focusedSpace.title }}</span>
+          <Smartphone
+            v-if="focusedSpace.id === inboxNoteTarget"
+            class="inbox-target-icon"
+            :aria-label="uiText.app.inboxPair"
+            :title="uiText.app.inboxPair"
+            data-testid="inbox-note-indicator"
+          />
+        </span>
         <Transition name="space-unsaved">
           <span
             v-if="dirtySpaceIds?.includes(focusedSpace.id)"
@@ -888,9 +889,8 @@ function handlePanelTodoDrop(event: DragEvent): void {
 
                 <span v-if="space.backgroundColor" class="space-card-dot" aria-hidden="true" />
 
-                <span class="space-card-title">{{ space.title }}</span>
-
-                <div class="space-card-meta">
+                <span class="space-card-title-group">
+                  <span class="space-card-title">{{ space.title }}</span>
                   <Smartphone
                     v-if="space.id === inboxNoteTarget"
                     class="inbox-target-icon"
@@ -898,6 +898,9 @@ function handlePanelTodoDrop(event: DragEvent): void {
                     :title="uiText.app.inboxPair"
                     data-testid="inbox-note-indicator"
                   />
+                </span>
+
+                <div class="space-card-meta">
                   <Transition name="space-unsaved">
                     <span
                       v-if="dirtySpaceIds?.includes(space.id)"
