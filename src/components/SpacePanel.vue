@@ -396,12 +396,36 @@ function exitFocus(): void {
   focusedSpaceId.value = null;
 }
 
+function keepStickyCardAtTop(spaceId: string): void {
+  const root = panelRef.value;
+  if (!root) return;
+  const scrollContainer = root.querySelector<HTMLElement>(".space-cards-scrollbar .n-scrollbar-container");
+  if (!scrollContainer) return;
+  const card = Array.from(root.querySelectorAll<HTMLElement>("[data-space-card-id]"))
+    .find((el) => el.dataset.spaceCardId === spaceId);
+  if (!card) return;
+  const containerRect = scrollContainer.getBoundingClientRect();
+  const cardRect = card.getBoundingClientRect();
+  if (cardRect.top >= containerRect.top - 0.5) return;
+  const targetScrollTop = Math.max(0, Math.floor(scrollContainer.scrollTop + (cardRect.top - containerRect.top)));
+  scrollContainer.scrollTop = targetScrollTop;
+  void nextTick(() => {
+    if (scrollContainer.isConnected && scrollContainer.scrollTop > targetScrollTop) {
+      scrollContainer.scrollTop = targetScrollTop;
+    }
+  });
+}
+
 function toggleCardCollapse(space: WorkspaceSpace, focusAfterExpand = false): void {
   closeMenu();
   exclusiveMenu.notifyOpen();
   const nextCollapsed = !isSpaceCollapsed(space);
-  if (nextCollapsed) markCardClosing(space.id);
-  else clearCardClosing(space.id);
+  if (nextCollapsed) {
+    keepStickyCardAtTop(space.id);
+    markCardClosing(space.id);
+  } else {
+    clearCardClosing(space.id);
+  }
   emit("activate", space.id);
   emit("toggleCollapse", space.id, nextCollapsed);
   if (!nextCollapsed && focusAfterExpand) {

@@ -102,6 +102,34 @@ describe("SpacePanel", () => {
     wrapper.unmount();
   });
 
+  it("keeps a scrolled sticky card header anchored at the top when collapsing it", async () => {
+    const wrapper = mountSpacePanel([
+      { id: "a", title: "A", lines: [{ text: "Alpha", indent: 0 }], collapsed: false },
+      { id: "b", title: "B", lines: [{ text: "Beta", indent: 0 }], collapsed: false },
+    ]);
+
+    const scrollContainer = wrapper.get(".space-cards-scrollbar .n-scrollbar-container").element as HTMLElement;
+    const cards = wrapper.findAll(".space-card");
+    const cardA = cards[0].element as HTMLElement;
+    const cardB = cards[1].element as HTMLElement;
+
+    // Simulate scrolled state where card B's header is sticky at the top (card top is 140px above container top).
+    scrollContainer.scrollTop = 420;
+    vi.spyOn(scrollContainer, "getBoundingClientRect").mockReturnValue({ top: 100 } as DOMRect);
+    vi.spyOn(cardB, "getBoundingClientRect").mockReturnValue({ top: -40 } as DOMRect);
+    vi.spyOn(cardA, "getBoundingClientRect").mockReturnValue({ top: 160 } as DOMRect);
+
+    await cards[1].get(".space-collapse-button").trigger("click");
+    expect(wrapper.emitted("toggleCollapse")?.[0]).toEqual(["b", true]);
+    expect(scrollContainer.scrollTop).toBe(280);
+
+    // Collapsing a card whose top is already inside the viewport leaves scrollTop untouched.
+    scrollContainer.scrollTop = 280;
+    await cards[0].get(".space-collapse-button").trigger("click");
+    expect(scrollContainer.scrollTop).toBe(280);
+    wrapper.unmount();
+  });
+
   it("expands a collapsed card from the left collapse button or preview, not by clicking the title", async () => {
     const wrapper = mountSpacePanel([
       { id: "a", title: "A", lines: [{ text: "hello", indent: 0 }], collapsed: true },
