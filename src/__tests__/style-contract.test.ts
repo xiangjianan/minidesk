@@ -666,4 +666,37 @@ describe("workbench style contract", () => {
       expect(ruleBodies(desk, selector).join("\n")).not.toContain("background-color: transparent");
     }
   });
+
+  it("halves the visual gap between adjacent zones so it matches the outer viewport inset", () => {
+    const desk = readFileSync(resolve(__dirname, "../desk.css"), "utf8");
+    expectSelectorBody(desk, ".workbench-shell", "--desk-group-scroll-gutter: 9px");
+    expectSelectorBody(desk, ".workbench-zone", "padding: 16px 9px");
+    expectSelectorBody(desk, ".workbench-zone:first-of-type", "padding-inline-start: 18px");
+    expectSelectorBody(desk, ".workbench-zone:last-of-type", "padding-inline-end: 18px");
+    expectSelectorBody(desk, ".workbench-zone:last-of-type", "border-inline-end: 0");
+    expectSelectorBody(desk, ".workbench-zone.workbench-zone-collapsed", "padding: 12px 4px");
+    expect(desk.indexOf(".workbench-zone.workbench-zone-collapsed")).toBeGreaterThan(
+      desk.indexOf(".workbench-zone:last-of-type"),
+    );
+    expectSelectorBody(
+      desk,
+      ".workbench-zone-assets .image-list-scrollbar",
+      "width: calc(100% + 2px + var(--desk-group-scroll-gutter))",
+    );
+    expectSelectorBody(
+      desk,
+      ".workbench-zone-assets .image-list-scrollbar .image-list",
+      "padding-inline: 2px var(--desk-group-scroll-gutter)",
+    );
+    expectSelectorBody(
+      desk,
+      ".workbench-shell .space-cards-stage",
+      "margin-inline: calc(-1 * var(--desk-group-scroll-gutter))",
+    );
+    expectSelectorBody(
+      desk,
+      ".workbench-shell .space-cards-scrollbar .space-card-columns",
+      "padding-inline: var(--desk-group-scroll-gutter)",
+    );
+  });
 });

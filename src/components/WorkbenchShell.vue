@@ -837,16 +837,27 @@ watch(
         const rect = zone.getBoundingClientRect();
         oldRects.set(index, rect);
         if (!indices.includes(index) && rect.width > 0) {
-          const copy = zone.cloneNode(true) as HTMLElement;
-          copy.setAttribute("aria-hidden", "true");
-          copy.inert = true;
-          Object.assign(copy.style, {
+          const computed = getComputedStyle(zone);
+          const overlay = document.createElement("div");
+          overlay.setAttribute("aria-hidden", "true");
+          overlay.inert = true;
+          Object.assign(overlay.style, {
             position: "absolute", left: `${rect.left - gridRect.left}px`,
             top: `${rect.top - gridRect.top}px`, width: `${rect.width}px`,
             height: `${rect.height}px`, margin: "0", pointerEvents: "none", zIndex: "4",
           });
-          grid.appendChild(copy);
-          visibilityOverlays.push(copy);
+          const copy = zone.cloneNode(true) as HTMLElement;
+          Object.assign(copy.style, {
+            width: "100%", height: "100%", margin: "0",
+            paddingTop: computed.paddingTop,
+            paddingRight: computed.paddingRight,
+            paddingBottom: computed.paddingBottom,
+            paddingLeft: computed.paddingLeft,
+            borderInlineEnd: computed.borderInlineEnd,
+          });
+          overlay.appendChild(copy);
+          grid.appendChild(overlay);
+          visibilityOverlays.push(overlay);
         }
       });
     }

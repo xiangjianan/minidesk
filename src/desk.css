@@ -17,7 +17,7 @@
   --desk-group-heading-height: 42px;
   --desk-group-gap: 16px;
   --desk-group-top: 0px;
-  --desk-group-scroll-gutter: 12px;
+  --desk-group-scroll-gutter: 9px;
   --desk-scroll-rail-inset: 4px;
   --desk-group-content: var(--card);
   --desk-group-surface: #eef1f5;
@@ -72,7 +72,7 @@ html[data-theme="dark"] .workbench-shell,
 }
 
 .workbench-zone {
-  padding: 16px 18px;
+  padding: 16px 9px;
   border-radius: 0;
   border-inline-end: 1px solid var(--desk-edge);
   box-shadow: none;
@@ -82,7 +82,8 @@ html[data-theme="dark"] .workbench-shell,
   container-type: inline-size;
 }
 
-.workbench-zone:last-of-type { border-inline-end: 0; }
+.workbench-zone:first-of-type { padding-inline-start: 18px; }
+.workbench-zone:last-of-type { padding-inline-end: 18px; border-inline-end: 0; }
 .workbench-zone.workbench-zone-collapsed { padding: 12px 4px; }
 
 .workbench-zone > .panel,
@@ -175,8 +176,8 @@ html[data-theme="dark"] .workbench-shell,
 
 /* Preserve card alignment while leaving room for the hover ring inside the scroll clip. */
 .workbench-zone-assets > .image-panel { overflow: visible; --desk-card-shadow: none; }
-.workbench-zone-assets .image-list-scrollbar { width: calc(100% + 14px); margin-inline-start: -2px; }
-.workbench-zone-assets .image-list-scrollbar .image-list { padding-inline: 2px 12px; }
+.workbench-zone-assets .image-list-scrollbar { width: calc(100% + 2px + var(--desk-group-scroll-gutter)); margin-inline-start: -2px; }
+.workbench-zone-assets .image-list-scrollbar .image-list { padding-inline: 2px var(--desk-group-scroll-gutter); }
 .workbench-shell .image-list { padding: calc(var(--desk-group-top, 0px) + 2px) 0 16px; gap: 14px; }
 .workbench-shell .image-card { border-radius: var(--desk-card-radius, 12px); background: var(--card); box-shadow: var(--desk-card-shadow, inset 0 0 0 1px var(--line-subtle), 0 2px 3px rgba(24, 35, 52, 0.025), 0 6px 16px rgba(24, 35, 52, 0.025)); }
 
@@ -476,7 +477,13 @@ html[data-theme="dark"] .workbench-shell .space-text-panel {
 }
 
 @media (min-width: 901px) and (max-width: 1180px) {
-  .workbench-zone { padding: 10px 16px; border-bottom: 1px solid transparent; }
+  .workbench-shell { --desk-group-scroll-gutter: 8px; }
+  .workbench-zone { padding: 10px 8px; border-bottom: 1px solid transparent; }
+  .workbench-zone:first-of-type,
+  .workbench-zone:nth-of-type(odd) { padding-inline-start: 16px; }
+  .workbench-zone:last-of-type { padding-inline-end: 8px; }
+  .workbench-zone:nth-of-type(even) { padding-inline-end: 16px; }
+  .workbench-zone.workbench-zone-collapsed { padding: 12px 4px; }
   .workbench-shell .quick-buttons { grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); }
   .workbench-shell button.quick-button { min-height: 48px; }
 
@@ -1998,6 +2005,9 @@ html[data-theme="dark"] .workbench-zone {
   backdrop-filter: none;
   border-inline-end: 1px solid rgba(255, 255, 255, 0.07);
 }
+html[data-theme="dark"] .workbench-zone:last-of-type {
+  border-inline-end: 0;
+}
 
 /* Tier 3: Luminous frosted cards for groups, notebooks, quick actions, and images. */
 .workbench-shell .space-text-panel {
@@ -2425,8 +2435,7 @@ html[data-theme="dark"] .default-message .n-alert {
   min-height: 0;
   overflow: visible;
   padding-top: var(--desk-group-top);
-  margin-inline-start: calc(-1 * var(--desk-group-scroll-gutter));
-  margin-inline-end: calc(var(--desk-scroll-rail-inset) - var(--desk-group-scroll-gutter));
+  margin-inline: calc(-1 * var(--desk-group-scroll-gutter));
 }
 
 .workbench-shell .space-cards-scrollbar {
@@ -2445,8 +2454,7 @@ html[data-theme="dark"] .default-message .n-alert {
   row-gap: var(--desk-group-gap);
   align-items: start;
   padding-block: 0 16px;
-  padding-inline-start: var(--desk-group-scroll-gutter);
-  padding-inline-end: max(0px, calc(var(--desk-group-scroll-gutter) - var(--desk-scroll-rail-inset)));
+  padding-inline: var(--desk-group-scroll-gutter);
 }
 
 .workbench-shell .space-card-column {
