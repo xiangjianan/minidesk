@@ -83,6 +83,24 @@ describe("SpacePanel", () => {
     wrapper.unmount();
   });
 
+  it("expands the previously active legacy tab by default when migrating from older versions without collapsed state", () => {
+    const wrapper = mountSpacePanel(
+      [
+        { id: "a", title: "旧标签 A", lines: [{ text: "A", indent: 0 }] },
+        { id: "b", title: "旧标签 B", lines: [{ text: "B", indent: 0 }] },
+        { id: "c", title: "旧标签 C", lines: [{ text: "C", indent: 0 }] },
+      ],
+      "b",
+    );
+
+    const cards = wrapper.findAll(".space-card");
+    expect(cards[0].classes()).toContain("is-collapsed");
+    expect(cards[1].classes()).not.toContain("is-collapsed");
+    expect(cards[2].classes()).toContain("is-collapsed");
+    expect(wrapper.findAll("textarea")).toHaveLength(1);
+    wrapper.unmount();
+  });
+
   it("remembers expanded state per card and allows editing multiple expanded cards directly", async () => {
     const wrapper = mountSpacePanel([
       { id: "a", title: "A", lines: [{ text: "Alpha", indent: 0 }], collapsed: false },

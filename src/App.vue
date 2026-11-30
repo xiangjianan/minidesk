@@ -1005,13 +1005,26 @@ function appendDroppedTodoToNote(payload: string, targetSpaceId?: string): void 
   showBubbleText(uiText.value.app.todoPastedToSpace);
 }
 
+function materializeLegacySpaceCollapse(): void {
+  const spaces = activeWorkspace.value.spaces;
+  if (spaces.length === 0 || !spaces.every((item) => typeof item.collapsed !== "boolean")) return;
+  const expandedId = spaces.some((item) => item.id === activeWorkspace.value.activeSpaceId)
+    ? activeWorkspace.value.activeSpaceId
+    : spaces[0]?.id;
+  for (const item of spaces) {
+    item.collapsed = item.id !== expandedId;
+  }
+}
+
 function activateSpace(id: string): void {
   if (!activeWorkspace.value.spaces.some((space) => space.id === id)) return;
+  materializeLegacySpaceCollapse();
   activeWorkspace.value.activeSpaceId = id;
   persistNow();
 }
 
 function createSpace(title?: string, backgroundColor?: string | null): void {
+  materializeLegacySpaceCollapse();
   const id = createId();
   const resolvedTitle = title ? limitTitle(title) : nextSpaceTitle();
   const resolvedColor = backgroundColor ? normalizeQuickColor(backgroundColor) : undefined;
@@ -1031,6 +1044,7 @@ function createSpace(title?: string, backgroundColor?: string | null): void {
 function toggleSpaceCollapsed(id: string, collapsed: boolean): void {
   const space = activeWorkspace.value.spaces.find((item) => item.id === id);
   if (!space) return;
+  materializeLegacySpaceCollapse();
   space.collapsed = collapsed;
   persistNow();
 }

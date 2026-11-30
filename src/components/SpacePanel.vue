@@ -166,7 +166,10 @@ const allCollapsed = computed(() =>
 function isSpaceCollapsed(space: WorkspaceSpace): boolean {
   if (typeof space.collapsed === "boolean") return space.collapsed;
   if (props.spaces.every((item) => typeof item.collapsed !== "boolean")) {
-    return space.id !== props.spaces[0]?.id;
+    const fallbackId = props.spaces.some((item) => item.id === props.activeSpaceId)
+      ? props.activeSpaceId
+      : props.spaces[0]?.id;
+    return space.id !== fallbackId;
   }
   return true;
 }
