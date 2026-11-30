@@ -2846,9 +2846,8 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color > .sp
 }
 
 .workbench-shell .space-card-body {
-  height: var(--space-card-editor-height, 128px);
+  height: auto;
   min-height: 96px;
-  max-height: 260px;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -2858,10 +2857,48 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color > .sp
 .workbench-shell .space-focus-body > .space-text-panel {
   flex: 1 1 auto;
   min-height: 0;
-  height: 100%;
   background: transparent;
   box-shadow: none;
   border-radius: 0;
+}
+
+.workbench-shell .space-card-body > .space-text-panel {
+  height: auto;
+}
+
+.workbench-shell .space-focus-body > .space-text-panel {
+  height: 100%;
+}
+
+/* Auto-grow card editors to full text height so the Notes zone uses a single outer scrollbar. */
+.workbench-shell .space-card-body .text-editor-frame {
+  display: grid;
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
+.workbench-shell .space-card-body .text-mirror:not(.text-selection-mirror) {
+  position: relative;
+  top: auto;
+  bottom: auto;
+  left: auto;
+  right: auto;
+  grid-area: 1 / 1;
+  height: auto;
+  min-height: 72px;
+  overflow: hidden;
+}
+
+.workbench-shell .space-card-body .text-selection-mirror {
+  overflow: hidden;
+}
+
+.workbench-shell .space-card-body .text-editor-textarea {
+  grid-area: 1 / 1;
+  height: 100%;
+  min-height: 72px;
+  overflow: hidden;
+  overscroll-behavior: auto;
 }
 
 /* Suppress legacy standalone .space-text-panel glass rim inside card/focus containers. */

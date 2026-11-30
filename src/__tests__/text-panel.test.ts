@@ -2617,4 +2617,20 @@ describe("TextPanel", () => {
     await wrapper.get("textarea").trigger("keydown", { key: "h", ctrlKey: true, shiftKey: true, repeat: true });
     expect(wrapper.emitted("update")).toBeUndefined();
   });
+
+  it("lets native wheel scrolling pass through when autoGrow is enabled", async () => {
+    const wrapper = mount(TextPanel, {
+      props: {
+        titleId: "workspace-title",
+        title: "工作空间",
+        lines: Array.from({ length: 40 }, (_, i) => ({ text: `Line ${i + 1}`, indent: 0 })),
+        autoGrow: true,
+      },
+    });
+    const textarea = wrapper.get("textarea").element as HTMLTextAreaElement;
+    const wheel = new WheelEvent("wheel", { deltaY: 120, bubbles: true, cancelable: true });
+    textarea.dispatchEvent(wheel);
+    expect(wheel.defaultPrevented).toBe(false);
+    wrapper.unmount();
+  });
 });

@@ -222,22 +222,9 @@ function getSpacePreview(space: WorkspaceSpace): string {
   return nonEmpty.slice(0, 2).join(" · ");
 }
 
-function getCardEditorHeight(space: WorkspaceSpace): string {
-  const charsPerLine = effectiveColumnCount.value > 1 ? 22 : 28;
-  const visualLines = space.lines.reduce((total, line) => {
-    const len = line.text.length + line.indent * 4;
-    return total + Math.max(1, Math.ceil(len / charsPerLine));
-  }, 0);
-  const height = Math.min(260, Math.max(96, visualLines * 26 + 34));
-  return `${height}px`;
-}
-
-function getCardBodyStyle(space: WorkspaceSpace): Record<string, string> {
+function getCardBodyStyle(space: WorkspaceSpace): Record<string, string> | undefined {
   const offset = stickyClosingOffsets.value[space.id];
-  return {
-    "--space-card-editor-height": getCardEditorHeight(space),
-    ...(offset ? { marginTop: `-${offset}px` } : {}),
-  };
+  return offset ? { marginTop: `-${offset}px` } : undefined;
 }
 
 function refreshColumnCount(): void {
@@ -1024,6 +1011,7 @@ function handlePanelTodoDrop(event: DragEvent): void {
                       :placeholder="uiText.desk.notesEmpty"
                       :language="props.language"
                       hide-header
+                      auto-grow
                       delegate-blank-context-menu
                       @title-update="(_titleId, title) => handleRename(space.id, title)"
                       @update="(lines) => handleUpdate(space.id, lines)"

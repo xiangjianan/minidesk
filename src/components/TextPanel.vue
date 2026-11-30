@@ -47,6 +47,7 @@ const props = withDefaults(defineProps<{
   placeholder?: string;
   split?: boolean;
   hideHeader?: boolean;
+  autoGrow?: boolean;
   delegateBlankContextMenu?: boolean;
   language?: AppLanguage;
   polish?: (kind: PolishKind, text: string, style?: PolishStyle) => Promise<PolishResult>;
@@ -159,6 +160,9 @@ function mirrorSegmentClasses(segment: MirrorSegment & { selected?: boolean }): 
 
 function syncMirrorScroll(event: Event): void {
   const textarea = event.currentTarget as HTMLTextAreaElement;
+  if (props.autoGrow && textarea.scrollTop !== 0 && textarea.scrollHeight <= textarea.clientHeight + 1) {
+    textarea.scrollTop = 0;
+  }
   if (mirrorRef.value) mirrorRef.value.scrollTop = textarea.scrollTop;
   if (selectionMirrorRef.value) selectionMirrorRef.value.scrollTop = textarea.scrollTop;
 }
@@ -479,6 +483,10 @@ function revealCaretInTextarea(textarea: HTMLTextAreaElement): void {
   const lineHeight = parseFloat(style.lineHeight) || fontSize * 1.2;
   const paddingTop = parseFloat(style.paddingTop) || 0;
   const paddingBottom = parseFloat(style.paddingBottom) || 0;
+  if (props.autoGrow) {
+    revealCaretInScrollableAncestor(textarea, mirrorRef.value, lineHeight);
+    return;
+  }
   const measured = measureCaretLineShift(textarea, mirrorRef.value, { paddingTop, paddingBottom, lineHeight });
   let shift: number | null;
   if (measured !== null) {
@@ -510,53 +518,91 @@ function revealCaretInTextarea(textarea: HTMLTextAreaElement): void {
  * ——改为测上方最近非空行的盒底，加空行步数×行高推算。返回需要的滚动量（正=向
  * 下滚）；镜像未就绪/无布局（jsdom 全零矩形）返回 null 交由调用方走估算兜底。
  */
-function measureCaretLineShift(
+function measureCaretLineRect(
   textarea: HTMLTextAreaElement,
   mirror: HTMLElement | null,
-  pads: { paddingTop: number; paddingBottom: number; lineHeight: number },
-): number | null {
-  if (!mirror) return null;
+  lineHeight: number,
+): { top: number; bottom: number } | null {
+  if (!mirror || typeof Range.prototype.getBoundingClientRect !== "function") return null;
   const value = textarea.value;
   const caret = Math.max(0, Math.min(textarea.selectionStart ?? value.length, value.length));
   const lineStart = caret <= 0 ? 0 : value.lastIndexOf("\n", caret - 1) + 1;
   const nextBreak = value.indexOf("\n", caret);
   const lineEnd = nextBreak === -1 ? value.length : nextBreak;
-  // jsdom 的 Range 无 getBoundingClientRect（全零布局）：走估算兜底。
-  if (typeof Range.prototype.getBoundingClientRect !== "function") return null;
 
-  let rectTop: number;
-  let rectBottom: number;
   if (lineEnd > lineStart) {
     const positioned = buildMirrorRange(mirror, lineStart, Math.min(value.length, lineEnd + 1));
     if (!positioned) return null;
     const rect = positioned.getBoundingClientRect();
     if (rect.height <= 0) return null;
-    rectTop = rect.top;
-    rectBottom = rect.bottom;
-  } else {
-    // 空行：向上找最近非空行，其盒底 + 步数×行高即空行位置。
-    let probeEnd = lineStart - 1;
-    let steps = 1;
-    while (probeEnd >= 0) {
-      const probeStart = probeEnd <= 0 ? 0 : value.lastIndexOf("\n", probeEnd - 1) + 1;
-      if (probeEnd > probeStart) {
-        const positioned = buildMirrorRange(mirror, probeStart, probeEnd + 1);
-        if (positioned) {
-          const rect = positioned.getBoundingClientRect();
-          if (rect.height > 0) {
-            rectTop = rect.bottom + (steps - 1) * pads.lineHeight;
-            rectBottom = rectTop + pads.lineHeight;
-            return caretShiftFromRect(rectTop, rectBottom, textarea, pads);
-          }
-        }
-        return null; // 上方有非空行但测不到：交估算兜底。
-      }
-      steps += 1;
-      probeEnd = probeStart - 1;
-    }
-    return null; // 光标行之上全是空行/在首行：交估算兜底。
+    return { top: rect.top, bottom: rect.bottom };
   }
-  return caretShiftFromRect(rectTop, rectBottom, textarea, pads);
+
+  let probeEnd = lineStart - 1;
+  let steps = 1;
+  while (probeEnd >= 0) {
+    const probeStart = probeEnd <= 0 ? 0 : value.lastIndexOf("\n", probeEnd - 1) + 1;
+    if (probeEnd > probeStart) {
+      const positioned = buildMirrorRange(mirror, probeStart, probeEnd + 1);
+      if (positioned) {
+        const rect = positioned.getBoundingClientRect();
+        if (rect.height > 0) {
+          const top = rect.bottom + (steps - 1) * lineHeight;
+          return { top, bottom: top + lineHeight };
+        }
+      }
+      return null;
+    }
+    steps += 1;
+    probeEnd = probeStart - 1;
+  }
+  return null;
+}
+
+function findScrollableAncestor(element: HTMLElement): HTMLElement | null {
+  let parent = element.parentElement;
+  while (parent) {
+    const overflowY = getComputedStyle(parent).overflowY;
+    if (/auto|scroll/.test(overflowY) && parent.scrollHeight > parent.clientHeight + 1) {
+      return parent;
+    }
+    parent = parent.parentElement;
+  }
+  return null;
+}
+
+function revealCaretInScrollableAncestor(
+  textarea: HTMLTextAreaElement,
+  mirror: HTMLElement | null,
+  lineHeight: number,
+): void {
+  const scrollContainer = findScrollableAncestor(textarea);
+  if (!scrollContainer) return;
+  const caretRect = measureCaretLineRect(textarea, mirror, lineHeight);
+  if (!caretRect) return;
+  const view = scrollContainer.getBoundingClientRect();
+  const stickyHead = textarea.closest<HTMLElement>(".space-card")?.querySelector<HTMLElement>(".space-card-head");
+  const topInset = (stickyHead?.getBoundingClientRect().height || 0) + 8;
+  const bottomInset = 12;
+  let delta = 0;
+  if (caretRect.bottom > view.bottom - bottomInset) {
+    delta = caretRect.bottom - (view.bottom - bottomInset);
+  } else if (caretRect.top < view.top + topInset) {
+    delta = caretRect.top - (view.top + topInset);
+  }
+  if (Math.abs(delta) < 1) return;
+  const maxScroll = Math.max(0, scrollContainer.scrollHeight - scrollContainer.clientHeight);
+  scrollContainer.scrollTop = Math.max(0, Math.min(maxScroll, scrollContainer.scrollTop + delta));
+}
+
+function measureCaretLineShift(
+  textarea: HTMLTextAreaElement,
+  mirror: HTMLElement | null,
+  pads: { paddingTop: number; paddingBottom: number; lineHeight: number },
+): number | null {
+  const rect = measureCaretLineRect(textarea, mirror, pads.lineHeight);
+  if (!rect) return null;
+  return caretShiftFromRect(rect.top, rect.bottom, textarea, pads);
 }
 
 function caretShiftFromRect(
@@ -712,6 +758,8 @@ function forwardWheelToScrollableAncestor(textarea: HTMLTextAreaElement, event: 
 }
 
 function handleTextareaWheel(event: WheelEvent): void {
+  // 自适应撑高模式下 textarea 不承担内部滚动，直接交由浏览器原生滚轮驱动外层容器。
+  if (props.autoGrow) return;
   // Ctrl+滚轮也用于触控板缩放，不拦截；横向滚轮不参与纵向边界判断。
   if (event.ctrlKey || event.deltaY === 0) return;
   const textarea = event.currentTarget as HTMLTextAreaElement;
@@ -829,7 +877,7 @@ async function appendPaste(): Promise<void> {
   if (!target) return;
   const end = text.value.length;
   await pasteTextFromClipboard(target, { start: end, end }, true);
-  if (!isUnmounted) target.scrollTop = target.scrollHeight;
+  if (!isUnmounted) scrollToEnd();
 }
 
 /** Header paste always appends to this editor, independently of its selection. */
@@ -838,13 +886,29 @@ async function appendSmartPaste(): Promise<void> {
   if (!target || !props.polish) return;
   const end = text.value.length;
   await smartPasteFromClipboard(target, { range: { start: end, end }, baseline: text.value });
-  if (!isUnmounted) target.scrollTop = target.scrollHeight;
+  if (!isUnmounted) scrollToEnd();
 }
 
 /** 外部（拖拽粘贴）追加行后滚到编辑器末尾，让新行可见。 */
 function scrollToEnd(): void {
   const target = textareaRef.value;
-  if (target) target.scrollTop = target.scrollHeight;
+  if (!target) return;
+  if (props.autoGrow) {
+    target.scrollTop = 0;
+    if (mirrorRef.value) mirrorRef.value.scrollTop = 0;
+    if (selectionMirrorRef.value) selectionMirrorRef.value.scrollTop = 0;
+    const scrollContainer = findScrollableAncestor(target);
+    if (scrollContainer) {
+      const targetRect = target.getBoundingClientRect();
+      const view = scrollContainer.getBoundingClientRect();
+      if (targetRect.bottom > view.bottom - 12) {
+        const maxScroll = Math.max(0, scrollContainer.scrollHeight - scrollContainer.clientHeight);
+        scrollContainer.scrollTop = Math.max(0, Math.min(maxScroll, scrollContainer.scrollTop + (targetRect.bottom - view.bottom + 16)));
+      }
+    }
+    return;
+  }
+  target.scrollTop = target.scrollHeight;
 }
 
 defineExpose({

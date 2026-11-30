@@ -111,6 +111,7 @@ describe("SpacePanel", () => {
     expect(cards.every((card) => !card.classes().includes("is-collapsed"))).toBe(true);
     const editors = wrapper.findAllComponents(TextPanel);
     expect(editors).toHaveLength(2);
+    expect(editors.every((editor) => editor.props("autoGrow") === true)).toBe(true);
 
     editors[1].vm.$emit("update", [{ text: "Beta updated", indent: 0 }]);
     expect(wrapper.emitted("update")?.[0]).toEqual(["b", [{ text: "Beta updated", indent: 0 }]]);
@@ -193,6 +194,7 @@ describe("SpacePanel", () => {
     // Exit button sits in the top-right actions cluster (same corner as the expand button).
     expect(wrapper.find(".space-focus-head .space-card-actions [data-testid='space-exit-focus']").exists()).toBe(true);
     expect(wrapper.findComponent(TextPanel).exists()).toBe(true);
+    expect(wrapper.findComponent(TextPanel).props("autoGrow")).toBeFalsy();
 
     // Escape exits focus mode
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
@@ -584,6 +586,9 @@ describe("SpacePanel", () => {
     expect(deskCss).not.toMatch(/\.workbench-shell \.space-card,\s*\.workbench-shell \.space-focus-shell\s*\{[^}]*overflow:\s*hidden/s);
     expect(deskCss).toMatch(/\.workbench-shell \.space-card > \.space-card-head\s*\{[^}]*position:\s*sticky;[^}]*top:\s*0/s);
     expect(deskCss).toContain(".workbench-shell .space-card::before");
+    expect(deskCss).toMatch(/\.workbench-shell \.space-card-body\s*\{[^}]*height:\s*auto/s);
+    expect(deskCss).not.toMatch(/\.workbench-shell \.space-card-body\s*\{[^}]*max-height:\s*260px/s);
+    expect(deskCss).toMatch(/\.workbench-shell \.space-card-body \.text-editor-textarea\s*\{[^}]*overflow:\s*hidden/s);
     expect(deskCss).toMatch(/\.workbench-shell \.space-cards-scrollbar \.space-card-columns\s*\{[^}]*padding-block:\s*0 16px/s);
     expect(deskCss).toMatch(/\.workbench-shell \.space-card-head,\s*\.workbench-shell \.space-focus-head\s*\{[^}]*height:\s*var\(--desk-group-heading-height\)/s);
     expect(deskCss).not.toContain(".workbench-shell .space-card:focus-within .space-card-actions");
