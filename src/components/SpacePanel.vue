@@ -6,6 +6,7 @@ import ContextMenu from "./ContextMenu.vue";
 import SpaceRenameDialog from "./SpaceRenameDialog.vue";
 import { installPointerSort } from "../utils/pointerSort";
 import { isGroupDropBefore } from "../utils/groupDrop";
+import { createStickyCollapseController, STICKY_COLLAPSE_CLEANUP_MS } from "../utils/stickyCollapse";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { NIcon, NScrollbar } from "naive-ui";
 import {
@@ -47,7 +48,7 @@ interface TextPanelExpose {
 
 const SPACE_MULTI_COLUMN_THRESHOLD = 600;
 const SPACE_COLUMN_TARGET_WIDTH = 300;
-const COLLAPSE_ANIMATION_MS = 260;
+const COLLAPSE_ANIMATION_MS = STICKY_COLLAPSE_CLEANUP_MS;
 
 const props = withDefaults(defineProps<{
   spaces: WorkspaceSpace[];
@@ -101,6 +102,7 @@ const measuredColumnCount = ref(1);
 const closingSpaceIds = ref<Set<string>>(new Set());
 const stickyClosingOffsets = ref<Record<string, number>>({});
 const closingTimers = new Map<string, number>();
+const stickyCollapse = createStickyCollapseController();
 let measuredPanelWidth = 0;
 let panelResizeObserver: ResizeObserver | undefined;
 let disposePointerSort: (() => void) | undefined;
@@ -201,6 +203,7 @@ function clearCardClosing(id: string): void {
     next.delete(id);
     closingSpaceIds.value = next;
   }
+  stickyCollapse.clear(id);
   clearStickyClosingOffset(id);
 }
 
@@ -293,6 +296,7 @@ onUnmounted(() => {
   panelResizeObserver = undefined;
   for (const timer of closingTimers.values()) window.clearTimeout(timer);
   closingTimers.clear();
+  stickyCollapse.dispose();
 });
 
 function buildSpaceMoveOptions(): DropdownOption[] {
@@ -418,33 +422,16 @@ function keepStickyCardAtTop(spaceId: string): void {
   const root = panelRef.value;
   if (!root) return;
   const scrollContainer = root.querySelector<HTMLElement>(".space-cards-scrollbar .n-scrollbar-container");
-  if (!scrollContainer) return;
   const card = Array.from(root.querySelectorAll<HTMLElement>("[data-space-card-id]"))
     .find((el) => el.dataset.spaceCardId === spaceId);
-  if (!card) return;
-  const containerRect = scrollContainer.getBoundingClientRect();
-  const cardRect = card.getBoundingClientRect();
-  const scrolledPast = containerRect.top - cardRect.top;
-  if (scrolledPast <= 0.5) return;
-
-  const targetScrollTop = Math.max(0, Math.floor(scrollContainer.scrollTop - scrolledPast));
-  const body = card.querySelector<HTMLElement>(".space-card-body");
-  const bodyHeight = body?.getBoundingClientRect().height ?? 0;
-  const marginOffset = bodyHeight > 0 ? Math.min(Math.round(scrolledPast), Math.round(bodyHeight)) : 0;
-
-  if (body && marginOffset > 0) {
-    stickyClosingOffsets.value = { ...stickyClosingOffsets.value, [spaceId]: marginOffset };
-    body.style.marginTop = `-${marginOffset}px`;
-  }
-  scrollContainer.scrollTop = targetScrollTop;
-  // Flush the pre-collapse layout at the visible height so the grid collapse starts
-  // with zero downward jump: lower cards glide upward while the header stays pinned,
-  // and once scroll bottom hits the viewport edge, the header smoothly glides down.
-  void card.offsetHeight;
-  void nextTick(() => {
-    if (scrollContainer.isConnected && scrollContainer.scrollTop > targetScrollTop) {
-      scrollContainer.scrollTop = targetScrollTop;
-    }
+  stickyCollapse.prepare(spaceId, {
+    scrollContainer,
+    card,
+    body: card?.querySelector<HTMLElement>(".space-card-body"),
+    onOffsetChange: (offset) => {
+      if (offset === null) clearStickyClosingOffset(spaceId);
+      else stickyClosingOffsets.value = { ...stickyClosingOffsets.value, [spaceId]: offset };
+    },
   });
 }
 

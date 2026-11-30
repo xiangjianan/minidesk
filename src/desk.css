@@ -186,6 +186,10 @@ html[data-theme="dark"] .workbench-shell,
   width: calc(100% + 2 * var(--desk-group-scroll-gutter));
   margin-inline: calc(-1 * var(--desk-group-scroll-gutter));
 }
+.workbench-shell .quick-buttons-scrollbar > .n-scrollbar-container {
+  scroll-padding-top: var(--desk-group-heading-height);
+  overflow-anchor: none;
+}
 .workbench-shell .quick-tag-groups { gap: var(--desk-group-gap); padding: var(--desk-group-top) var(--desk-group-scroll-gutter) 16px; }
 .workbench-shell .quick-tag-column { gap: var(--desk-group-gap); }
 .workbench-shell .quick-tag-clip > .quick-buttons { padding: 16px; }
@@ -280,6 +284,7 @@ html[data-theme="dark"] .workbench-shell,
   padding-inline-end: max(0px, calc(var(--desk-group-scroll-gutter) - var(--desk-scroll-rail-inset) - var(--todo-scrollbar-width, 0px)));
   scrollbar-gutter: auto;
   scroll-padding-top: var(--desk-group-heading-height);
+  overflow-anchor: none;
 }
 /* Explicit padding plus the measured scrollbar width keeps both edges equal,
    including Safari overlay scrollbars which reserve no layout space. */

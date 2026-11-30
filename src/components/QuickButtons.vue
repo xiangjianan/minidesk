@@ -9,6 +9,7 @@ import { TITLE_MAX_LENGTH, limitTitle } from "../state/titleLimits";
 import { setStickySelection } from "../utils/caret";
 import { installPointerSort } from "../utils/pointerSort";
 import { isGroupDropBefore } from "../utils/groupDrop";
+import { createStickyCollapseController } from "../utils/stickyCollapse";
 import { computed, h, nextTick, onBeforeUpdate, onMounted, onUnmounted, onUpdated, reactive, ref } from "vue";
 import type { Component, ComponentPublicInstance, VNode } from "vue";
 import { NButton, NIcon, NInput, NModal, NScrollbar, NSelect } from "naive-ui";
@@ -184,11 +185,15 @@ const groupedButtons = computed(() => {
 
 // Quick actions always use one column, including legacy pinned tag layouts.
 const panelRef = ref<HTMLElement | null>(null);
+const stickyCollapse = createStickyCollapseController();
 let disposePointerSort: (() => void) | undefined;
 onMounted(() => {
   if (panelRef.value) disposePointerSort = installPointerSort(panelRef.value, ".quick-button, .quick-tag-heading", dragScroll.pauseForWheel);
 });
-onUnmounted(() => disposePointerSort?.());
+onUnmounted(() => {
+  disposePointerSort?.();
+  stickyCollapse.dispose();
+});
 
 const columnCount = 1;
 // Group visible groups into explicit column buckets by their pinned `column`.
@@ -905,6 +910,24 @@ function getGroupColor(groupId: string): string | undefined {
   return props.tags.find((tag) => tag.id === groupId)?.backgroundColor;
 }
 
+function handleToggleTagCollapsed(group: QuickButtonGroup): void {
+  const nextCollapsed = !group.collapsed;
+  if (nextCollapsed) {
+    const scrollContainer = panelRef.value?.querySelector<HTMLElement>(".quick-buttons-scrollbar .n-scrollbar-container");
+    const card = Array.from(panelRef.value?.querySelectorAll<HTMLElement>(".quick-tag-group[data-tag-id]") ?? [])
+      .find((el) => el.dataset.tagId === group.id);
+    stickyCollapse.prepare(group.id, {
+      scrollContainer,
+      card,
+      body: card?.querySelector<HTMLElement>(".quick-buttons"),
+      contentBox: card?.querySelector<HTMLElement>(".quick-tag-clip"),
+    });
+  } else {
+    stickyCollapse.clear(group.id);
+  }
+  emit("toggleTagCollapsed", group.id);
+}
+
 function handleQuickButtonDrop(event: DragEvent, targetButtonId: string, targetGroupId: string): void {
   dragHoverGroupId.value = null;
   if (handleExternalQuickDrop(event, targetGroupId)) return;
@@ -1014,7 +1037,8 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
               :class="{ 'is-collapsed': group.collapsed }"
               :aria-label="group.collapsed ? uiText.quick.expandTag : uiText.quick.collapseTag"
               :aria-expanded="!group.collapsed"
-              @click.stop="emit('toggleTagCollapsed', group.id)"
+              @mousedown.prevent
+              @click.stop="handleToggleTagCollapsed(group)"
               @dblclick.stop
             >
               <NIcon :component="ChevronDownOutline" />

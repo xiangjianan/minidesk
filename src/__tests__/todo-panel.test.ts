@@ -5770,4 +5770,45 @@ describe("完成提醒共用两秒倒计时", () => {
     expect(wrapper.get('.todo-section[data-list-id="plain"]').find(".todo-color-dot").exists()).toBe(false);
     wrapper.unmount();
   });
+
+  it("keeps a scrolled sticky reminder group header anchored at top and clips scrolled-past rows on collapse", async () => {
+    vi.useFakeTimers();
+    const wrapper = mount(TodoPanel, {
+      props: {
+        todoLists: [
+          { id: "first", title: "第一组", collapsed: false, compact: true },
+          { id: "second", title: "第二组", collapsed: false, compact: true },
+        ],
+        todos: {
+          first: [{ id: "t1", text: "一", done: false }],
+          second: [{ id: "t2", text: "二", done: false }],
+        },
+        titles: DEFAULT_TITLES,
+      },
+      global: { stubs: { Dropdown: dropdownStub, NDropdown: dropdownStub } },
+    });
+    try {
+      await nextTick();
+      const section = wrapper.get('.todo-section[data-list-id="second"]').element as HTMLElement;
+      const column = section.closest<HTMLElement>(".todo-column")!;
+      const list = section.querySelector<HTMLElement>(".todo-list")!;
+      const clip = section.querySelector<HTMLElement>(".todo-list-scrollbar")!;
+
+      column.scrollTop = 360;
+      vi.spyOn(column, "getBoundingClientRect").mockReturnValue({ top: 100 } as DOMRect);
+      vi.spyOn(section, "getBoundingClientRect").mockReturnValue({ top: -20 } as DOMRect);
+      vi.spyOn(clip, "getBoundingClientRect").mockReturnValue({ height: 280 } as DOMRect);
+
+      await wrapper.get('.todo-section[data-list-id="second"] .todo-collapse-button').trigger("click");
+      expect(wrapper.emitted("toggleListCollapsed")?.[0]).toEqual(["second", true]);
+      expect(column.scrollTop).toBe(240);
+      expect(list.style.marginTop).toBe("-120px");
+
+      await vi.advanceTimersByTimeAsync(260);
+      expect(list.style.marginTop).toBe("");
+    } finally {
+      wrapper.unmount();
+      vi.useRealTimers();
+    }
+  });
 });

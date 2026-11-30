@@ -2178,4 +2178,40 @@ describe("QuickButtons 跨空间移动", () => {
     expect(deskCss).toContain("color-mix(in srgb, var(--quick-list-color) 10%, rgba(34, 36, 44, 0.72))");
     wrapper.unmount();
   });
+
+  it("keeps a scrolled sticky quick group header anchored at top and clips scrolled-past buttons on collapse", async () => {
+    vi.useFakeTimers();
+    const wrapper = mountQuickButtons({
+      buttons: [
+        { id: "b1", title: "按钮1", value: "https://a.example", type: "link", tagId: "g1", hidden: false },
+        { id: "b2", title: "按钮2", value: "https://b.example", type: "link", tagId: "g2", hidden: false },
+      ],
+      tags: [
+        { id: "g1", title: "分组一", collapsed: false },
+        { id: "g2", title: "分组二", collapsed: false },
+      ],
+    });
+    try {
+      const scrollContainer = wrapper.get(".quick-buttons-scrollbar .n-scrollbar-container").element as HTMLElement;
+      const group = wrapper.get('.quick-tag-group[data-tag-id="g2"]').element as HTMLElement;
+      const buttons = group.querySelector<HTMLElement>(".quick-buttons")!;
+      const clip = group.querySelector<HTMLElement>(".quick-tag-clip")!;
+
+      scrollContainer.scrollTop = 320;
+      vi.spyOn(scrollContainer, "getBoundingClientRect").mockReturnValue({ top: 100 } as DOMRect);
+      vi.spyOn(group, "getBoundingClientRect").mockReturnValue({ top: -10 } as DOMRect);
+      vi.spyOn(clip, "getBoundingClientRect").mockReturnValue({ height: 240 } as DOMRect);
+
+      await wrapper.get('.quick-tag-group[data-tag-id="g2"] .quick-tag-collapse-button').trigger("click");
+      expect(wrapper.emitted("toggleTagCollapsed")?.[0]).toEqual(["g2"]);
+      expect(scrollContainer.scrollTop).toBe(210);
+      expect(buttons.style.marginTop).toBe("-110px");
+
+      await vi.advanceTimersByTimeAsync(260);
+      expect(buttons.style.marginTop).toBe("");
+    } finally {
+      wrapper.unmount();
+      vi.useRealTimers();
+    }
+  });
 });

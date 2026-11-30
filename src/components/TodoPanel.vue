@@ -6,6 +6,7 @@ import ContextMenu from "./ContextMenu.vue";
 import { TITLE_MAX_LENGTH } from "../state/titleLimits";
 import { installPointerSort } from "../utils/pointerSort";
 import { isGroupDropBefore } from "../utils/groupDrop";
+import { createStickyCollapseController } from "../utils/stickyCollapse";
 import TodoListCreateDialog from "./TodoListCreateDialog.vue";
 import { computed, h, nextTick, onMounted, onUnmounted, onUpdated, ref, shallowReactive, watch } from "vue";
 import type { Component, VNode } from "vue";
@@ -159,10 +160,14 @@ const panelRef = ref<HTMLElement | null>(null);
 let initialLayoutPending = true;
 let initialLayoutFrame = 0;
 let disposePointerSort: (() => void) | undefined;
+const stickyCollapse = createStickyCollapseController();
 onMounted(() => {
   if (panelRef.value) disposePointerSort = installPointerSort(panelRef.value, ".todo-drag-handle, .todo-heading", todoDragScroll.pauseForWheel);
 });
-onUnmounted(() => disposePointerSort?.());
+onUnmounted(() => {
+  disposePointerSort?.();
+  stickyCollapse.dispose();
+});
 
 // Measured content width of the todo panel, kept in sync via ResizeObserver.
 let measuredPanelWidth = 0;
@@ -767,8 +772,27 @@ function handleListClick(event: MouseEvent, period: TodoPeriod): void {
  * 且 createTodo 的 nextTick 聚焦对 inert 输入框静默失败。
  */
 function handleHeadingAddClick(list: TodoListConfig): void {
-  if (list.collapsed) emit("toggleListCollapsed", list.id, false);
+  if (list.collapsed) {
+    stickyCollapse.clear(list.id);
+    emit("toggleListCollapsed", list.id, false);
+  }
   emit("create", list.id);
+}
+
+function handleToggleListCollapsed(list: TodoListConfig): void {
+  const nextCollapsed = !list.collapsed;
+  if (nextCollapsed) {
+    const section = todoSectionRefs.get(list.id);
+    stickyCollapse.prepare(list.id, {
+      scrollContainer: section?.closest<HTMLElement>(".todo-column"),
+      card: section,
+      body: section?.querySelector<HTMLElement>(".todo-list"),
+      contentBox: section?.querySelector<HTMLElement>(".todo-list-scrollbar"),
+    });
+  } else {
+    stickyCollapse.clear(list.id);
+  }
+  emit("toggleListCollapsed", list.id, nextCollapsed);
 }
 
 function handleTodoTextDrop(event: DragEvent, period: TodoPeriod): void {
@@ -2384,7 +2408,8 @@ onUnmounted(() => focusRegionAnimation?.cancel());
             :class="{ 'is-collapsed': list.collapsed }"
             :aria-label="list.collapsed ? uiText.todo.expand : uiText.todo.collapse"
             :aria-expanded="!list.collapsed"
-            @click.stop="emit('toggleListCollapsed', list.id, !list.collapsed)"
+            @mousedown.prevent
+            @click.stop="handleToggleListCollapsed(list)"
           >
             <NIcon :component="ChevronDownOutline" />
           </button>
