@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TodoMap } from "../types";
-import { getTodoReorderTarget, getTodoDropMoveTarget, moveTodo } from "../state/todos";
+import { countOverdueTodos, formatOverdueBadgeCount, getTodoReorderTarget, getTodoDropMoveTarget, moveTodo } from "../state/todos";
 
 describe("getTodoReorderTarget — Ctrl+Up/Down 换算为 moveTodo 落位目标", () => {
   const todos = [
@@ -64,5 +64,27 @@ describe("drag insertion boundaries", () => {
     const lists = { ...todos, noon: [{ id: "x", text: "x", done: false }] };
     const target = getTodoDropMoveTarget(lists, "morning", "1", "noon", "x");
     expect(moveTodo(lists, "morning", "1", "noon", target).noon.map(todo => todo.id)).toEqual(["1", "x"]);
+  });
+});
+
+describe("overdue badge count helpers", () => {
+  it("counts only non-done reminders whose notifyAt is earlier than now", () => {
+    const now = new Date(2026, 4, 25, 10, 0).getTime();
+    expect(countOverdueTodos([
+      { id: "a", text: "overdue 1", done: false, notifyAt: now - 60_000 },
+      { id: "b", text: "overdue 2", done: false, notifyAt: now - 3_600_000 },
+      { id: "c", text: "done overdue", done: true, notifyAt: now - 60_000 },
+      { id: "d", text: "exact now", done: false, notifyAt: now },
+      { id: "e", text: "future", done: false, notifyAt: now + 60_000 },
+      { id: "f", text: "no notify", done: false },
+    ], now)).toBe(2);
+  });
+
+  it("formats notification badge counts and caps above 99", () => {
+    expect(formatOverdueBadgeCount(0)).toBe("");
+    expect(formatOverdueBadgeCount(1)).toBe("1");
+    expect(formatOverdueBadgeCount(12)).toBe("12");
+    expect(formatOverdueBadgeCount(99)).toBe("99");
+    expect(formatOverdueBadgeCount(100)).toBe("99+");
   });
 });

@@ -274,15 +274,15 @@ html[data-theme="dark"] .workbench-shell,
 .workbench-zone > .todo-panel { overflow: visible; }
 .workbench-shell .todo-content-scroll { padding-top: var(--desk-group-top); overflow: visible; }
 .workbench-shell .todo-sections {
-  column-gap: 14px;
-  margin-inline-start: calc(-1 * var(--desk-group-scroll-gutter));
-  margin-inline-end: calc(var(--desk-scroll-rail-inset) - var(--desk-group-scroll-gutter));
+  column-gap: 10px;
+  margin-block-start: -6px;
+  margin-inline: calc(-1 * var(--desk-group-scroll-gutter));
 }
 .workbench-shell .todo-column {
   gap: var(--desk-group-gap);
-  padding-block: 0 16px;
+  padding-block: 6px 16px;
   padding-inline-start: var(--desk-group-scroll-gutter);
-  padding-inline-end: max(0px, calc(var(--desk-group-scroll-gutter) - var(--desk-scroll-rail-inset) - var(--todo-scrollbar-width, 0px)));
+  padding-inline-end: max(0px, calc(var(--desk-group-scroll-gutter) - var(--todo-scrollbar-width, 0px)));
   scrollbar-gutter: auto;
   scroll-padding-top: var(--desk-group-heading-height);
   overflow-anchor: none;

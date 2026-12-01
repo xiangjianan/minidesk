@@ -1871,11 +1871,16 @@ describe("TodoPanel", () => {
         expect(wrapper.findAll(".today-focus-item")[1].classes()).toContain("deadline-due-soon");
         expect(wrapper.findAll(".today-focus-item")[2].classes()).toContain("deadline-upcoming");
         expect(wrapper.findAll(".today-focus-item")[3].classes()).toContain("deadline-later");
-        // A list containing an overdue (expired) item shows a red dot on its
-        // heading (visible even when collapsed); empty/non-overdue lists don't.
-        expect(wrapper.find('.todo-section[data-period="morning"] .todo-overdue-dot').exists()).toBe(true);
-        expect(wrapper.find('.todo-section[data-period="noon"] .todo-overdue-dot').exists()).toBe(false);
-        expect(wrapper.find('.todo-section[data-period="evening"] .todo-overdue-dot').exists()).toBe(false);
+        // A list containing overdue (expired) items shows a corner count badge
+        // on its section card (never inside <h3> beside the title color dot);
+        // empty/non-overdue lists don't.
+        const morningBadge = wrapper.find('.todo-section[data-period="morning"] > .todo-overdue-badge');
+        expect(morningBadge.exists()).toBe(true);
+        expect(morningBadge.text()).toBe("1");
+        expect(morningBadge.attributes("aria-label")).toBe("1 条已过期提醒");
+        expect(wrapper.find('.todo-section[data-period="morning"] .todo-heading .todo-overdue-badge').exists()).toBe(false);
+        expect(wrapper.find('.todo-section[data-period="noon"] > .todo-overdue-badge').exists()).toBe(false);
+        expect(wrapper.find('.todo-section[data-period="evening"] > .todo-overdue-badge').exists()).toBe(false);
       } finally {
         wrapper.unmount();
       }
@@ -1884,21 +1889,26 @@ describe("TodoPanel", () => {
     }
   });
 
-  it("shows the overdue dot on a collapsed list's heading so it stays visible", () => {
+  it("shows the overdue count badge on a collapsed or colored group card without conflicting with the color dot", () => {
     vi.useFakeTimers();
     try {
       vi.setSystemTime(new Date(2026, 4, 25, 10));
       const wrapper = mount(TodoPanel, {
         props: {
           todoLists: [
-            { id: "morning", title: "☀️ 早上", collapsed: true, compact: false },
+            { id: "morning", title: "☀️ 早上", collapsed: true, compact: false, backgroundColor: "#e67e22" },
             { id: "noon", title: "🌤️ 中午", collapsed: true, compact: false },
           ],
           todos: {
-            morning: [{ id: "a", text: "过期事项", done: false, notifyAt: new Date(2026, 4, 25, 9).getTime() }],
-            noon: [{ id: "b", text: "未到时间", done: false, notifyAt: new Date(2026, 4, 26, 9).getTime() }],
+            morning: [
+              { id: "a", text: "过期事项 1", done: false, notifyAt: new Date(2026, 4, 25, 8).getTime() },
+              { id: "b", text: "过期事项 2", done: false, notifyAt: new Date(2026, 4, 25, 9).getTime() },
+              { id: "c", text: "已完成过期", done: true, notifyAt: new Date(2026, 4, 25, 7).getTime() },
+            ],
+            noon: [{ id: "d", text: "未到时间", done: false, notifyAt: new Date(2026, 4, 26, 9).getTime() }],
           },
           titles: DEFAULT_TITLES,
+          language: "en",
         },
         global: {
           stubs: {
@@ -1911,11 +1921,17 @@ describe("TodoPanel", () => {
       });
       try {
         // Both lists are collapsed (content hidden) — the overdue one still
-        // surfaces a red dot on its heading; the non-overdue one doesn't.
+        // surfaces its corner count badge on the card while keeping the color
+        // dot clean beside the title; the non-overdue list hides the badge.
         expect(wrapper.find('.todo-section[data-period="morning"] .todo-list-shell').classes()).toContain("is-hidden");
-        expect(wrapper.find('.todo-section[data-period="morning"] .todo-overdue-dot').exists()).toBe(true);
+        expect(wrapper.find('.todo-section[data-period="morning"] .todo-heading .todo-color-dot').exists()).toBe(true);
+        expect(wrapper.find('.todo-section[data-period="morning"] .todo-heading .todo-overdue-badge').exists()).toBe(false);
+        const morningBadge = wrapper.find('.todo-section[data-period="morning"] > .todo-overdue-badge');
+        expect(morningBadge.exists()).toBe(true);
+        expect(morningBadge.text()).toBe("2");
+        expect(morningBadge.attributes("aria-label")).toBe("2 overdue reminder(s)");
         expect(wrapper.find('.todo-section[data-period="noon"] .todo-list-shell').classes()).toContain("is-hidden");
-        expect(wrapper.find('.todo-section[data-period="noon"] .todo-overdue-dot').exists()).toBe(false);
+        expect(wrapper.find('.todo-section[data-period="noon"] > .todo-overdue-badge').exists()).toBe(false);
       } finally {
         wrapper.unmount();
       }

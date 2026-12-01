@@ -1813,6 +1813,7 @@ button.quick-button {
 }
 
 .todo-section {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -2579,17 +2580,40 @@ button.notify-panel-preset:focus-visible:where(:not([data-pointer-focus])) {
   color: #e88;
 }
 
-/* Small red dot on a list heading when it contains a non-done overdue (expired)
-   reminder. Lives inside the <h3> next to the title so it stays visible even
-   when the list is collapsed — only the content area (.todo-list-shell) hides. */
-.todo-heading > h3 > .todo-overdue-dot {
-  flex: 0 0 auto;
-  width: 6px;
-  height: 6px;
-  margin-right: 6px;
-  border-radius: 50%;
-  background: var(--danger);
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 35%);
+/* App-notification-style overdue count badge perched on the top-right corner
+   of a reminder group card. Lives directly on .todo-section (outside
+   .todo-list-shell) so it stays visible when the list is collapsed and never
+   competes with the optional card-color dot beside the title. */
+.todo-section > .todo-overdue-badge {
+  position: absolute;
+  top: -5px;
+  inset-inline-end: -5px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border: 1.5px solid rgba(255, 255, 255, 0.92);
+  border-radius: 999px;
+  background: var(--danger-fill);
+  background-clip: padding-box;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  box-shadow: 0 2px 5px rgba(217, 48, 37, 0.28);
+  pointer-events: none;
+  user-select: none;
+}
+
+html[data-theme="dark"] .todo-section > .todo-overdue-badge {
+  border-color: rgba(24, 26, 32, 0.9);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.42);
 }
 
 .todo-star-button {

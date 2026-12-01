@@ -65,7 +65,7 @@ import type {
   TodoStarChange,
   WorkspaceMoveTarget,
 } from "../types";
-import { TODO_DENSITY_THRESHOLD, getOrderedTodos, getTodoDropMoveTarget, getTodoReorderTarget, todoKey } from "../state/todos";
+import { TODO_DENSITY_THRESHOLD, countOverdueTodos, formatOverdueBadgeCount, getOrderedTodos, getTodoDropMoveTarget, getTodoReorderTarget, todoKey } from "../state/todos";
 import { clampCaret } from "../utils/caret";
 import { splitDroppedTodoText } from "../utils/textEditor";
 import { copySelection, copyTextToClipboard, getSelectionRange, probeClipboardForTextPaste } from "../utils/clipboard";
@@ -1864,14 +1864,22 @@ function isListTitleNotificationFlashing(list: TodoListConfig): boolean {
   return list.collapsed && listHasNotificationFlash(list.id);
 }
 
-// Whether a list currently holds any non-done, expired (overdue) reminder. Drives
-// the red dot on the list heading so an overdue item is still visible when the
-// list is collapsed. Depends on deadlineNow so it re-evaluates every minute.
-function listHasOverdue(listId: TodoListId): boolean {
+// Count of non-done, expired (overdue) reminders per list. Drives the corner
+// notification badge on each group card so overdue items stay visible even when
+// the list is collapsed. Depends on deadlineNow so it re-evaluates every minute.
+const overdueCounts = computed<Record<TodoListId, number>>(() => {
   const now = deadlineNow.value;
-  return (ordered.value[listId] ?? []).some(
-    (todo) => !todo.done && isValidNotifyAt(todo.notifyAt) && todo.notifyAt < now,
-  );
+  return Object.fromEntries(
+    contentTodoLists.value.map(({ id }) => [id, countOverdueTodos(getTodos(id), now)]),
+  ) as Record<TodoListId, number>;
+});
+
+function getListOverdueCount(listId: TodoListId): number {
+  return overdueCounts.value[listId] ?? 0;
+}
+
+function getOverdueBadgeLabel(count: number): string {
+  return uiText.value.todo.overdueCount.replace("{count}", String(count));
 }
 
 function isTodoEditing(period: TodoPeriod, id: string): boolean {
@@ -2415,12 +2423,6 @@ onUnmounted(() => focusRegionAnimation?.cancel());
           </button>
           <span v-if="list.backgroundColor" class="group-color-dot todo-color-dot" aria-hidden="true" />
           <h3 :class="{ 'is-notify-flashing': isListTitleNotificationFlashing(list) }">
-            <span
-              v-if="listHasOverdue(list.id)"
-              class="todo-overdue-dot"
-              role="img"
-              :aria-label="uiText.todo.overdue"
-            />
             <EditableTitle
               :id="list.id"
               :max-length="TITLE_MAX_LENGTH"
@@ -2455,6 +2457,12 @@ onUnmounted(() => focusRegionAnimation?.cancel());
             </button>
           </div>
         </div>
+        <span
+          v-if="getListOverdueCount(list.id) > 0"
+          class="todo-overdue-badge"
+          role="img"
+          :aria-label="getOverdueBadgeLabel(getListOverdueCount(list.id))"
+        >{{ formatOverdueBadgeCount(getListOverdueCount(list.id)) }}</span>
 
         <div
           class="todo-list-shell"

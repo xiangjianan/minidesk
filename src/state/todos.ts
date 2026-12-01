@@ -264,3 +264,20 @@ export function getTodoReorderTarget(ordered: TodoItem[], id: string, direction:
   }
   return null;
 }
+
+/** Count non-done reminders whose scheduled notification time has passed. */
+export function countOverdueTodos(todos: readonly TodoItem[] = [], now = Date.now()): number {
+  let count = 0;
+  for (const todo of todos) {
+    if (!todo.done && isValidNotifyAt(todo.notifyAt) && todo.notifyAt < now) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/** Format an overdue badge count like an app notification badge (caps at 99+). */
+export function formatOverdueBadgeCount(count: number): string {
+  if (count <= 0) return "";
+  return count > 99 ? "99+" : String(count);
+}
