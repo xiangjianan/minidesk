@@ -739,6 +739,7 @@ export const UI_TEXT = {
       selectToPolish: "选中文字后润色",
       addReminder: "添加提醒",
       resetLayoutHint: "双击恢复默认列宽",
+      search: "搜索",
       quickSearch: "快速搜索与命令",
     },
     commandPalette: {
@@ -1320,6 +1321,7 @@ export const UI_TEXT = {
       selectToPolish: "Select text to polish",
       addReminder: "Add reminder",
       resetLayoutHint: "Double-click to reset column widths",
+      search: "Search",
       quickSearch: "Quick search & commands",
     },
     commandPalette: {

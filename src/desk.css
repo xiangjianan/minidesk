@@ -1589,49 +1589,53 @@ html[data-theme="dark"] .notify-floating-date-picker > .notify-panel-actions > b
   background: color-mix(in srgb, var(--primary) 88%, #ffffff 12%);
 }
 
-/* 6. Top bar Ctrl/Cmd+K search trigger pill (hollow outline matching header background). */
+/* 6. Top bar compact search box trigger (recessed pill matching macOS search fields). */
 .workbench-shell button.workbench-search-trigger {
   display: inline-flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 6px;
-  height: 30px;
-  min-height: 30px;
-  padding: 0 9px;
+  min-width: 112px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 11px 0 9px;
   margin-inline-end: 6px;
-  border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
-  border-radius: 8px;
-  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--text) 9%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 4%, transparent);
   color: var(--muted);
   font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
 }
 
 .workbench-shell button.workbench-search-trigger:hover,
 .workbench-shell button.workbench-search-trigger:focus-visible {
-  background: var(--button-hover);
-  border-color: color-mix(in srgb, var(--text) 18%, transparent);
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  border-color: color-mix(in srgb, var(--text) 16%, transparent);
   color: var(--text);
 }
 
 html[data-theme="dark"] .workbench-shell button.workbench-search-trigger {
-  border-color: rgba(255, 255, 255, 0.12);
-  background: transparent;
+  border-color: rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.055);
 }
 
 html[data-theme="dark"] .workbench-shell button.workbench-search-trigger:hover,
 html[data-theme="dark"] .workbench-shell button.workbench-search-trigger:focus-visible {
-  background: var(--button-hover);
-  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.095);
+  border-color: rgba(255, 255, 255, 0.17);
 }
 
-.workbench-search-kbd {
-  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.02em;
+.workbench-search-placeholder {
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
   color: inherit;
-  opacity: 0.85;
+  opacity: 0.86;
 }
 
 /* 7. Global Command Palette (Raycast / Linear / Spotlight feel). */

@@ -971,7 +971,7 @@ onUnmounted(() => {
               @click="emit('openCommandPalette')"
             >
               <NIcon :component="SearchOutline" :size="14" />
-              <kbd class="workbench-search-kbd">Ctrl/⌘ K</kbd>
+              <span class="workbench-search-placeholder">{{ uiText.desk.search }}</span>
             </button>
             <button
               type="button"
