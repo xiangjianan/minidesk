@@ -2003,7 +2003,7 @@ html[data-theme="dark"] .workbench-zone {
   background: rgba(24, 26, 32, 0.44);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  border-inline-end: 1px solid rgba(255, 255, 255, 0.07);
+  border-inline-end: 1px solid rgba(255, 255, 255, 0.05);
 }
 html[data-theme="dark"] .workbench-zone:last-of-type {
   border-inline-end: 0;
