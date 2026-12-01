@@ -128,7 +128,6 @@ const zoneOptions = computed(() => [
     icon: renderIcon(zoneIcons[zone]),
     props: { role: "menuitemcheckbox", "aria-checked": props.zoneVisibility[zone] },
   })),
-  { type: "render" as const, key: "zone-hint", render: () => h("div", { class: "settings-zone-hint" }, text.value.zoneVisibility.restoreHint) },
 ]);
 function handlePreferenceShow(kind: "zones" | "appearance", show: boolean): void {
   if (!show && preferenceOpen.value !== kind) return;

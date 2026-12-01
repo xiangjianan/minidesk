@@ -178,9 +178,7 @@ describe("SettingsMenu", () => {
     expect(zoneOptions.filter(option => option.key.startsWith("zone:")).every(option => typeof option.icon === "function")).toBe(true);
     expect(zoneOptions.find(option => option.key === "zone:assets")?.props?.["aria-checked"]).toBe(false);
     expect(zoneOptions.find(option => option.key === "zone:tasks")?.props?.["aria-checked"]).toBe(true);
-    expect(zoneOptions.find(option => option.key === "zone-hint")?.render?.().children).toBe(
-      language === "zh" ? "隐藏后可在顶栏恢复" : "Restore hidden areas from the top bar",
-    );
+    expect(zoneOptions.map(option => option.key)).toEqual(["zone:assets", "zone:notes", "zone:tasks", "zone:workspace"]);
     appearance.vm.$emit("update:show", true);
     await wrapper.vm.$nextTick();
     expect(zones.props("show")).toBe(false);

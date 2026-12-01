@@ -575,7 +575,7 @@ describe("ImagePanel", () => {
     wrapper.unmount();
   });
 
-  it("places count and paste on the header row, tucks local upload into context menu, and supports hover card actions", async () => {
+  it("places paste on the header row, tucks local upload into context menu, and supports hover card actions", async () => {
     const wrapper = mountImagePanel([
       { id: "a", src: "data:image/png;base64,a", createdAt: 1 },
       { id: "b", src: "data:image/png;base64,b", createdAt: 2 },
@@ -584,9 +584,9 @@ describe("ImagePanel", () => {
     const children = actions.element.children;
 
     expect(wrapper.find(".image-upload-button").exists()).toBe(false);
-    expect(children[0]).toBe(wrapper.get(".count").element);
-    expect(children[1]).toBe(wrapper.get(".image-paste-button").element);
-    expect(wrapper.get(".count").text()).toBe("2");
+    expect(children).toHaveLength(1);
+    expect(children[0]).toBe(wrapper.get(".image-paste-button").element);
+    expect(wrapper.find(".count").exists()).toBe(false);
 
     await wrapper.get(".image-list-scrollbar").trigger("contextmenu");
     const uploadOption = wrapper.findAll(".dropdown-option").find((option) => option.text() === "选择本地图片");

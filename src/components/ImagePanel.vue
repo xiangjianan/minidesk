@@ -744,7 +744,6 @@ function handleImageDragWheel(event: WheelEvent): void {
         <span>{{ getIconHeadingText(title, 'image') }}</span>
       </h1>
       <div class="header-actions">
-        <span class="count">{{ images.length }}</span>
         <button
           ref="pasteButtonRef"
           class="image-paste-button icon-button"

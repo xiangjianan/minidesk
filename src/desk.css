@@ -650,8 +650,6 @@ html[data-theme="dark"] .workbench-shell .space-text-panel {
   min-height: 30px;
   padding: 0;
 }
-.workbench-zone-assets .image-panel .header-actions .count { padding-inline: 2px; }
-.workbench-zone-assets .image-panel .header-actions .count { font-size: 12px; }
 @container (max-width: 145px) {
   .workbench-zone-assets .panel-header { flex-wrap: wrap; }
 }

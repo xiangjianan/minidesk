@@ -709,11 +709,6 @@ html[data-theme="dark"] .n-modal-mask {
     opacity var(--motion-fast) var(--motion-ease);
 }
 
-.image-panel .header-actions .count {
-  align-self: center;
-  padding-right: 4px;
-}
-
 .space-panel {
   min-width: 0;
   min-height: 0;
@@ -7743,8 +7738,7 @@ html[data-theme="dark"] {
 }
 
 .space-panel .desk-paste-button,
-.today-focus-title,
-.image-panel .header-actions .count {
+.today-focus-title {
   -webkit-user-select: none;
   user-select: none;
 }
@@ -7836,7 +7830,6 @@ button.preview-toolbar-button:focus-visible:not(:disabled),
 
 .settings-zone-label { display: flex; align-items: center; justify-content: space-between; gap: 24px; width: 100%; }
 .settings-zone-check { flex: none; }
-.settings-zone-hint { max-width: 220px; padding: 8px 12px; color: var(--muted); font-size: 12px; line-height: 1.5; white-space: normal; }
 
 .image-card.is-missing { cursor: pointer; }
 
