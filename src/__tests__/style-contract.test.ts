@@ -401,9 +401,10 @@ describe("workbench style contract", () => {
 
     expectSelectorBody(styles, ".todo-column", "overflow-y: auto");
     expectSelectorBody(styles, ".todo-section", "overflow: visible");
+    expectSelectorBody(styles, ".todo-section-surface", "overflow: visible");
     expectSelectorBody(styles, ".todo-section.is-compact", "flex: 0 0 auto");
-    expectSelectorBody(styles, ".todo-section > .todo-heading", "position: sticky");
-    expectSelectorBody(styles, ".todo-section > .todo-heading", "top: 0");
+    expectSelectorBody(styles, ".todo-section-surface > .todo-heading", "position: sticky");
+    expectSelectorBody(styles, ".todo-section-surface > .todo-heading", "top: 0");
     expectSelectorBody(styles, ".todo-list-shell", "grid-template-rows: 1fr");
     expectSelectorBody(styles, ".todo-list-shell.is-hidden", "grid-template-rows: 0fr");
     expect(todo).toContain('class="todo-content-scroll" :class="{ \'is-multi-column\': columnCount > 1 }"');
@@ -609,12 +610,12 @@ describe("workbench style contract", () => {
     );
     expectSelectorBody(
       desk,
-      '.workbench-shell .todo-section[style*="--todo-list-color"]',
+      '.workbench-shell .todo-section[style*="--todo-list-color"] > .todo-section-surface',
       "background: color-mix(in srgb, var(--todo-list-color) 5%, rgba(255, 255, 255, 0.78))",
     );
     expectSelectorBody(
       desk,
-      '.workbench-shell .todo-section[style*="--todo-list-color"] > .todo-heading::before',
+      '.workbench-shell .todo-section[style*="--todo-list-color"] > .todo-section-surface > .todo-heading::before',
       "background: color-mix(in srgb, var(--todo-list-color) 10%, rgba(255, 255, 255, 0.90))",
     );
     expectSelectorBody(
@@ -624,12 +625,12 @@ describe("workbench style contract", () => {
     );
     expectSelectorBody(
       desk,
-      'html[data-theme="dark"] .workbench-shell .todo-section[style*="--todo-list-color"]',
+      'html[data-theme="dark"] .workbench-shell .todo-section[style*="--todo-list-color"] > .todo-section-surface',
       "background: color-mix(in srgb, var(--todo-list-color) 7%, rgba(30, 31, 38, 0.76))",
     );
     expectSelectorBody(
       desk,
-      'html[data-theme="dark"] .workbench-shell .todo-section[style*="--todo-list-color"] > .todo-heading::before',
+      'html[data-theme="dark"] .workbench-shell .todo-section[style*="--todo-list-color"] > .todo-section-surface > .todo-heading::before',
       "background: color-mix(in srgb, var(--todo-list-color) 13%, rgba(36, 38, 48, 0.92))",
     );
     expectSelectorBody(
@@ -641,13 +642,14 @@ describe("workbench style contract", () => {
 
   it("masks scrolled card corners behind rounded sticky reminder and quick-group headers while preserving bottom rounded rims", () => {
     const desk = readFileSync(resolve(__dirname, "../desk.css"), "utf8");
-    expectSelectorBody(desk, ".workbench-shell .todo-section", "clip-path: inset(0 round var(--desk-card-radius))");
+    expectSelectorBody(desk, ".workbench-shell .todo-section-surface", "clip-path: inset(0 round var(--desk-card-radius))");
+    expect(ruleBodies(desk, ".workbench-shell .todo-section").join("\n")).not.toContain("clip-path");
     expectSelectorBody(desk, ".workbench-shell .quick-tag-group", "clip-path: inset(0 round var(--desk-card-radius))");
-    expectSelectorBody(desk, ".workbench-shell .todo-section::after", "bottom: var(--desk-card-radius)");
+    expectSelectorBody(desk, ".workbench-shell .todo-section-surface::after", "bottom: var(--desk-card-radius)");
     expectSelectorBody(desk, ".workbench-shell .quick-tag-group:not(.is-empty)::after", "bottom: var(--desk-card-radius)");
-    expectSelectorBody(desk, ".workbench-shell .todo-section::before", "z-index: 5");
+    expectSelectorBody(desk, ".workbench-shell .todo-section-surface::before", "z-index: 5");
     expectSelectorBody(desk, ".workbench-shell .quick-tag-group:not(.is-empty)::before", "z-index: 5");
-    expectSelectorBody(desk, ".workbench-shell .todo-section::before", "border-radius: 0 0 var(--desk-card-radius) var(--desk-card-radius)");
+    expectSelectorBody(desk, ".workbench-shell .todo-section-surface::before", "border-radius: 0 0 var(--desk-card-radius) var(--desk-card-radius)");
     expectSelectorBody(desk, ".workbench-shell .quick-tag-group:not(.is-empty)::before", "border-radius: 0 0 var(--desk-card-radius) var(--desk-card-radius)");
     expectSelectorBody(desk, ".workbench-shell .todo-heading", "z-index: 4");
     expectSelectorBody(desk, ".workbench-shell .quick-tag-heading", "z-index: 4");

@@ -110,7 +110,7 @@ export function createSortGap(source: HTMLElement, selector: string) {
     // Enter a closed group only through its actually hit, visible heading.
     // Hide the previous gap while the heading highlights the destination.
     const hitHeading = selector === '.todo-item'
-      ? hit?.closest<HTMLElement>('.todo-section.is-collapsed > .todo-heading')
+      ? hit?.closest<HTMLElement>('.todo-section.is-collapsed .todo-heading')
       : selector === '.quick-button'
         ? hit?.closest<HTMLElement>('.quick-tag-heading') : null;
     const closedQuickGroup = hitHeading?.parentElement?.querySelector(':scope > .quick-tag-content.is-collapsed');

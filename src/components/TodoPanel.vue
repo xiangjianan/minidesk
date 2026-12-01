@@ -2396,6 +2396,7 @@ onUnmounted(() => focusRegionAnimation?.cancel());
         @dragover.prevent="handleTodoDragOver"
         @drop="handleListSectionDrop($event, list)"
       >
+        <div class="todo-section-surface">
         <div
           class="todo-heading"
           :class="{ 'is-sort-drop-target': list.collapsed && dragHoverListId === list.id }"
@@ -2457,12 +2458,6 @@ onUnmounted(() => focusRegionAnimation?.cancel());
             </button>
           </div>
         </div>
-        <span
-          v-if="getListOverdueCount(list.id) > 0"
-          class="todo-overdue-badge"
-          role="img"
-          :aria-label="getOverdueBadgeLabel(getListOverdueCount(list.id))"
-        >{{ formatOverdueBadgeCount(getListOverdueCount(list.id)) }}</span>
 
         <div
           class="todo-list-shell"
@@ -2609,6 +2604,13 @@ onUnmounted(() => focusRegionAnimation?.cancel());
           </button>
           </div>
         </div>
+        </div>
+        <span
+          v-if="getListOverdueCount(list.id) > 0"
+          class="todo-overdue-badge"
+          role="img"
+          :aria-label="getOverdueBadgeLabel(getListOverdueCount(list.id))"
+        >{{ formatOverdueBadgeCount(getListOverdueCount(list.id)) }}</span>
       </section>
       </Teleport>
     </div>

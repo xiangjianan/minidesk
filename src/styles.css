@@ -1729,7 +1729,7 @@ button.quick-button {
   margin-bottom: 0;
 }
 
-.todo-section > .todo-heading,
+.todo-section-surface > .todo-heading,
 .today-focus-section > .today-focus-heading {
   position: sticky;
   top: 0;
@@ -1829,6 +1829,15 @@ button.quick-button {
     min-height var(--motion-medium) var(--motion-ease),
     opacity var(--motion-fast) ease,
     background-color var(--motion-fast) ease;
+}
+
+.todo-section-surface {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: visible;
 }
 
 .todo-section.is-collapsed {
@@ -4368,7 +4377,7 @@ button.mobile-home-btn-danger:focus-visible:where(:not([data-pointer-focus])) {
 :root .quick-tag-group.drag-hover,
 :root .quick-tag-group.drag-hover .quick-tag-heading,
 :root .quick-tag-group.drag-hover .quick-tag-content,
-:root .todo-section.drag-hover,
+:root .todo-section.drag-hover > .todo-section-surface,
 :root .todo-section.drag-hover .todo-heading,
 :root .todo-section.drag-hover .todo-list-shell {
   background: color-mix(in srgb, var(--line-focus) 12%, var(--card));
