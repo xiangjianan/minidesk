@@ -1732,26 +1732,22 @@ button.quick-button {
 .todo-section > .todo-heading-sticky,
 .today-focus-section > .today-focus-heading {
   position: sticky;
-  top: 0;
   z-index: 3;
   flex-shrink: 0;
 }
 
+.today-focus-section > .today-focus-heading {
+  top: 0;
+  background: var(--card);
+}
+
 .todo-section > .todo-heading-sticky {
-  padding-top: 6px;
-  margin-top: -6px;
-  margin-inline: -1px;
-  padding-inline: 1px;
-  pointer-events: none;
+  top: 6px;
 }
 
 .todo-heading-sticky > .todo-heading {
   position: relative;
-  pointer-events: auto;
-}
-
-.today-focus-section > .today-focus-heading {
-  background: var(--card);
+  z-index: 1;
 }
 
 .today-focus-section {
@@ -2611,9 +2607,9 @@ button.notify-panel-preset:focus-visible:where(:not([data-pointer-focus])) {
    visible when collapsed, and never competes with the card-color dot. */
 .todo-heading-sticky > .todo-overdue-badge {
   position: absolute;
-  top: 2px;
-  inset-inline-end: 1px;
-  z-index: 6;
+  top: -4px;
+  inset-inline-end: 0;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   justify-content: center;

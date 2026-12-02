@@ -403,7 +403,7 @@ describe("workbench style contract", () => {
     expectSelectorBody(styles, ".todo-section", "overflow: visible");
     expectSelectorBody(styles, ".todo-section.is-compact", "flex: 0 0 auto");
     expectSelectorBody(styles, ".todo-section > .todo-heading-sticky", "position: sticky");
-    expectSelectorBody(styles, ".todo-section > .todo-heading-sticky", "top: 0");
+    expectSelectorBody(styles, ".todo-section > .todo-heading-sticky", "top: 6px");
     expectSelectorBody(styles, ".todo-list-shell", "grid-template-rows: 1fr");
     expectSelectorBody(styles, ".todo-list-shell.is-hidden", "grid-template-rows: 0fr");
     expect(todo).toContain('class="todo-content-scroll" :class="{ \'is-multi-column\': columnCount > 1 }"');
@@ -644,8 +644,9 @@ describe("workbench style contract", () => {
     const styles = readFileSync(resolve(__dirname, "../styles.css"), "utf8");
     expect(ruleBodies(desk, ".workbench-shell .todo-section").join("\n")).not.toContain("clip-path");
     expectSelectorBody(desk, ".workbench-shell .todo-heading-sticky", "z-index: 4");
-    expectSelectorBody(desk, ".workbench-shell .todo-heading-sticky", "background-attachment: fixed");
-    expectSelectorBody(desk, 'html[data-theme="dark"] .workbench-shell .todo-heading-sticky', "background-attachment: fixed");
+    expectSelectorBody(desk, ".workbench-shell .todo-heading-sticky::before", "top: -6px");
+    expectSelectorBody(desk, ".workbench-shell .todo-heading-sticky::before", "background-attachment: fixed");
+    expectSelectorBody(desk, 'html[data-theme="dark"] .workbench-shell .todo-heading-sticky::before', "background-attachment: fixed");
     expectSelectorBody(desk, ".workbench-shell .todo-sections", "margin-inline-end: calc(var(--desk-scroll-rail-inset) - var(--desk-group-scroll-gutter))");
     expectSelectorBody(styles, ".workbench-resizer", "width: 8px");
     expectSelectorBody(desk, ".workbench-shell .quick-tag-group", "clip-path: inset(0 round var(--desk-card-radius))");

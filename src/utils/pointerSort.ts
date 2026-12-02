@@ -105,7 +105,7 @@ export function installPointerSort(root: HTMLElement, selector: string, pauseAut
         // opaque 6px top bleed strip floats above the dragged card.
         const stickyHeader = list.querySelector<HTMLElement>(".todo-heading-sticky");
         if (stickyHeader) {
-          stickyHeader.style.background = "transparent";
+          stickyHeader.classList.add("is-drag-preview");
           stickyHeader.querySelector<HTMLElement>(".todo-heading")?.style.setProperty("background", "transparent");
         }
         list.style.cssText = element.style.cssText;

@@ -1133,12 +1133,32 @@ html[data-theme="dark"] .workbench-shell {
 
 /* Keep the sticky header above the card rim (z-index: 3) so its outer corner
    mask covers scrolled vertical borders cleanly. */
-.workbench-shell .todo-heading-sticky,
+.workbench-shell .todo-heading-sticky {
+  z-index: 4;
+  isolation: isolate;
+}
+.workbench-shell .todo-heading-sticky::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: -1px;
+  right: -1px;
+  height: 7px;
+  z-index: 0;
+  background-color: var(--desk-surface);
+  pointer-events: none;
+}
+.workbench-shell .todo-heading-sticky.is-drag-preview::before {
+  display: none;
+}
 .workbench-shell .todo-heading,
 .workbench-shell .quick-tag-heading {
   z-index: 4;
   isolation: isolate;
   background-color: var(--desk-surface);
+}
+.workbench-shell .todo-heading-sticky > .todo-heading {
+  z-index: 1;
 }
 .workbench-shell .quick-tag-group,
 .workbench-shell .today-focus-section {
@@ -2107,7 +2127,7 @@ html[data-theme="dark"] .workbench-shell .space-text-panel::after {
 /* Viewport-fixed aurora + zone tint masks the scrolled card corners outside
    the sticky heading's rounded top corners with zero color seam and blocks
    scrolled rows from bleeding through above or behind ::before. */
-.workbench-shell .todo-heading-sticky,
+.workbench-shell .todo-heading-sticky::before,
 .workbench-shell .todo-heading,
 .workbench-shell .quick-tag-heading,
 .workbench-shell .space-card > .space-card-head {
@@ -2121,7 +2141,7 @@ html[data-theme="dark"] .workbench-shell .space-text-panel::after {
   background-attachment: fixed;
 }
 
-html[data-theme="dark"] .workbench-shell .todo-heading-sticky,
+html[data-theme="dark"] .workbench-shell .todo-heading-sticky::before,
 html[data-theme="dark"] .workbench-shell .todo-heading,
 html[data-theme="dark"] .workbench-shell .quick-tag-heading,
 html[data-theme="dark"] .workbench-shell .space-card > .space-card-head {
@@ -2393,7 +2413,7 @@ html[data-theme="dark"] .default-message .n-alert {
 
   .workbench-command-bar,
   .workbench-zone,
-  .workbench-shell .todo-heading-sticky,
+  .workbench-shell .todo-heading-sticky::before,
   .workbench-shell .todo-heading,
   .workbench-shell .quick-tag-heading,
   .workbench-shell .space-card > .space-card-head {
