@@ -281,12 +281,22 @@ html[data-theme="dark"] .workbench-shell,
 }
 .workbench-shell .todo-column {
   gap: var(--desk-group-gap);
-  padding-block: 6px 16px;
+  padding-block: 0 16px;
   padding-inline-start: var(--desk-group-scroll-gutter);
   padding-inline-end: max(0px, calc(var(--desk-group-scroll-gutter) - var(--desk-scroll-rail-inset) - var(--todo-scrollbar-width, 0px)));
   scrollbar-gutter: auto;
   scroll-padding-top: calc(var(--desk-group-heading-height) + 6px);
   overflow-anchor: none;
+}
+/* Provide the 6px top bleed for overhanging corner badges without padding-top on
+   the scroll container itself (Chromium offsets position:sticky by the scroll
+   container's padding-top, which would double-offset top: 6px to 12px). */
+.workbench-shell .todo-column::before {
+  content: "";
+  display: block;
+  flex: 0 0 6px;
+  margin-block-end: calc(-1 * var(--desk-group-gap));
+  pointer-events: none;
 }
 /* Explicit padding plus the measured scrollbar width keeps both edges equal,
    including Safari overlay scrollbars which reserve no layout space. */
@@ -1140,10 +1150,10 @@ html[data-theme="dark"] .workbench-shell {
 .workbench-shell .todo-heading-sticky::before {
   content: "";
   position: absolute;
-  top: -6px;
+  top: -7px;
   left: -1px;
   right: -1px;
-  height: 7px;
+  height: 8px;
   z-index: 0;
   background-color: var(--desk-surface);
   pointer-events: none;

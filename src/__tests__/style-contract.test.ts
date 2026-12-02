@@ -643,8 +643,12 @@ describe("workbench style contract", () => {
     const desk = readFileSync(resolve(__dirname, "../desk.css"), "utf8");
     const styles = readFileSync(resolve(__dirname, "../styles.css"), "utf8");
     expect(ruleBodies(desk, ".workbench-shell .todo-section").join("\n")).not.toContain("clip-path");
+    expectSelectorBody(desk, ".workbench-shell .todo-column", "padding-block: 0 16px");
+    expectSelectorBody(desk, ".workbench-shell .todo-column::before", "flex: 0 0 6px");
+    expectSelectorBody(desk, ".workbench-shell .todo-column::before", "margin-block-end: calc(-1 * var(--desk-group-gap))");
     expectSelectorBody(desk, ".workbench-shell .todo-heading-sticky", "z-index: 4");
-    expectSelectorBody(desk, ".workbench-shell .todo-heading-sticky::before", "top: -6px");
+    expectSelectorBody(desk, ".workbench-shell .todo-heading-sticky::before", "top: -7px");
+    expectSelectorBody(desk, ".workbench-shell .todo-heading-sticky::before", "height: 8px");
     expectSelectorBody(desk, ".workbench-shell .todo-heading-sticky::before", "background-attachment: fixed");
     expectSelectorBody(desk, 'html[data-theme="dark"] .workbench-shell .todo-heading-sticky::before', "background-attachment: fixed");
     expectSelectorBody(desk, ".workbench-shell .todo-sections", "margin-inline-end: calc(var(--desk-scroll-rail-inset) - var(--desk-group-scroll-gutter))");
