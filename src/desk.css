@@ -2089,6 +2089,8 @@ html[data-theme="dark"] .workbench-shell .space-tabs-scrollbar::before {
   background: rgba(255, 255, 255, 0.05);
 }
 
+.workbench-shell .todo-section,
+html[data-theme="dark"] .workbench-shell .todo-section,
 .workbench-shell .space-text-panel,
 html[data-theme="dark"] .workbench-shell .space-text-panel {
   box-shadow: none;

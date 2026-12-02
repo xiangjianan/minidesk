@@ -1740,6 +1740,8 @@ button.quick-button {
 .todo-section > .todo-heading-sticky {
   padding-top: 6px;
   margin-top: -6px;
+  margin-inline: -1px;
+  padding-inline: 1px;
   pointer-events: none;
 }
 
@@ -2610,7 +2612,7 @@ button.notify-panel-preset:focus-visible:where(:not([data-pointer-focus])) {
 .todo-heading-sticky > .todo-overdue-badge {
   position: absolute;
   top: 2px;
-  inset-inline-end: 0;
+  inset-inline-end: 1px;
   z-index: 6;
   display: inline-flex;
   align-items: center;
