@@ -1949,6 +1949,93 @@ describe("TextPanel", () => {
     wrapper.unmount();
   });
 
+  it("smart polish keeps inline selections on their original line and position without adding line breaks", async () => {
+    Object.assign(navigator, { clipboard: { readText: vi.fn().mockResolvedValue(""), writeText: vi.fn() } });
+    const polish = vi.fn(async (): Promise<PolishResult> => ({ items: [{ text: "更清晰的表述" }] }));
+    const wrapper = mount(TextPanel, {
+      props: {
+        titleId: "workspace-title",
+        title: "工作空间",
+        lines: [
+          { text: "第一行", indent: 0 },
+          { text: "说明：杂乱原话，请确认", indent: 0 },
+          { text: "第三行", indent: 0 },
+        ],
+        polish,
+      },
+      global: {
+        stubs: {
+          Dropdown: menuDropdownStub,
+          NDropdown: menuDropdownStub,
+        },
+      },
+    });
+    const textarea = wrapper.get("textarea").element as HTMLTextAreaElement;
+
+    await wrapper.get("textarea").trigger("dblclick");
+    const start = textarea.value.indexOf("杂乱原话");
+    textarea.setSelectionRange(start, start + "杂乱原话".length);
+    await wrapper.get("textarea").trigger("contextmenu");
+    await wrapper.get('[data-key="smart-polish-concise"]').trigger("click");
+    await flushPromises();
+
+    expect(textarea.value).toBe("第一行\n说明：更清晰的表述，请确认\n第三行");
+    expect(wrapper.emitted("update")?.at(-1)?.[0]).toEqual([
+      { text: "第一行", indent: 0 },
+      { text: "说明：更清晰的表述，请确认", indent: 0 },
+      { text: "第三行", indent: 0 },
+    ]);
+    wrapper.unmount();
+  });
+
+  it("smart polish collapses multi-item output inline for partial-line selections and preserves indentation or trailing newlines", async () => {
+    Object.assign(navigator, { clipboard: { readText: vi.fn().mockResolvedValue(""), writeText: vi.fn() } });
+    const polish = vi.fn(async (): Promise<PolishResult> => ({ items: [{ text: "要点甲" }, { text: "要点乙" }] }));
+    const wrapper = mount(TextPanel, {
+      props: {
+        titleId: "workspace-title",
+        title: "工作空间",
+        lines: [
+          { text: "1. 原始说法 结尾", indent: 0 },
+          { text: "缩进内容", indent: 1 },
+          { text: "尾行", indent: 0 },
+        ],
+        polish,
+      },
+      global: {
+        stubs: {
+          Dropdown: menuDropdownStub,
+          NDropdown: menuDropdownStub,
+        },
+      },
+    });
+    const textarea = wrapper.get("textarea").element as HTMLTextAreaElement;
+
+    await wrapper.get("textarea").trigger("dblclick");
+    // 1) 行内局部选区即使服务端返回多条，也不拆行
+    const inlineStart = textarea.value.indexOf("原始说法");
+    textarea.setSelectionRange(inlineStart, inlineStart + "原始说法".length);
+    await wrapper.get("textarea").trigger("contextmenu");
+    await wrapper.get('[data-key="smart-polish-tech"]').trigger("click");
+    await flushPromises();
+    expect(textarea.value).toBe("1. 要点甲 要点乙 结尾\n    缩进内容\n尾行");
+
+    // 2) 选中整条带缩进行（含末尾换行）时，保留原缩进且不吞并下一行
+    polish.mockResolvedValueOnce({ items: [{ text: "润色缩进" }] });
+    const indentStart = textarea.value.indexOf("    缩进内容\n");
+    textarea.setSelectionRange(indentStart, indentStart + "    缩进内容\n".length);
+    await wrapper.get("textarea").trigger("contextmenu");
+    await wrapper.get('[data-key="smart-polish-casual"]').trigger("click");
+    await flushPromises();
+    expect(textarea.value).toBe("1. 要点甲 要点乙 结尾\n    润色缩进\n尾行");
+    expect(wrapper.emitted("update")?.at(-1)?.[0]).toEqual([
+      { text: "1. 要点甲 要点乙 结尾", indent: 0 },
+      { text: "润色缩进", indent: 1 },
+      { text: "尾行", indent: 0 },
+    ]);
+    wrapper.unmount();
+  });
+
   it("shows the delete action when text is selected", async () => {
     Object.assign(navigator, { clipboard: { readText: vi.fn().mockResolvedValue("文本"), writeText: vi.fn() } });
     const wrapper = mount(TextPanel, {

@@ -1220,7 +1220,7 @@ async function smartPasteFromClipboard(
   });
 }
 
-/** AI 润色（便签区选中文本）：选中内容按所选风格交服务端排版润色并替换选区，失败/超长保留原文。 */
+/** AI 润色（便签区选中文本）：选中内容按所选风格交服务端排版润色并原位替换选区，失败/超长保留原文。 */
 async function polishSelection(target: HTMLTextAreaElement, selectionText: string, style: PolishStyle): Promise<void> {
   if (!props.polish) return;
   const landing: PolishLanding = { range: getTextSelectionRange(target), baseline: text.value };
@@ -1231,7 +1231,7 @@ async function polishSelection(target: HTMLTextAreaElement, selectionText: strin
     polish: props.polish,
     messages: selectionPolishMessages(uiText.value),
     anchor: target.closest<HTMLElement>(".text-panel") ?? undefined,
-    apply: (texts) => insertTextsAtSelection(target, texts, landing),
+    apply: (texts) => insertTextsAtSelection(target, texts, landing, "replace"),
     notify: (phase, message, anchor) => emit("polishMessage", phase, message, anchor),
   });
 }
@@ -1242,17 +1242,27 @@ interface PolishLanding {
   baseline: string;
 }
 
-/** 整理结果按行拼接待入捕获选区：进入编辑态、行边界断行、编号归一化、上报 update，与普通粘贴同语义。
+/** 整理结果落位到捕获选区：进入编辑态、替换选区、编号归一化、上报 update，与普通粘贴同语义。
+ *  mode="block"（智能粘贴）：整理结果视为整行条目，插入点在既有行中间时补前后换行；
+ *  mode="replace"（选中文本 AI 润色）：原位替换选区，不额外另起一行，保持原有行号与位置。
  *  流程途中组件被卸载或文本已被改动（用户编辑/并发的另一条流程先落位）时丢弃结果，避免旧内容写进新现场。
  *  落位后取消选区：光标塌缩到插入块末尾，并清除记忆选区——旧偏移在结果文本上已错位，保留会被
  *  getSelectionRange 复活，让下次右键/粘贴作用于错误的文本。 */
-function insertTextsAtSelection(target: HTMLTextAreaElement, texts: string[], landing: PolishLanding): void {
+function insertTextsAtSelection(
+  target: HTMLTextAreaElement,
+  texts: string[],
+  landing: PolishLanding,
+  mode: "block" | "replace" = "block",
+): void {
   if (texts.length === 0) return;
   if (isUnmounted || text.value !== landing.baseline) return;
   const { range } = landing;
   if (!editing.value || target.readOnly) startEditingFromTextarea(target);
   target.setSelectionRange(range.start, range.end);
-  target.setRangeText(textBlockForRange(landing.baseline, range, texts.join("\n")), range.start, range.end, "end");
+  const replacement = mode === "replace"
+    ? polishedSelectionForRange(landing.baseline, range, texts)
+    : textBlockForRange(landing.baseline, range, texts.join("\n"));
+  target.setRangeText(replacement, range.start, range.end, "end");
   normalizeTextareaText(target);
   lastTextSelection.value = null;
   collapseSelection(target, target.selectionEnd ?? target.selectionStart ?? 0);
@@ -1266,6 +1276,39 @@ function textBlockForRange(value: string, range: { start: number; end: number },
   const leadBreak = before.length > 0 && !before.endsWith("\n") ? "\n" : "";
   const tailBreak = after.length > 0 && !after.startsWith("\n") ? "\n" : "";
   return `${leadBreak}${block}${tailBreak}`;
+}
+
+/** 选中文本 AI 润色的原位替换：不插入额外换行，保留选区原有的前后空白与行首缩进；
+ *  若选区仅覆盖单行中的部分内容（行内选区），将多条结果合并为单行，避免拆断原行。 */
+function polishedSelectionForRange(value: string, range: { start: number; end: number }, texts: string[]): string {
+  const selected = value.slice(range.start, range.end);
+  const leading = selected.match(/^(\s*)/)?.[1] ?? "";
+  const trailing = leading.length < selected.length ? (selected.match(/(\s*)$/)?.[1] ?? "") : "";
+  const core = selected.slice(leading.length, selected.length - trailing.length);
+  const coreEnd = range.end - trailing.length;
+  const lastNewlineInLeading = leading.lastIndexOf("\n");
+  const leadingIndent = leading.slice(lastNewlineInLeading + 1);
+  const beforeLeadingIndent = range.start + (lastNewlineInLeading >= 0 ? lastNewlineInLeading + 1 : 0);
+  const startsAtLineStart = beforeLeadingIndent === 0 || value[beforeLeadingIndent - 1] === "\n";
+  const endsAtLineEnd = coreEnd === value.length || value[coreEnd] === "\n";
+  const isInlineSelection = !core.includes("\n") && (!startsAtLineStart || !endsAtLineEnd);
+  const lineIndent = startsAtLineStart ? leadingIndent : "";
+
+  const normalizedItems = texts.map((item) => item.replace(/\r\n?/g, "\n"));
+  let body: string;
+  if (isInlineSelection) {
+    body = normalizedItems.map((item) => item.replace(/\n+/g, " ").trim()).filter(Boolean).join(" ");
+  } else {
+    body = normalizedItems.map((item, index) => {
+      let next = item;
+      if (index === 0 && leading) next = next.trimStart();
+      if (index === normalizedItems.length - 1 && trailing) next = next.trimEnd();
+      if (lineIndent && index > 0) next = `${lineIndent}${next.trimStart()}`;
+      return next;
+    }).join("\n");
+  }
+  if (!body.trim()) return selected;
+  return `${leading}${body}${trailing}`;
 }
 
 /** 右键时刻目标编辑器里的选中文本（无选区返回空串）。 */
