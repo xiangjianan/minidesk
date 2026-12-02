@@ -2629,6 +2629,15 @@ button.notify-panel-preset:focus-visible:where(:not([data-pointer-focus])) {
   user-select: none;
 }
 
+/* Trim font over/under leading to cap-to-alphabetic ink bounds so digits stay
+   optically centered across Windows (Segoe UI) and macOS (SF Pro). */
+.todo-overdue-badge-label {
+  display: block;
+  line-height: 1;
+  text-box-trim: trim-both;
+  text-box-edge: cap alphabetic;
+}
+
 .todo-star-button {
   justify-self: end;
   grid-column: 5;
@@ -7464,7 +7473,20 @@ html[data-theme="dark"] .text-selection-mirror .mark-highlight-green { --selecte
 html[data-theme="dark"] .text-selection-mirror .mark-highlight-blue { --selected-highlight: var(--mark-highlight-blue); }
 html[data-theme="dark"] .text-selection-mirror .mark-highlight-violet { --selected-highlight: var(--mark-highlight-violet); }
 
+.text-mirror .mark-highlight-amber { background: var(--mark-highlight-amber); border-radius: 2px; }
+.text-mirror .mark-highlight-rose { background: var(--mark-highlight-rose); border-radius: 2px; }
+.text-mirror .mark-highlight-green { background: var(--mark-highlight-green); border-radius: 2px; }
+.text-mirror .mark-highlight-blue { background: var(--mark-highlight-blue); border-radius: 2px; }
+.text-mirror .mark-highlight-violet { background: var(--mark-highlight-violet); border-radius: 2px; }
+
+.text-mirror .mark-text-amber { --mark-text-color: var(--mark-text-amber); color: var(--mark-text-color); }
+.text-mirror .mark-text-rose { --mark-text-color: var(--mark-text-rose); color: var(--mark-text-color); }
+.text-mirror .mark-text-green { --mark-text-color: var(--mark-text-green); color: var(--mark-text-color); }
+.text-mirror .mark-text-blue { --mark-text-color: var(--mark-text-blue); color: var(--mark-text-color); }
+.text-mirror .mark-text-violet { --mark-text-color: var(--mark-text-violet); color: var(--mark-text-color); }
+
 .text-mirror .mark-strike {
+  color: color-mix(in srgb, var(--mark-text-color, var(--text)) 52%, transparent);
   text-decoration: line-through;
 }
 
@@ -7475,18 +7497,6 @@ html[data-theme="dark"] .text-selection-mirror .mark-highlight-violet { --select
 .text-mirror .mark-strike.mark-underline {
   text-decoration: underline line-through;
 }
-
-.text-mirror .mark-highlight-amber { background: var(--mark-highlight-amber); border-radius: 2px; }
-.text-mirror .mark-highlight-rose { background: var(--mark-highlight-rose); border-radius: 2px; }
-.text-mirror .mark-highlight-green { background: var(--mark-highlight-green); border-radius: 2px; }
-.text-mirror .mark-highlight-blue { background: var(--mark-highlight-blue); border-radius: 2px; }
-.text-mirror .mark-highlight-violet { background: var(--mark-highlight-violet); border-radius: 2px; }
-
-.text-mirror .mark-text-amber { color: var(--mark-text-amber); }
-.text-mirror .mark-text-rose { color: var(--mark-text-rose); }
-.text-mirror .mark-text-green { color: var(--mark-text-green); }
-.text-mirror .mark-text-blue { color: var(--mark-text-blue); }
-.text-mirror .mark-text-violet { color: var(--mark-text-violet); }
 
 /* 右键菜单色点 */
 .mark-swatch {

@@ -2463,7 +2463,7 @@ onUnmounted(() => focusRegionAnimation?.cancel());
           class="todo-overdue-badge"
           role="img"
           :aria-label="getOverdueBadgeLabel(getListOverdueCount(list.id))"
-        >{{ formatOverdueBadgeCount(getListOverdueCount(list.id)) }}</span>
+        ><span class="todo-overdue-badge-label">{{ formatOverdueBadgeCount(getListOverdueCount(list.id)) }}</span></span>
         </div>
 
         <div

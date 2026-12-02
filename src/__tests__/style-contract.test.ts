@@ -532,6 +532,9 @@ describe("workbench style contract", () => {
     expectSelectorBody(styles, ".text-editor-textarea::selection", "background: var(--selection-bg)");
     expectSelectorBody(styles, '.text-selection-mirror .is-selected.mark-strike.mark-underline:not([class*="mark-highlight-"])', "text-decoration: underline line-through !important");
     expectSelectorBody(styles, '.text-selection-mirror .is-selected.mark-strike.mark-underline:not([class*="mark-highlight-"])', "text-decoration-color: var(--selection-text) !important");
+    expectSelectorBody(styles, ".text-mirror .mark-strike", "color: color-mix(in srgb, var(--mark-text-color, var(--text)) 52%, transparent)");
+    expectSelectorBody(styles, ".text-mirror .mark-strike", "text-decoration: line-through");
+    expectSelectorBody(styles, ".text-mirror .mark-text-blue", "--mark-text-color: var(--mark-text-blue)");
     expectSelectorBody(styles, 'html.theme-switching .text-selection-mirror .is-selected[class*="mark-highlight-"]', "transition: none !important");
     expectSelectorBody(styles, "::selection", "background: var(--selection-bg)");
     expectSelectorBody(styles, 'html:not([data-theme="dark"]) .text-selection-mirror .is-selected[class*="mark-highlight-"]', "color: var(--text)");
@@ -647,6 +650,8 @@ describe("workbench style contract", () => {
     expectSelectorBody(desk, ".workbench-shell .todo-column::before", "flex: 0 0 6px");
     expectSelectorBody(desk, ".workbench-shell .todo-column::before", "margin-block-end: calc(-1 * var(--desk-group-gap))");
     expectSelectorBody(desk, ".workbench-shell .todo-heading-sticky", "z-index: 4");
+    expectSelectorBody(styles, ".todo-overdue-badge-label", "text-box-trim: trim-both");
+    expectSelectorBody(styles, ".todo-overdue-badge-label", "text-box-edge: cap alphabetic");
     expectSelectorBody(desk, ".workbench-shell .todo-heading-sticky::before", "top: -7px");
     expectSelectorBody(desk, ".workbench-shell .todo-heading-sticky::before", "height: 8px");
     expectSelectorBody(desk, ".workbench-shell .todo-heading-sticky::before", "background-attachment: fixed");
