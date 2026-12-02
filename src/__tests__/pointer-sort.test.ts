@@ -111,7 +111,7 @@ describe("pointer sorting", () => {
       expect(preview.style.opacity).toBe("0.85");
       expect(preview.style.height).toBe("140px");
       expect(preview.style.padding).toBe("0px");
-      expect(preview.style.overflow).toBe("hidden");
+      expect(preview.style.overflow).toBe(kind === "todo" ? "visible" : "hidden");
       expect(clonedList.style.height).toBe("140px");
       expect(clonedList.classList.contains("is-collapsed")).toBe(collapsed);
       expect(clonedList.querySelector(".quick-button")?.textContent).toBe("Action");

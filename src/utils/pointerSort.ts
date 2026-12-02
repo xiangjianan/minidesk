@@ -108,7 +108,10 @@ export function installPointerSort(root: HTMLElement, selector: string, pauseAut
         wrapper.className = "workbench-shell";
         wrapper.setAttribute("aria-hidden", "true");
         wrapper.inert = true;
-        wrapper.style.cssText = `position:fixed;z-index:11000;pointer-events:none;display:block;width:${rect.width}px;height:${rect.height}px;padding:0;overflow:hidden;background:transparent;opacity:0.85;margin:0;transform:none;transition:none;animation:none;`;
+        // Reminder group cards clip their body via .todo-section-surface so the
+        // corner overdue badge can sit outside the card bounds without clipping.
+        const previewOverflow = source.matches(".todo-heading") ? "visible" : "hidden";
+        wrapper.style.cssText = `position:fixed;z-index:11000;pointer-events:none;display:block;width:${rect.width}px;height:${rect.height}px;padding:0;overflow:${previewOverflow};background:transparent;opacity:0.85;margin:0;transform:none;transition:none;animation:none;`;
         const zone = document.createElement("div");
         zone.className = "workbench-zone";
         zone.style.display = "contents";
