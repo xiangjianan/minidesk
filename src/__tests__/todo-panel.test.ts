@@ -512,8 +512,9 @@ describe("TodoPanel", () => {
     });
     await flushPromises();
 
-    const heading = wrapper.get('.todo-section[data-list-id="morning"] .todo-heading h3');
+    const heading = wrapper.get('.todo-section[data-list-id="morning"] .todo-heading');
     expect(heading.classes()).toContain("is-notify-flashing");
+    expect(heading.get("h3").classes()).not.toContain("is-notify-flashing");
     wrapper.unmount();
   });
 
@@ -541,8 +542,9 @@ describe("TodoPanel", () => {
     });
     await flushPromises();
 
-    const heading = wrapper.get('.todo-section[data-list-id="morning"] .todo-heading h3');
+    const heading = wrapper.get('.todo-section[data-list-id="morning"] .todo-heading');
     expect(heading.classes()).not.toContain("is-notify-flashing");
+    expect(heading.get("h3").classes()).not.toContain("is-notify-flashing");
     wrapper.unmount();
   });
 

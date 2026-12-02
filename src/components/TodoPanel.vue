@@ -2399,7 +2399,7 @@ onUnmounted(() => focusRegionAnimation?.cancel());
         <div class="todo-section-surface">
         <div
           class="todo-heading"
-          :class="{ 'is-sort-drop-target': list.collapsed && dragHoverListId === list.id }"
+          :class="{ 'is-sort-drop-target': list.collapsed && dragHoverListId === list.id, 'is-notify-flashing': isListTitleNotificationFlashing(list) }"
           :draggable="!isListTitleEditing(list.id)"
           @contextmenu="openHeadingActions($event, list.id)"
           @dragstart="handleListDragStart($event, list.id)"
@@ -2423,7 +2423,7 @@ onUnmounted(() => focusRegionAnimation?.cancel());
             <NIcon :component="ChevronDownOutline" />
           </button>
           <span v-if="list.backgroundColor" class="group-color-dot todo-color-dot" aria-hidden="true" />
-          <h3 :class="{ 'is-notify-flashing': isListTitleNotificationFlashing(list) }">
+          <h3>
             <EditableTitle
               :id="list.id"
               :max-length="TITLE_MAX_LENGTH"

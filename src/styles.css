@@ -2577,10 +2577,19 @@ button.notify-panel-preset:focus-visible:where(:not([data-pointer-focus])) {
   will-change: background-color, box-shadow;
 }
 
-.todo-heading > h3.is-notify-flashing {
-  padding: 2px 6px;
-  margin: -2px -6px;
-  border-radius: 6px;
+/* Flash the full collapsed heading surface via an underlay above ::before so
+   the pulse fills the entire header bar cleanly instead of boxing only <h3>. */
+.todo-heading.is-notify-flashing {
+  isolation: isolate;
+}
+
+.todo-heading.is-notify-flashing::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--desk-card-radius, var(--radius));
+  pointer-events: none;
   animation: todo-notify-flash 1.05s var(--motion-ease) 3;
   will-change: background-color, box-shadow;
 }
