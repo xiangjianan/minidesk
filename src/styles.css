@@ -1729,12 +1729,26 @@ button.quick-button {
   margin-bottom: 0;
 }
 
-.todo-section-surface > .todo-heading,
+.todo-section > .todo-heading-sticky,
 .today-focus-section > .today-focus-heading {
   position: sticky;
   top: 0;
   z-index: 3;
   flex-shrink: 0;
+}
+
+.todo-section > .todo-heading-sticky {
+  padding-top: 6px;
+  margin-top: -6px;
+  pointer-events: none;
+}
+
+.todo-heading-sticky > .todo-heading {
+  position: relative;
+  pointer-events: auto;
+}
+
+.today-focus-section > .today-focus-heading {
   background: var(--card);
 }
 
@@ -1829,15 +1843,6 @@ button.quick-button {
     min-height var(--motion-medium) var(--motion-ease),
     opacity var(--motion-fast) ease,
     background-color var(--motion-fast) ease;
-}
-
-.todo-section-surface {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  flex: 1 1 auto;
-  overflow: visible;
 }
 
 .todo-section.is-collapsed {
@@ -2599,13 +2604,13 @@ button.notify-panel-preset:focus-visible:where(:not([data-pointer-focus])) {
 }
 
 /* App-notification-style overdue count badge perched on the top-right corner
-   of a reminder group card. Lives directly on .todo-section (outside
-   .todo-list-shell) so it stays visible when the list is collapsed and never
-   competes with the optional card-color dot beside the title. */
-.todo-section > .todo-overdue-badge {
+   of a reminder group heading. Lives inside .todo-heading-sticky so it stays
+   pinned to the heading's top-right corner while scrolling long lists, remains
+   visible when collapsed, and never competes with the card-color dot. */
+.todo-heading-sticky > .todo-overdue-badge {
   position: absolute;
-  top: -4px;
-  inset-inline-end: -4px;
+  top: 2px;
+  inset-inline-end: 0;
   z-index: 6;
   display: inline-flex;
   align-items: center;
@@ -4378,7 +4383,7 @@ button.mobile-home-btn-danger:focus-visible:where(:not([data-pointer-focus])) {
 :root .quick-tag-group.drag-hover,
 :root .quick-tag-group.drag-hover .quick-tag-heading,
 :root .quick-tag-group.drag-hover .quick-tag-content,
-:root .todo-section.drag-hover > .todo-section-surface,
+:root .todo-section.drag-hover,
 :root .todo-section.drag-hover .todo-heading,
 :root .todo-section.drag-hover .todo-list-shell {
   background: color-mix(in srgb, var(--line-focus) 12%, var(--card));
@@ -4892,8 +4897,8 @@ body:has(.image-preview) .workbench-command-bar {
 .workbench-resizer {
   position: absolute;
   z-index: 5;
-  width: 14px;
-  min-width: 14px;
+  width: 8px;
+  min-width: 8px;
   min-height: 0;
   padding: 0;
   border: 0;
@@ -4904,8 +4909,8 @@ body:has(.image-preview) .workbench-command-bar {
 }
 
 button.workbench-resizer {
-  width: 14px;
-  min-width: 14px;
+  width: 8px;
+  min-width: 8px;
   min-height: 0;
   padding: 0;
   border: 0;

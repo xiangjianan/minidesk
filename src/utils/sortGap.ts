@@ -115,7 +115,7 @@ export function createSortGap(source: HTMLElement, selector: string) {
         ? hit?.closest<HTMLElement>('.quick-tag-heading') : null;
     const closedQuickGroup = hitHeading?.parentElement?.querySelector(':scope > .quick-tag-content.is-collapsed');
     if (hitHeading && (selector === '.todo-item' || closedQuickGroup) &&
-      !hitHeading.parentElement?.contains(source) && contains(hitHeading.getBoundingClientRect(), x, y)) {
+      !hitHeading.closest('.todo-section, .quick-tag-group')?.contains(source) && contains(hitHeading.getBoundingClientRect(), x, y)) {
       collapsedTarget = hitHeading;
       hitHeading.classList.add('is-sort-drop-target');
       return;

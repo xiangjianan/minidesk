@@ -1874,15 +1874,16 @@ describe("TodoPanel", () => {
         expect(wrapper.findAll(".today-focus-item")[2].classes()).toContain("deadline-upcoming");
         expect(wrapper.findAll(".today-focus-item")[3].classes()).toContain("deadline-later");
         // A list containing overdue (expired) items shows a corner count badge
-        // on its section card (never inside <h3> beside the title color dot);
-        // empty/non-overdue lists don't.
-        const morningBadge = wrapper.find('.todo-section[data-period="morning"] > .todo-overdue-badge');
+        // inside its sticky heading wrapper (never inside <h3> beside the title
+        // color dot) so it stays pinned to the heading while scrolling; empty
+        // and non-overdue lists don't render one.
+        const morningBadge = wrapper.find('.todo-section[data-period="morning"] > .todo-heading-sticky > .todo-overdue-badge');
         expect(morningBadge.exists()).toBe(true);
         expect(morningBadge.text()).toBe("1");
         expect(morningBadge.attributes("aria-label")).toBe("1 条已过期提醒");
         expect(wrapper.find('.todo-section[data-period="morning"] .todo-heading .todo-overdue-badge').exists()).toBe(false);
-        expect(wrapper.find('.todo-section[data-period="noon"] > .todo-overdue-badge').exists()).toBe(false);
-        expect(wrapper.find('.todo-section[data-period="evening"] > .todo-overdue-badge').exists()).toBe(false);
+        expect(wrapper.find('.todo-section[data-period="noon"] .todo-overdue-badge').exists()).toBe(false);
+        expect(wrapper.find('.todo-section[data-period="evening"] .todo-overdue-badge').exists()).toBe(false);
       } finally {
         wrapper.unmount();
       }
@@ -1928,12 +1929,12 @@ describe("TodoPanel", () => {
         expect(wrapper.find('.todo-section[data-period="morning"] .todo-list-shell').classes()).toContain("is-hidden");
         expect(wrapper.find('.todo-section[data-period="morning"] .todo-heading .todo-color-dot').exists()).toBe(true);
         expect(wrapper.find('.todo-section[data-period="morning"] .todo-heading .todo-overdue-badge').exists()).toBe(false);
-        const morningBadge = wrapper.find('.todo-section[data-period="morning"] > .todo-overdue-badge');
+        const morningBadge = wrapper.find('.todo-section[data-period="morning"] > .todo-heading-sticky > .todo-overdue-badge');
         expect(morningBadge.exists()).toBe(true);
         expect(morningBadge.text()).toBe("2");
         expect(morningBadge.attributes("aria-label")).toBe("2 overdue reminder(s)");
         expect(wrapper.find('.todo-section[data-period="noon"] .todo-list-shell').classes()).toContain("is-hidden");
-        expect(wrapper.find('.todo-section[data-period="noon"] > .todo-overdue-badge').exists()).toBe(false);
+        expect(wrapper.find('.todo-section[data-period="noon"] .todo-overdue-badge').exists()).toBe(false);
       } finally {
         wrapper.unmount();
       }

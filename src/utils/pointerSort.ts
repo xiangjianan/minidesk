@@ -101,6 +101,13 @@ export function installPointerSort(root: HTMLElement, selector: string, pauseAut
         const list = preview;
         list.classList.remove("is-list-dragging", "is-dragging");
         list.querySelector(".quick-tag-heading")?.classList.remove("is-dragging");
+        // Drop the sticky aurora mask on floating reminder drag previews so no
+        // opaque 6px top bleed strip floats above the dragged card.
+        const stickyHeader = list.querySelector<HTMLElement>(".todo-heading-sticky");
+        if (stickyHeader) {
+          stickyHeader.style.background = "transparent";
+          stickyHeader.querySelector<HTMLElement>(".todo-heading")?.style.setProperty("background", "transparent");
+        }
         list.style.cssText = element.style.cssText;
         list.style.height = `${rect.height}px`;
         list.style.boxSizing = "border-box";
