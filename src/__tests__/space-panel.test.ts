@@ -326,6 +326,36 @@ describe("SpacePanel", () => {
     }
   });
 
+  it("preserves manually placed cards and accepts drops into an empty column", async () => {
+    let resize: ((entries: { contentRect: { width: number } }[]) => void) | undefined;
+    const original = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      constructor(callback: typeof resize) { resize = callback; }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    try {
+      const spaces = ["a", "b", "c"].map((id) => ({ id, title: id, lines: [] }));
+      const wrapper = mountSpacePanel(spaces, "a", { maxColumns: 2, columnLayouts: { 2: spaces.map(({ id }) => ({ id, column: 0 })) } });
+      resize?.([{ contentRect: { width: 720 } }]);
+      await wrapper.vm.$nextTick();
+      const columns = wrapper.findAll(".space-card-column");
+      expect(columns.map((column) => column.findAll(".space-card").length)).toEqual([3, 0]);
+      const dataTransfer = { effectAllowed: "", setData: vi.fn(), setDragImage: vi.fn(), getData: () => "", types: ["application/x-space-id"] };
+      await columns[0].get('[data-space-card-id="a"] .space-card-head').trigger("dragstart", { dataTransfer });
+      await columns[1].trigger("drop", { dataTransfer });
+      const [count, layout] = wrapper.emitted("updateColumnLayout")![0] as [number, { id: string; column: number }[]];
+      expect(count).toBe(2);
+      expect(layout).toEqual([{ id: "a", column: 1 }, { id: "b", column: 0 }, { id: "c", column: 0 }]);
+      await wrapper.setProps({ columnLayouts: { 2: layout } });
+      expect(wrapper.findAll(".space-card-column").map((column) => column.findAll(".space-card").length)).toEqual([2, 1]);
+      wrapper.unmount();
+    } finally {
+      globalThis.ResizeObserver = original;
+    }
+  });
+
   it("scrolls and collapses each notebook column independently when displaying multiple columns", async () => {
     vi.useFakeTimers();
     let resizeCallback: ((entries: { contentRect: { width: number } }[]) => void) | undefined;

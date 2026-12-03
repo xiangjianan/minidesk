@@ -68,6 +68,7 @@ export function getSerializableWorkspace(
     todoLayoutManual: workspace.todoLayoutManual,
     todoMaxColumns: normalizeTodoMaxColumns(workspace.todoMaxColumns),
     spaceMaxColumns: normalizeSpaceMaxColumns(workspace.spaceMaxColumns),
+    spaceColumnLayouts: normalizeTodoColumnLayouts(workspace.spaceColumnLayouts, workspace.spaces),
     ...(normalizeZoneWidthRatios(workspace.zoneWidthRatios) ? { zoneWidthRatios: normalizeZoneWidthRatios(workspace.zoneWidthRatios) } : {}),
     todoListOrder: workspace.todoListOrder ?? workspace.todoLists.map((list) => list.id),
     todoColumnLayouts: normalizeTodoColumnLayouts(workspace.todoColumnLayouts ?? (workspace.todoLayoutManual ? { 1: workspace.todoLists.map((list) => ({ id: list.id, column: 0 })) } : {}), workspace.todoLists),

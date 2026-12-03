@@ -35,7 +35,7 @@ import { buildCardColorMenuOption, parseCardColorMenuKey } from "../utils/cardCo
 import { appendContinuingListFormat, editorStateFromLines } from "../utils/textEditor";
 import { copyTextToClipboard } from "../utils/clipboard";
 import { isImeComposing } from "../utils/ime";
-import { computePanelColumnCount, distributeColumns, normalizeSpaceMaxColumns, SPACE_COLUMN_LIMIT_OPTIONS } from "../state/columns";
+import { assignColumn, computePanelColumnCount, normalizeSpaceMaxColumns, resolveTodoColumns, SPACE_COLUMN_LIMIT_OPTIONS } from "../state/columns";
 import type { PolishKind, PolishResult, PolishStyle } from "../sync/polishClient";
 import type { SmartPastePhase } from "../utils/smartPaste";
 import TextPanel from "./TextPanel.vue";
@@ -58,6 +58,7 @@ const props = withDefaults(defineProps<{
   dirtySpaceIds?: string[];
   editSpaceId?: string | null;
   maxColumns?: number;
+  columnLayouts?: Record<string, { id: string; column: number }[]>;
   language?: AppLanguage;
   moveTargets?: WorkspaceMoveTarget[];
   polish?: (kind: PolishKind, text: string, style?: PolishStyle) => Promise<PolishResult>;
@@ -75,6 +76,7 @@ const emit = defineEmits<{
   update: [id: string, lines: LineItem[]];
   delete: [id: string];
   reorder: [dragId: string, targetId: string, insertBefore?: boolean];
+  updateColumnLayout: [count: number, layout: { id: string; column: number }[]];
   toggleCollapse: [id: string, collapsed: boolean];
   toggleAllCollapsed: [collapsed: boolean];
   updateColor: [id: string, color: string | null];
@@ -174,17 +176,13 @@ const effectiveColumnCount = computed(() =>
 
 const columnGroups = computed<WorkspaceSpace[][]>(() => {
   const count = effectiveColumnCount.value;
-  if (count <= 1) return [props.spaces];
-  const distributed = distributeColumns(
-    props.spaces.map((space) => ({ id: space.id, column: 0, space })),
-    count,
-  );
+  const distributed = resolveTodoColumns(props.spaces.map((space) => ({ ...space, column: 0 })), count, [], props.columnLayouts);
   const columns: WorkspaceSpace[][] = Array.from({ length: count }, () => []);
   for (const entry of distributed) {
     const colIndex = Math.max(0, Math.min(count - 1, entry.column ?? 0));
-    columns[colIndex].push(entry.space);
+    columns[colIndex].push(entry);
   }
-  return columns.filter((col) => col.length > 0);
+  return columns;
 });
 
 const allCollapsed = computed(() =>
@@ -713,7 +711,9 @@ function handleCardDrop(event: DragEvent, id: string): void {
     event.preventDefault();
     event.stopPropagation();
     const insertBefore = isGroupDropBefore(event, ".space-card", ".space-card-head");
-    emit("reorder", dragId, id, insertBefore);
+    const column = columnGroups.value.findIndex((items) => items.some((space) => space.id === id));
+    if (effectiveColumnCount.value === 1 && !props.columnLayouts?.["1"]) emit("reorder", dragId, id, insertBefore);
+    else moveSpaceToColumn(dragId, column, id, insertBefore);
     return;
   }
   const todoPayload = event.dataTransfer?.getData("application/x-todo-id");
@@ -744,15 +744,19 @@ function handleColumnDragOver(event: DragEvent): void {
   }
 }
 
-function handleColumnDrop(event: DragEvent, column: WorkspaceSpace[]): void {
+function moveSpaceToColumn(dragId: string, column: number, anchorId: string | null, insertBefore: boolean): void {
+  const items = columnGroups.value.flatMap((spaces, index) => spaces.map((space) => ({ id: space.id, column: index })));
+  const next = assignColumn(items, dragId, column, anchorId, insertBefore);
+  emit("updateColumnLayout", effectiveColumnCount.value, next);
+}
+
+function handleColumnDrop(event: DragEvent, column: number): void {
   spaceDragScroll.reset();
   const dragId = draggedSpaceId.value;
   if (!dragId) return;
-  const last = column.filter((space) => space.id !== dragId).at(-1);
-  if (!last) return;
   event.preventDefault();
   event.stopPropagation();
-  emit("reorder", dragId, last.id, false);
+  moveSpaceToColumn(dragId, column, null, false);
 }
 
 /** 提醒事项拖到笔记本空白区域：高亮面板，落点追加到当前便签。 */
@@ -937,7 +941,7 @@ function handlePanelTodoDrop(event: DragEvent): void {
           :ref="(el) => setColumnElement(colIndex, el as Element | null)"
           class="space-card-column"
           @dragover.prevent="handleColumnDragOver"
-          @drop="handleColumnDrop($event, column)"
+          @drop="handleColumnDrop($event, colIndex)"
         >
             <article
               v-for="space in column"

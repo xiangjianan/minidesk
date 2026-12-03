@@ -106,6 +106,15 @@ describe("state compatibility", () => {
     expect(normalizeTodoColumnLayouts({ "2": [{ id: "morning", column: 9 }, { id: "morning", column: 0 }, { id: "deleted", column: 1 }], "9": [] }, workspace.todoLists)).toEqual({ "2": [{ id: "morning", column: 1 }] });
   });
 
+  it("round-trips notebook layouts and discards deleted notebook IDs", () => {
+    const state = defaultState();
+    const workspace = state.workspaces[0];
+    const id = workspace.spaces[0].id;
+    workspace.spaceColumnLayouts = { "2": [{ id, column: 1 }, { id: "deleted", column: 0 }] };
+    const restored = normalizeImportedState(getSerializableState(state)).workspaces[0];
+    expect(restored.spaceColumnLayouts).toEqual({ "2": [{ id, column: 1 }] });
+  });
+
   it("defaults legacy reminder column limits to one and preserves valid settings", () => {
     expect(defaultWorkspace().todoMaxColumns).toBe(1);
     for (const value of [undefined, 0, 7, 1.5, "2"]) {

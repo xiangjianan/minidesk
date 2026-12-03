@@ -1141,6 +1141,12 @@ function deleteSpace(id: string): void {
   }, undefined, { confirmText: uiText.value.app.deleteSpace, cancelText: uiText.value.common.cancel, highlightTarget: getSpaceGroupTargets(id) });
 }
 
+function updateSpaceColumnLayout(count: number, layout: { id: string; column: number }[]): void {
+  activeWorkspace.value.spaceColumnLayouts ??= {};
+  activeWorkspace.value.spaceColumnLayouts[String(count)] = layout;
+  persistNow();
+}
+
 function reorderSpaces(dragId: string, targetId: string, insertBefore?: boolean): void {
   if (insertBefore === undefined) {
     moveItem(activeWorkspace.value.spaces, dragId, targetId);
@@ -4665,6 +4671,7 @@ function moveItem<T extends { id: string }>(items: T[], dragId: string, targetId
           :dirty-space-ids="activeWorkspace.spaces.filter(space => dirtyNotebookIds.has(`${activeWorkspace.id}:${space.id}`)).map(space => space.id)"
           :edit-space-id="pendingEditSpaceId"
           :max-columns="activeWorkspace.spaceMaxColumns ?? 1"
+          :column-layouts="activeWorkspace.spaceColumnLayouts"
           :language="state.language"
           :move-targets="workspaceMoveTargets"
           :polish="aiEnabled ? polishClipboard : undefined"
@@ -4675,6 +4682,7 @@ function moveItem<T extends { id: string }>(items: T[], dragId: string, targetId
           @update="updateSpaceLines"
           @delete="deleteSpace"
           @reorder="reorderSpaces"
+          @update-column-layout="updateSpaceColumnLayout"
           @toggle-collapse="toggleSpaceCollapsed"
           @toggle-all-collapsed="toggleAllSpacesCollapsed"
           @update-color="updateSpaceColor"

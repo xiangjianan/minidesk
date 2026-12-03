@@ -197,6 +197,7 @@ export interface WorkspaceData {
   todoMaxColumns?: number;
   /** Responsive notebook card column limit, defaulting to one for older workspaces. */
   spaceMaxColumns?: number;
+  spaceColumnLayouts?: Record<string, { id: string; column: number }[]>;
   /** Relative area widths in visible-zone order (assets, notes, tasks, workspace). */
   zoneWidthRatios?: number[];
   todoListOrder?: string[];

@@ -122,6 +122,7 @@ export function normalizeWorkspaceData(item: unknown, language: AppLanguage = DE
     todoLayoutManual: Boolean(typed.todoLayoutManual),
     todoMaxColumns: normalizeTodoMaxColumns(typed.todoMaxColumns),
     spaceMaxColumns: normalizeSpaceMaxColumns(typed.spaceMaxColumns),
+    spaceColumnLayouts: normalizeTodoColumnLayouts(typed.spaceColumnLayouts, spaces),
     ...(normalizeZoneWidthRatios(typed.zoneWidthRatios) ? { zoneWidthRatios: normalizeZoneWidthRatios(typed.zoneWidthRatios) } : {}),
     todoListOrder: Array.isArray(typed.todoListOrder) ? [...new Set(typed.todoListOrder.filter((id): id is string => typeof id === "string" && todoLists.some((list) => list.id === id)))] : todoLists.map((list) => list.id),
     todoColumnLayouts: normalizeTodoColumnLayouts(typed.todoColumnLayouts ?? (typed.todoLayoutManual ? { 1: todoLists.map((list) => ({ id: list.id, column: 0 })) } : {}), todoLists),
