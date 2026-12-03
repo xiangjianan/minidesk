@@ -129,7 +129,7 @@ describe("SpacePanel", () => {
     ]);
 
     try {
-      const scrollContainer = wrapper.get(".space-cards-scrollbar .n-scrollbar-container").element as HTMLElement;
+      const scrollContainer = wrapper.get(".space-card-column").element as HTMLElement;
       const cards = wrapper.findAll(".space-card");
       const cardA = cards[0].element as HTMLElement;
       const cardB = cards[1].element as HTMLElement;
@@ -310,15 +310,84 @@ describe("SpacePanel", () => {
 
       resizeCallback?.([{ contentRect: { width: 720 } }]);
       await wrapper.vm.$nextTick();
-      expect(wrapper.findAll(".space-card-column")).toHaveLength(2);
+      const columns = wrapper.findAll(".space-card-column");
+      expect(columns).toHaveLength(2);
+      expect(wrapper.get(".space-card-columns").classes()).toContain("is-multi-column");
       expect(wrapper.get(".space-card-columns").attributes("style")).toContain("--space-columns: 2");
+      expect(wrapper.find(".space-cards-scrollbar").exists()).toBe(false);
 
       await wrapper.setProps({ maxColumns: 1 });
       await wrapper.vm.$nextTick();
       expect(wrapper.findAll(".space-card-column")).toHaveLength(1);
+      expect(wrapper.get(".space-card-columns").classes()).not.toContain("is-multi-column");
       wrapper.unmount();
     } finally {
       globalThis.ResizeObserver = OriginalRO;
+    }
+  });
+
+  it("scrolls and collapses each notebook column independently when displaying multiple columns", async () => {
+    vi.useFakeTimers();
+    let resizeCallback: ((entries: { contentRect: { width: number } }[]) => void) | undefined;
+    const OriginalRO = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      constructor(cb: (entries: { contentRect: { width: number } }[]) => void) {
+        resizeCallback = cb;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+
+    const wrapper = mountSpacePanel(
+      [
+        { id: "a", title: "A", lines: [{ text: "Alpha", indent: 0 }], collapsed: false },
+        { id: "b", title: "B", lines: [{ text: "Beta", indent: 0 }], collapsed: false },
+        { id: "c", title: "C", lines: [{ text: "Gamma", indent: 0 }], collapsed: false },
+        { id: "d", title: "D", lines: [{ text: "Delta", indent: 0 }], collapsed: false },
+      ],
+      "a",
+      { maxColumns: 2 },
+    );
+
+    try {
+      resizeCallback?.([{ contentRect: { width: 720 } }]);
+      await wrapper.vm.$nextTick();
+      const columns = wrapper.findAll(".space-card-column");
+      expect(columns).toHaveLength(2);
+
+      const col0 = columns[0].element as HTMLElement;
+      const col1 = columns[1].element as HTMLElement;
+      Object.defineProperty(col0, "offsetWidth", { configurable: true, value: 340 });
+      Object.defineProperty(col0, "clientWidth", { configurable: true, value: 336 });
+      Object.defineProperty(col1, "offsetWidth", { configurable: true, value: 340 });
+      Object.defineProperty(col1, "clientWidth", { configurable: true, value: 340 });
+
+      await wrapper.setProps({ activeSpaceId: "c" });
+      await wrapper.vm.$nextTick();
+      expect(col0.style.getPropertyValue("--space-scrollbar-width")).toBe("4px");
+      expect(col1.style.getPropertyValue("--space-scrollbar-width")).toBe("0px");
+
+      // Scroll both columns independently, then collapse sticky card D in column 1.
+      // Only column 1's scrollTop should adjust; column 0 remains untouched.
+      col0.scrollTop = 190;
+      col1.scrollTop = 360;
+      const cardD = columns[1].get('[data-space-card-id="d"]');
+      const cardDEl = cardD.element as HTMLElement;
+      const bodyDEl = cardD.get(".space-card-body").element as HTMLElement;
+      vi.spyOn(col1, "getBoundingClientRect").mockReturnValue({ top: 100 } as DOMRect);
+      vi.spyOn(cardDEl, "getBoundingClientRect").mockReturnValue({ top: -20 } as DOMRect);
+      vi.spyOn(bodyDEl, "getBoundingClientRect").mockReturnValue({ height: 240 } as DOMRect);
+
+      await cardD.get(".space-collapse-button").trigger("click");
+      expect(wrapper.emitted("toggleCollapse")?.[0]).toEqual(["d", true]);
+      expect(col1.scrollTop).toBe(240);
+      expect(col0.scrollTop).toBe(190);
+      expect(bodyDEl.style.marginTop).toBe("-120px");
+    } finally {
+      wrapper.unmount();
+      globalThis.ResizeObserver = OriginalRO;
+      vi.useRealTimers();
     }
   });
 
@@ -590,7 +659,12 @@ describe("SpacePanel", () => {
     expect(deskCss).toMatch(/\.workbench-shell \.space-card-body\s*\{[^}]*height:\s*auto/s);
     expect(deskCss).not.toMatch(/\.workbench-shell \.space-card-body\s*\{[^}]*max-height:\s*260px/s);
     expect(deskCss).toMatch(/\.workbench-shell \.space-card-body \.text-editor-textarea\s*\{[^}]*overflow:\s*hidden/s);
-    expect(deskCss).toMatch(/\.workbench-shell \.space-cards-scrollbar \.space-card-columns\s*\{[^}]*padding-block:\s*0 16px/s);
+    expect(deskCss).toMatch(/\.workbench-shell \.space-card-columns\s*\{[^}]*grid-template-rows:\s*minmax\(0, 1fr\)/s);
+    expect(deskCss).toMatch(/\.workbench-shell \.space-card-columns\s*\{[^}]*overflow:\s*hidden/s);
+    expect(deskCss).toMatch(/\.workbench-shell \.space-card-column\s*\{[^}]*overflow-y:\s*auto/s);
+    expect(deskCss).toMatch(/\.workbench-shell \.space-card-column\s*\{[^}]*min-height:\s*0/s);
+    expect(deskCss).toMatch(/\.workbench-shell \.space-card-column\s*\{[^}]*padding-block:\s*0 16px/s);
+    expect(deskCss).toContain(".workbench-shell .space-card-column::-webkit-scrollbar");
     expect(deskCss).toMatch(/\.workbench-shell \.space-card-head,\s*\.workbench-shell \.space-focus-head\s*\{[^}]*height:\s*var\(--desk-group-heading-height\)/s);
     expect(deskCss).not.toContain(".workbench-shell .space-card:focus-within .space-card-actions");
     expect(deskCss).toContain(".workbench-shell .space-card .space-card-actions:has(:focus-visible)");

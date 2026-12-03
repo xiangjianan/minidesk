@@ -982,7 +982,7 @@ html[data-theme="dark"] .workbench-shell .space-text-panel {
   inherits: true;
   initial-value: 0;
 }
-.workbench-zone :is(.n-scrollbar-container, .todo-column, .text-editor-textarea, .space-tabs-scrollbar, .today-focus-scrollbar, .today-focus-section) {
+.workbench-zone :is(.n-scrollbar-container, .todo-column, .space-card-column, .text-editor-textarea, .space-tabs-scrollbar, .today-focus-scrollbar, .today-focus-section) {
   --desk-scrollbar-alpha: 0;
   transition: --desk-scrollbar-alpha 240ms ease;
 }
@@ -2578,31 +2578,26 @@ html[data-theme="dark"] .default-message .n-alert {
   box-shadow: none;
 }
 
+/* Match reminder columns so each notebook column keeps an independent scrollbar. */
 .workbench-shell .space-cards-stage {
+  display: flex;
+  flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
   overflow: visible;
   padding-top: var(--desk-group-top);
-  margin-inline: calc(-1 * var(--desk-group-scroll-gutter));
 }
 
-.workbench-shell .space-cards-scrollbar {
-  height: 100%;
-}
-
-.workbench-shell .space-cards-scrollbar > .n-scrollbar-container {
-  scroll-padding-top: var(--desk-group-heading-height);
-  overflow-anchor: none;
-}
-
-.workbench-shell .space-cards-scrollbar .space-card-columns {
+.workbench-shell .space-card-columns {
   display: grid;
+  flex: 1 1 0;
   grid-template-columns: repeat(var(--space-columns, 1), minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
   column-gap: 14px;
-  row-gap: var(--desk-group-gap);
-  align-items: start;
-  padding-block: 0 16px;
-  padding-inline: var(--desk-group-scroll-gutter);
+  margin-inline-start: calc(-1 * var(--desk-group-scroll-gutter));
+  margin-inline-end: calc(var(--desk-scroll-rail-inset) - var(--desk-group-scroll-gutter));
 }
 
 .workbench-shell .space-card-column {
@@ -2610,6 +2605,23 @@ html[data-theme="dark"] .default-message .n-alert {
   flex-direction: column;
   gap: var(--desk-group-gap);
   min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-block: 0 16px;
+  padding-inline-start: var(--desk-group-scroll-gutter);
+  padding-inline-end: max(0px, calc(var(--desk-group-scroll-gutter) - var(--desk-scroll-rail-inset) - var(--space-scrollbar-width, 0px)));
+  scrollbar-gutter: auto;
+  scroll-padding-top: var(--desk-group-heading-height);
+  overflow-anchor: none;
+}
+
+.workbench-shell .space-card-column::-webkit-scrollbar {
+  width: var(--scrollbar-size);
+}
+
+.workbench-shell .space-card {
+  flex: 0 0 auto;
 }
 
 .workbench-shell .space-card,
@@ -2625,7 +2637,7 @@ html[data-theme="dark"] .default-message .n-alert {
   transition: box-shadow 160ms var(--motion-ease), background-color 160ms var(--motion-ease), opacity 140ms var(--motion-ease);
 }
 
-/* Keep .space-card free of overflow: hidden so sticky .space-card-head works inside NScrollbar. */
+/* Keep .space-card free of overflow: hidden so sticky .space-card-head works inside .space-card-column. */
 .workbench-shell .space-focus-shell {
   overflow: hidden;
 }
@@ -3022,7 +3034,7 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color > .sp
   height: 100%;
 }
 
-/* Auto-grow card editors to full text height so the Notes zone uses a single outer scrollbar. */
+/* Auto-grow card editors to full text height so each notebook column scrolls without nested scroll traps. */
 .workbench-shell .space-card-body .text-editor-frame {
   display: grid;
   flex: 0 0 auto;

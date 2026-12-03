@@ -7,8 +7,9 @@ import SpaceRenameDialog from "./SpaceRenameDialog.vue";
 import { installPointerSort } from "../utils/pointerSort";
 import { isGroupDropBefore } from "../utils/groupDrop";
 import { createStickyCollapseController, STICKY_COLLAPSE_CLEANUP_MS } from "../utils/stickyCollapse";
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
-import { NIcon, NScrollbar } from "naive-ui";
+import { computed, nextTick, onMounted, onUnmounted, onUpdated, ref, watch } from "vue";
+import { NIcon } from "naive-ui";
+import { createDragAutoScroll } from "../utils/dragScroll";
 import {
   Plus as AddOutline,
   Pencil as CreateOutline,
@@ -103,9 +104,36 @@ const closingSpaceIds = ref<Set<string>>(new Set());
 const stickyClosingOffsets = ref<Record<string, number>>({});
 const closingTimers = new Map<string, number>();
 const stickyCollapse = createStickyCollapseController();
+const spaceDragScroll = createDragAutoScroll({ wheelPauseMs: 240 });
+const columnElements = new Map<number, HTMLElement>();
+let columnGutterObserver: ResizeObserver | undefined;
 let measuredPanelWidth = 0;
 let panelResizeObserver: ResizeObserver | undefined;
 let disposePointerSort: (() => void) | undefined;
+
+function syncColumnGutters(): void {
+  for (const column of columnElements.values()) {
+    const gutter = Math.max(0, column.offsetWidth - column.clientWidth);
+    const value = `${gutter}px`;
+    if (column.style.getPropertyValue("--space-scrollbar-width") !== value) {
+      column.style.setProperty("--space-scrollbar-width", value);
+    }
+  }
+}
+
+function setColumnElement(index: number, element: Element | null): void {
+  const previous = columnElements.get(index);
+  if (previous === element) return;
+  if (previous) columnGutterObserver?.unobserve(previous);
+  if (element instanceof HTMLElement) {
+    columnElements.set(index, element);
+    columnGutterObserver?.observe(element);
+    const gutter = Math.max(0, element.offsetWidth - element.clientWidth);
+    element.style.setProperty("--space-scrollbar-width", `${gutter}px`);
+  } else {
+    columnElements.delete(index);
+  }
+}
 
 const focusedTextPanelRef = ref<TextPanelExpose | null>(null);
 const textPanelRefs = new Map<string, TextPanelExpose>();
@@ -263,8 +291,15 @@ function handleWindowKeydown(event: KeyboardEvent): void {
 onMounted(() => {
   exclusiveMenu.mount();
   window.addEventListener("keydown", handleWindowKeydown);
+  if (typeof ResizeObserver !== "undefined") {
+    columnGutterObserver = new ResizeObserver(syncColumnGutters);
+    for (const column of columnElements.values()) {
+      columnGutterObserver.observe(column);
+    }
+  }
+  syncColumnGutters();
   if (panelRef.value) {
-    disposePointerSort = installPointerSort(panelRef.value, ".space-card-head", () => {});
+    disposePointerSort = installPointerSort(panelRef.value, ".space-card-head", spaceDragScroll.pauseForWheel);
     if (typeof ResizeObserver !== "undefined") {
       measuredPanelWidth = panelRef.value.getBoundingClientRect().width;
       refreshColumnCount();
@@ -277,13 +312,21 @@ onMounted(() => {
   }
 });
 
+onUpdated(() => {
+  syncColumnGutters();
+});
+
 onUnmounted(() => {
   exclusiveMenu.unmount();
   window.removeEventListener("keydown", handleWindowKeydown);
   disposePointerSort?.();
   disposePointerSort = undefined;
+  columnGutterObserver?.disconnect();
+  columnGutterObserver = undefined;
+  columnElements.clear();
   panelResizeObserver?.disconnect();
   panelResizeObserver = undefined;
+  spaceDragScroll.reset();
   for (const timer of closingTimers.values()) window.clearTimeout(timer);
   closingTimers.clear();
   stickyCollapse.dispose();
@@ -411,9 +454,9 @@ function exitFocus(): void {
 function keepStickyCardAtTop(spaceId: string): void {
   const root = panelRef.value;
   if (!root) return;
-  const scrollContainer = root.querySelector<HTMLElement>(".space-cards-scrollbar .n-scrollbar-container");
   const card = Array.from(root.querySelectorAll<HTMLElement>("[data-space-card-id]"))
     .find((el) => el.dataset.spaceCardId === spaceId);
+  const scrollContainer = card?.closest<HTMLElement>(".space-card-column");
   stickyCollapse.prepare(spaceId, {
     scrollContainer,
     card,
@@ -634,6 +677,7 @@ function handleCardDragStart(event: DragEvent, id: string): void {
 function handleCardDragEnd(): void {
   draggedSpaceId.value = null;
   dragHoverCardId.value = null;
+  spaceDragScroll.reset();
 }
 
 function handleCardDragOver(event: DragEvent, id: string): void {
@@ -663,6 +707,7 @@ function handleCardDrop(event: DragEvent, id: string): void {
   const dragId = draggedSpaceId.value;
   dragHoverCardId.value = null;
   todoDropHover.value = false;
+  spaceDragScroll.reset();
   if (dragId) {
     if (dragId === id) return;
     event.preventDefault();
@@ -691,7 +736,16 @@ function handleCardDrop(event: DragEvent, id: string): void {
   if (isSpaceCollapsed(space)) emit("toggleCollapse", id, false);
 }
 
+function handleColumnDragOver(event: DragEvent): void {
+  const column = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+  if (!column) return;
+  if (draggedSpaceId.value || todoDropHover.value || dragHoverCardId.value) {
+    spaceDragScroll.update(column, event.clientY);
+  }
+}
+
 function handleColumnDrop(event: DragEvent, column: WorkspaceSpace[]): void {
+  spaceDragScroll.reset();
   const dragId = draggedSpaceId.value;
   if (!dragId) return;
   const last = column.filter((space) => space.id !== dragId).at(-1);
@@ -716,10 +770,12 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
   const scope = event.currentTarget;
   if (next instanceof Node && scope instanceof Node && scope.contains(next)) return;
   todoDropHover.value = false;
+  spaceDragScroll.stop();
 }
 
 function handlePanelTodoDrop(event: DragEvent): void {
   todoDropHover.value = false;
+  spaceDragScroll.reset();
   const payload = event.dataTransfer?.getData("application/x-todo-id");
   if (!payload) return;
   event.preventDefault();
@@ -865,22 +921,24 @@ function handlePanelTodoDrop(event: DragEvent): void {
       v-else
       key="cards"
       class="space-cards-stage"
+      :class="{ 'is-multi-column': effectiveColumnCount > 1 }"
       role="list"
       :aria-label="uiText.space.list"
       @contextmenu="openStageBlankMenu"
     >
-      <NScrollbar class="space-cards-scrollbar" trigger="hover">
+      <div
+        class="space-card-columns"
+        :class="{ 'is-multi-column': effectiveColumnCount > 1 }"
+        :style="{ '--space-columns': effectiveColumnCount }"
+      >
         <div
-          class="space-card-columns"
-          :style="{ '--space-columns': effectiveColumnCount }"
+          v-for="(column, colIndex) in columnGroups"
+          :key="colIndex"
+          :ref="(el) => setColumnElement(colIndex, el as Element | null)"
+          class="space-card-column"
+          @dragover.prevent="handleColumnDragOver"
+          @drop="handleColumnDrop($event, column)"
         >
-          <div
-            v-for="(column, colIndex) in columnGroups"
-            :key="colIndex"
-            class="space-card-column"
-            @dragover.prevent
-            @drop="handleColumnDrop($event, column)"
-          >
             <article
               v-for="space in column"
               :key="space.id"
@@ -1026,9 +1084,8 @@ function handlePanelTodoDrop(event: DragEvent): void {
                 </div>
               </div>
             </article>
-          </div>
         </div>
-      </NScrollbar>
+      </div>
     </div>
     </Transition>
 

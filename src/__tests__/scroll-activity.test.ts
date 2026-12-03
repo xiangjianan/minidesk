@@ -184,6 +184,7 @@ describe("desk scrollbar activity", () => {
 
   it("styles both Naive UI rails and native thumbs to appear on scrollbar hover", () => {
     const desk = readFileSync(resolve(__dirname, "../desk.css"), "utf8");
+    expect(desk).toContain(".workbench-zone :is(.n-scrollbar-container, .todo-column, .space-card-column,");
     expect(desk).toContain(".workbench-zone :is(.is-scrolling, .is-scrollbar-hovered) { --desk-scrollbar-alpha: 1; }");
     expect(desk).toContain(".workbench-zone *:hover::-webkit-scrollbar-thumb:hover");
     expect(desk).toContain(".workbench-zone .n-scrollbar:is(.is-scrolling, .is-scrollbar-hovered) > .n-scrollbar-rail");

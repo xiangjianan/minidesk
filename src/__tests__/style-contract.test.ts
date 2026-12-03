@@ -706,13 +706,33 @@ describe("workbench style contract", () => {
     );
     expectSelectorBody(
       desk,
-      ".workbench-shell .space-cards-stage",
-      "margin-inline: calc(-1 * var(--desk-group-scroll-gutter))",
+      ".workbench-shell .space-card-columns",
+      "margin-inline-start: calc(-1 * var(--desk-group-scroll-gutter))",
     );
     expectSelectorBody(
       desk,
-      ".workbench-shell .space-cards-scrollbar .space-card-columns",
-      "padding-inline: var(--desk-group-scroll-gutter)",
+      ".workbench-shell .space-card-columns",
+      "margin-inline-end: calc(var(--desk-scroll-rail-inset) - var(--desk-group-scroll-gutter))",
+    );
+    expectSelectorBody(
+      desk,
+      ".workbench-shell .space-card-columns",
+      "grid-template-rows: minmax(0, 1fr)",
+    );
+    expectSelectorBody(
+      desk,
+      ".workbench-shell .space-card-column",
+      "padding-inline-start: var(--desk-group-scroll-gutter)",
+    );
+    expectSelectorBody(
+      desk,
+      ".workbench-shell .space-card-column",
+      "overflow-y: auto",
+    );
+    expectSelectorBody(
+      desk,
+      ".workbench-shell .space-card-column",
+      "min-height: 0",
     );
   });
 });

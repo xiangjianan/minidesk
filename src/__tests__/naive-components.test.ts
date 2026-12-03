@@ -621,17 +621,19 @@ describe("Naive UI component usage", () => {
     const scrollbarSources = [
       "src/components/ImagePanel.vue",
       "src/components/QuickButtons.vue",
-      "src/components/SpacePanel.vue",
     ];
 
     for (const file of scrollbarSources) {
       expect(read(file), file).toContain("NScrollbar");
     }
 
+    const space = read("src/components/SpacePanel.vue");
+    expect(space).not.toContain("NScrollbar");
     const text = read("src/components/TextPanel.vue");
     expect(text).not.toContain("NScrollbar");
     expect(text).toContain('@scroll="syncMirrorScroll"');
     const todo = read("src/components/TodoPanel.vue");
+    expect(todo).not.toContain("NScrollbar");
     const preview = read("src/components/ImagePreview.vue");
     expect(preview).not.toContain("NScrollbar");
     expect(todo).not.toContain("NEllipsis");
@@ -1008,14 +1010,15 @@ describe("Naive UI component usage", () => {
     expect(settings).toContain('"data-testid": "settings-version"');
   });
 
-  it("keeps notebook cards scrollable inside Naive scrollbar with responsive multi-column layout", () => {
+  it("scrolls each notebook column independently like reminders in responsive multi-column layout", () => {
     const space = read("src/components/SpacePanel.vue");
     const desk = read("src/desk.css");
 
-    expect(space).toContain("NScrollbar");
-    expect(space).toContain('class="space-cards-scrollbar"');
+    expect(space).not.toContain("<NScrollbar");
     expect(space).toContain('class="space-card-columns"');
-    expect(desk).toContain(".workbench-shell .space-cards-scrollbar");
+    expect(space).toContain('class="space-card-column"');
+    expect(desk).toContain(".workbench-shell .space-card-columns");
+    expect(desk).toContain(".workbench-shell .space-card-column");
     expect(desk).toContain("grid-template-columns: repeat(var(--space-columns, 1), minmax(0, 1fr))");
   });
 
