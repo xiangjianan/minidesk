@@ -2706,11 +2706,6 @@ html[data-theme="dark"] .workbench-shell .space-card.has-card-color::before {
   border-color: color-mix(in srgb, var(--space-card-color) 20%, #30323b);
 }
 
-.workbench-shell .space-card.is-menu-selected:not([data-confirm-target])::after {
-  border-color: color-mix(in srgb, var(--primary) 65%, transparent);
-  box-shadow: inset 1px 0 color-mix(in srgb, var(--primary) 45%, transparent), inset -1px 0 color-mix(in srgb, var(--primary) 45%, transparent), inset 0 1px color-mix(in srgb, var(--primary) 45%, transparent);
-}
-
 .workbench-shell .space-card.is-dragging {
   opacity: 0.45;
 }
