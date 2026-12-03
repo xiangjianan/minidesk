@@ -27,6 +27,7 @@ export {
   normalizeWorkspaceData,
   normalizeSpaces,
   normalizeLineCollection,
+  normalizeImageGroupsConfig,
   normalizeImages,
   normalizeQuickTags,
   normalizeQuickButtons,

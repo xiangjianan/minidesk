@@ -1024,6 +1024,7 @@ button.space-tab {
   line-height: 1.82;
 }
 
+.image-groups,
 .image-list,
 .quick-tag-groups,
 .quick-buttons,
@@ -1046,12 +1047,125 @@ button.space-tab {
   --n-scrollbar-height: var(--scrollbar-size) !important;
 }
 
+.image-list-scrollbar .image-groups,
 .image-list-scrollbar .image-list,
 .quick-buttons-scrollbar .quick-tag-groups,
 .quick-buttons-scrollbar .quick-buttons,
 .todo-list-scrollbar .todo-list {
   overflow: visible;
   flex: 0 0 auto;
+}
+
+.image-groups {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.image-group {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 0;
+  transition: background-color var(--motion-fast) ease;
+}
+
+.image-group-content {
+  display: grid;
+  grid-template-rows: 1fr;
+  min-height: 0;
+  overflow: hidden;
+  opacity: 1;
+  transition:
+    grid-template-rows var(--motion-medium) var(--motion-ease),
+    opacity var(--motion-fast) ease,
+    background-color var(--motion-fast) ease;
+}
+
+.image-group-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.image-group-content.is-collapsed {
+  grid-template-rows: 0fr;
+  margin-top: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.image-group-heading {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 12px;
+  color: var(--text);
+  font-size: var(--app-font-size);
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: grab;
+  user-select: none;
+}
+
+.image-group-heading.is-static {
+  cursor: default;
+}
+
+.image-group-heading[draggable="true"]:active,
+.image-group-heading[draggable="true"].is-dragging {
+  cursor: grabbing;
+}
+
+.image-group-heading.is-dragging {
+  opacity: 0.52;
+}
+
+.image-group-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-group-count {
+  flex: 0 0 auto;
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--muted-surface);
+  color: var(--muted);
+  font-size: calc(var(--app-font-size) - 2px);
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+.image-group-collapse-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  margin: 0 2px 0 -4px;
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.image-group-collapse-button .n-icon {
+  font-size: 12px;
+  transition: transform var(--motion-medium) var(--motion-ease);
+}
+
+.image-group-collapse-button.is-collapsed .n-icon {
+  transform: rotate(-90deg);
+}
+
+.image-group-move {
+  transition: transform var(--motion-medium) var(--motion-ease);
 }
 
 .image-list {
@@ -1255,7 +1369,7 @@ button.image-card {
   user-select: none;
 }
 
-:is(.todo-heading, .quick-tag-heading) {
+:is(.todo-heading, .quick-tag-heading, .image-group-heading) {
   outline: 2px solid transparent;
   outline-offset: -2px;
   transition: outline-color var(--motion-fast) ease, background-color var(--motion-fast) ease;
@@ -3055,6 +3169,7 @@ button.todo-star-button {
 }
 
 .quick-menu-button,
+.image-menu-button,
 .image-paste-button,
 .todo-section-menu-button {
   flex: 0 0 34px;
@@ -3068,6 +3183,7 @@ button.todo-star-button {
 }
 
 button.quick-menu-button,
+button.image-menu-button,
 button.image-paste-button,
 button.todo-section-menu-button {
   border: 0;
@@ -3077,6 +3193,8 @@ button.todo-section-menu-button {
 
 .quick-menu-button:hover,
 .quick-menu-button:focus-visible,
+.image-menu-button:hover,
+.image-menu-button:focus-visible,
 .todo-section-menu-button:hover,
 .todo-section-menu-button:focus-visible {
   background: var(--button-hover);
@@ -4390,6 +4508,9 @@ button.mobile-home-btn-danger:focus-visible:where(:not([data-pointer-focus])) {
 :root .quick-tag-group.drag-hover,
 :root .quick-tag-group.drag-hover .quick-tag-heading,
 :root .quick-tag-group.drag-hover .quick-tag-content,
+:root .image-group.drag-hover,
+:root .image-group.drag-hover .image-group-heading,
+:root .image-group.drag-hover .image-group-content,
 :root .todo-section.drag-hover,
 :root .todo-section.drag-hover .todo-heading,
 :root .todo-section.drag-hover .todo-list-shell {
@@ -7554,7 +7675,7 @@ html[data-theme="dark"] .text-selection-mirror .mark-highlight-violet { --select
   outline-offset: -1px;
 }
 
-:root :is(.todo-heading, .quick-tag-heading, .space-tab).is-sort-drop-target {
+:root :is(.todo-heading, .quick-tag-heading, .image-group-heading, .space-tab).is-sort-drop-target {
   background: color-mix(in srgb, var(--line-focus) 12%, var(--card));
   outline: 2px solid var(--line-focus);
   outline-offset: -2px;
@@ -7563,11 +7684,11 @@ html[data-theme="dark"] .text-selection-mirror .mark-highlight-violet { --select
 
 /* Neighbours already occupy their landing positions during the drag. */
 .is-sort-committing,
-.is-sort-committing :is(.todo-item, .todo-completed-divider, .today-focus-item, .todo-section, .quick-button, .quick-tag-group, .image-card, .space-card, .space-tab, .workspace-switcher-item) {
+.is-sort-committing :is(.todo-item, .todo-completed-divider, .today-focus-item, .todo-section, .quick-button, .quick-tag-group, .image-group, .image-card, .space-card, .space-tab, .workspace-switcher-item) {
   transition: none !important;
   animation: none !important;
 }
-.is-sort-committing :is(.todo-item, .todo-completed-divider, .today-focus-item, .todo-section, .quick-button, .quick-tag-group, .image-card, .space-card, .space-tab, .workspace-switcher-item) {
+.is-sort-committing :is(.todo-item, .todo-completed-divider, .today-focus-item, .todo-section, .quick-button, .quick-tag-group, .image-group, .image-card, .space-card, .space-tab, .workspace-switcher-item) {
   transform: none !important;
 }
 

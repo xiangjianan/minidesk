@@ -1,4 +1,5 @@
 import { normalizeQuickLists } from "./quickLists";
+import { DEFAULT_IMAGE_GROUP_ID, normalizeImageGroups, resolveImageGroupId } from "./imageGroups";
 import { getDisplayTodoListTitle } from "./i18n";
 import { mergeDuplicateTodoLists } from "./todoListNames";
 import { createId } from "./storage";
@@ -212,24 +213,86 @@ export function moveSpaceToWorkspace(
   });
 }
 
-/** 移动贴图到目标空间末尾，保留 IndexedDB 原图引用。 */
+/** 移动贴图到目标空间的指定分组（缺省落入目标首个分组），保留 IndexedDB 原图引用。 */
 export function moveImageToWorkspace(
   workspaces: WorkspaceData[],
   fromWorkspaceId: string,
   imageId: string,
   toWorkspaceId: string,
+  toGroupId?: string,
 ): WorkspaceData[] {
   return transferWorkspaceItem(workspaces, fromWorkspaceId, toWorkspaceId, (from, to) => {
     const image = from.images.find((item) => item.id === imageId);
     if (!image) return null;
+    const targetGroups = to.imageGroups ?? [];
+    const resolvedGroupId = toGroupId && targetGroups.some((group) => group.id === toGroupId)
+      ? toGroupId
+      : targetGroups[0]?.id ?? DEFAULT_IMAGE_GROUP_ID;
     const moved = {
       ...image,
       id: uniqueIdAmong(to.images.map((item) => item.id), image.id),
       payloadId: image.payloadId ?? image.id,
+      groupId: resolvedGroupId,
     };
     return {
       from: { ...from, images: from.images.filter((item) => item.id !== imageId) },
       to: { ...to, images: [...to.images, moved] },
+    };
+  });
+}
+
+/**
+ * 移动贴图分组及其下全部图片。目标已有同名分组时合并进去，否则追加到目标
+ * imageGroups 末尾。源空间会通过 normalizeImageGroups 保证至少保留一个分组。
+ */
+export function moveImageGroupToWorkspace(
+  workspaces: WorkspaceData[],
+  fromWorkspaceId: string,
+  groupId: string,
+  toWorkspaceId: string,
+  language: AppLanguage = "zh",
+): WorkspaceData[] {
+  return transferWorkspaceItem(workspaces, fromWorkspaceId, toWorkspaceId, (from, to) => {
+    const fromGroups = from.imageGroups ?? [];
+    const toGroups = to.imageGroups ?? [];
+    const group = fromGroups.find((item) => item.id === groupId);
+    if (!group) return null;
+
+    const existing = toGroups.find((item) => item.title === group.title);
+    const movedGroupId = existing
+      ? existing.id
+      : uniqueIdAmong(toGroups.map((item) => item.id), group.id);
+    const takenImageIds = new Set(to.images.map((item) => item.id));
+    const movedImages = from.images
+      .filter((image) => resolveImageGroupId(image, fromGroups) === groupId)
+      .map((image) => {
+        const nextId = uniqueIdAmong(takenImageIds, image.id);
+        takenImageIds.add(nextId);
+        return {
+          ...image,
+          id: nextId,
+          payloadId: image.payloadId ?? image.id,
+          groupId: movedGroupId,
+        };
+      });
+    const remainingImages = from.images.filter(
+      (image) => resolveImageGroupId(image, fromGroups) !== groupId,
+    );
+
+    return {
+      from: {
+        ...from,
+        ...normalizeImageGroups(
+          fromGroups.filter((item) => item.id !== groupId),
+          remainingImages,
+          language,
+        ),
+      },
+      to: {
+        ...to,
+        imageGroups: existing ? toGroups : [...toGroups, { ...group, id: movedGroupId }],
+        images: [...to.images, ...movedImages],
+      },
     };
   });
 }

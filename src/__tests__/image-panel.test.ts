@@ -137,9 +137,10 @@ describe("ImagePanel", () => {
       global: { stubs: { "transition-group": transitionStub } },
     });
     await wrapper.setProps({ images: [{ id: "a", src: "data:image/png;base64,a", createdAt: 1 }] });
-    const transition = wrapper.getComponent(transitionStub);
-    expect(transition.props("name")).toBe("image-reorder");
-    expect(transition.props("moveClass")).toBeUndefined();
+    const transitions = wrapper.findAllComponents(transitionStub);
+    const transition = transitions.find((component) => component.props("name") === "image-reorder");
+    expect(transition?.props("name")).toBe("image-reorder");
+    expect(transition?.props("moveClass")).toBeUndefined();
     wrapper.unmount();
   });
 
@@ -162,9 +163,15 @@ describe("ImagePanel", () => {
 
     await list.trigger("contextmenu");
 
-    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual(["粘贴图片", "选择本地图片", "Tips"]);
+    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual([
+      "新建分组",
+      "粘贴图片",
+      "选择本地图片",
+      "全部收起",
+      "Tips",
+    ]);
 
-    await wrapper.findAll(".dropdown-option")[0].trigger("click");
+    await wrapper.findAll(".dropdown-option")[1].trigger("click");
 
     expect(wrapper.emitted("paste")?.[0]).toEqual([{
       placement: "append",
@@ -173,7 +180,7 @@ describe("ImagePanel", () => {
 
     await list.trigger("contextmenu");
 
-    await wrapper.findAll(".dropdown-option")[2].trigger("click");
+    await wrapper.findAll(".dropdown-option")[4].trigger("click");
 
     expect(wrapper.emitted("guide")?.[0]).toEqual(["images", expect.any(HTMLElement), true]);
     wrapper.unmount();
@@ -509,7 +516,7 @@ describe("ImagePanel", () => {
       },
     });
 
-    expect(wrapper.emitted("dropFiles")?.[0]).toEqual([[image, text], expect.any(HTMLElement)]);
+    expect(wrapper.emitted("dropFiles")?.[0]).toEqual([[image, text], expect.any(HTMLElement), undefined, "image-general"]);
     wrapper.unmount();
   });
 
@@ -550,32 +557,63 @@ describe("ImagePanel", () => {
     wrapper.unmount();
   });
 
-  it("keeps paste available while removing the header add button", () => {
+  it("replaces the header paste button with a three-dots menu button and puts paste on each group header", async () => {
     const wrapper = mountImagePanel();
     expect(wrapper.find(".image-add-button").exists()).toBe(false);
-    expect(wrapper.find(".image-paste-button").exists()).toBe(true);
+    expect(wrapper.find(".image-paste-button").exists()).toBe(false);
+
+    const actions = wrapper.get(".image-panel .header-actions");
+    const menuButton = wrapper.get(".image-menu-button");
+    expect(actions.element.children).toHaveLength(1);
+    expect(actions.element.children[0]).toBe(menuButton.element);
+    expect(menuButton.attributes("aria-label")).toBe("贴图菜单");
+    expect(menuButton.attributes("title")).toBe("贴图菜单");
+    expect(menuButton.classes()).toContain("icon-button");
+    expect(menuButton.find(".n-icon").exists()).toBe(true);
+
+    await menuButton.trigger("click");
+    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual([
+      "新建分组",
+      "粘贴图片",
+      "选择本地图片",
+      "全部收起",
+      "Tips",
+    ]);
     wrapper.unmount();
   });
 
-  it("renders a header paste button that appends the clipboard image", async () => {
-    const wrapper = mountImagePanel();
+  it("renders a paste quick button on each group heading that appends to that group", async () => {
+    const wrapper = mountImagePanel(
+      [
+        { id: "a", groupId: "g1", src: "data:image/png;base64,a", createdAt: 1 },
+        { id: "b", groupId: "g2", src: "data:image/png;base64,b", createdAt: 2 },
+      ],
+      {
+        groups: [
+          { id: "g1", title: "参考图" },
+          { id: "g2", title: "截图" },
+        ],
+      },
+    );
 
-    const button = wrapper.get(".image-paste-button");
-    expect(button.attributes("aria-label")).toBe("粘贴图片");
-    expect(button.attributes("title")).toBe("粘贴图片");
-    expect(button.classes()).toContain("icon-button");
-    expect(button.find(".n-icon").exists()).toBe(true);
+    const pasteButtons = wrapper.findAll(".image-group-paste-button");
+    expect(pasteButtons).toHaveLength(2);
+    expect(pasteButtons[1].attributes("aria-label")).toBe("粘贴图片");
+    expect(pasteButtons[1].attributes("title")).toBe("粘贴图片");
+    expect(pasteButtons[1].classes()).toContain("icon-button");
+    expect(pasteButtons[1].classes()).toContain("desk-paste-button");
 
-    await button.trigger("click");
+    await pasteButtons[1].trigger("click");
 
     expect(wrapper.emitted("paste")?.[0]).toEqual([{
       placement: "append",
-      anchor: button.element,
+      groupId: "g2",
+      anchor: pasteButtons[1].element,
     }]);
     wrapper.unmount();
   });
 
-  it("places paste on the header row, tucks local upload into context menu, and supports hover card actions", async () => {
+  it("tucks local upload into context menu and supports group menus without inline card action buttons", async () => {
     const wrapper = mountImagePanel([
       { id: "a", src: "data:image/png;base64,a", createdAt: 1 },
       { id: "b", src: "data:image/png;base64,b", createdAt: 2 },
@@ -585,7 +623,7 @@ describe("ImagePanel", () => {
 
     expect(wrapper.find(".image-upload-button").exists()).toBe(false);
     expect(children).toHaveLength(1);
-    expect(children[0]).toBe(wrapper.get(".image-paste-button").element);
+    expect(children[0]).toBe(wrapper.get(".image-menu-button").element);
     expect(wrapper.find(".count").exists()).toBe(false);
 
     await wrapper.get(".image-list-scrollbar").trigger("contextmenu");
@@ -715,9 +753,9 @@ describe("ImagePanel", () => {
     const styles = readSource("styles.css");
 
     expect(source).toContain('<TransitionGroup name="image-reorder" tag="div" class="image-list"');
-    expect(source).toContain('@pointerdown="handleImagePointerDown($event, image)"');
+    expect(source).toContain('@pointerdown="handleImagePointerDown($event, image, group.id)"');
     expect(source).toContain('draggable="true"');
-    expect(source).toContain("@dragstart.stop=\"handleImageNativeDragStart($event, image, index)\"");
+    expect(source).toContain('@dragstart.stop="handleImageNativeDragStart($event, image, index, group.id)"');
     expect(styles).toMatch(/\.image-reorder-move,[\s\S]*?\.image-reorder-enter-active,[\s\S]*?\.image-reorder-leave-active\s*\{[^}]*transform 0\.22s/s);
     expect(styles).toMatch(/\.image-card\.is-dragging\s*\{[^}]*opacity: 0\.45/s);
 
@@ -874,7 +912,12 @@ describe("ImagePanel", () => {
 
     await wrapper.get(".image-list-scrollbar").trigger("contextmenu");
 
-    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual(["粘贴图片", "选择本地图片"]);
+    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual([
+      "新建分组",
+      "粘贴图片",
+      "选择本地图片",
+      "全部收起",
+    ]);
     wrapper.unmount();
   });
 
@@ -937,3 +980,132 @@ describe("image workspace menu", () => {
    expect(wrapper.emitted('reorder')).toHaveLength(2);
    wrapper.unmount();
  });
+
+describe("image groups interactions", () => {
+  it("renders multiple groups with titles, counts, color dots, collapse toggles, and group menus", async () => {
+    const wrapper = mountImagePanel(
+      [
+        { id: "a", groupId: "g1", src: "data:image/png;base64,a", createdAt: 1 },
+        { id: "b", groupId: "g1", src: "data:image/png;base64,b", createdAt: 2 },
+        { id: "c", groupId: "g2", src: "data:image/png;base64,c", createdAt: 3 },
+      ],
+      {
+        groups: [
+          { id: "g1", title: "参考图", backgroundColor: "#3b82f6", collapsed: false },
+          { id: "g2", title: "截图", collapsed: true },
+        ],
+        moveTargets: [
+          { id: "ws-2", title: "工作", lists: [], imageGroups: [{ id: "tg-1", title: "归档" }] },
+        ],
+      },
+    );
+
+    const groups = wrapper.findAll(".image-group");
+    expect(groups).toHaveLength(2);
+    expect(groups[0].get(".image-group-title").text()).toBe("参考图");
+    expect(groups[0].get(".image-group-count").text()).toBe("2");
+    expect(groups[0].find(".image-group-color-dot").exists()).toBe(true);
+    expect(groups[1].get(".image-group-title").text()).toBe("截图");
+    expect(groups[1].get(".image-group-count").text()).toBe("1");
+    expect(groups[1].find(".image-group-color-dot").exists()).toBe(false);
+    expect(groups[1].classes()).toContain("is-collapsed");
+
+    await groups[0].get(".image-group-collapse-button").trigger("click");
+    expect(wrapper.emitted("toggleGroupCollapsed")).toEqual([["g1"]]);
+
+    await groups[0].get(".image-group-menu-button").trigger("click");
+    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toContain("重命名");
+    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toContain("删除分组");
+    await wrapper.get('[data-key="color:#22c55e"]').trigger("click");
+    expect(wrapper.emitted("saveGroup")?.[0]).toEqual([{ id: "g1", title: "参考图", backgroundColor: "#22c55e" }]);
+
+    await groups[1].get(".image-group-menu-button").trigger("click");
+    await wrapper.get('[data-key="delete-group"]').trigger("click");
+    expect(wrapper.emitted("deleteGroup")?.[0]?.[0]).toBe("g2");
+
+    await groups[0].get(".image-group-menu-button").trigger("click");
+    await wrapper.get('[data-key="move-group-ws:ws-2"]').trigger("click");
+    expect(wrapper.emitted("moveGroupToWorkspace")).toEqual([["g1", "ws-2"]]);
+
+    // Image card context menu offers nested target workspace image groups.
+    await groups[0].findAll(".image-card")[0].trigger("contextmenu");
+    await wrapper.get('[data-key="move-img:ws-2:tg-1"]').trigger("click");
+    expect(wrapper.emitted("moveToWorkspace")).toEqual([["a", "ws-2", "tg-1"]]);
+
+    // Header menu collapse all toggles all groups.
+    await wrapper.get(".image-menu-button").trigger("click");
+    await wrapper.get('[data-key="toggle-all-collapsed"]').trigger("click");
+    expect(wrapper.emitted("toggleAllGroupsCollapsed")).toEqual([[true]]);
+
+    wrapper.unmount();
+  });
+
+  it("moves an image across groups when dropped onto another group", async () => {
+    const wrapper = mountImagePanel(
+      [
+        { id: "a", groupId: "g1", src: "data:image/png;base64,aW1n", createdAt: 1 },
+        { id: "b", groupId: "g2", src: "data:image/png;base64,YmFy", createdAt: 2 },
+      ],
+      {
+        groups: [
+          { id: "g1", title: "A" },
+          { id: "g2", title: "B" },
+        ],
+      },
+    );
+
+    const groups = wrapper.findAll(".image-group");
+    const thumbA = groups[0].get(".image-card img");
+    const store: Record<string, string> = {};
+    const dataTransfer = {
+      effectAllowed: "",
+      dropEffect: "",
+      types: [] as string[],
+      items: { add: vi.fn() },
+      setData(type: string, value: string) {
+        store[type] = value;
+        if (!this.types.includes(type)) this.types.push(type);
+      },
+      getData(type: string) {
+        return store[type] ?? "";
+      },
+      setDragImage: vi.fn(),
+    };
+
+    await thumbA.trigger("dragstart", { dataTransfer });
+    await groups[1].trigger("dragover", { dataTransfer });
+    expect(groups[1].classes()).toContain("drag-hover");
+
+    await groups[1].trigger("drop", { dataTransfer });
+    expect(wrapper.emitted("moveToGroup")).toEqual([["a", "g2", undefined]]);
+    wrapper.unmount();
+  });
+
+  it("reorders image groups by dragging a group heading onto another group", async () => {
+    const wrapper = mountImagePanel(
+      [],
+      {
+        groups: [
+          { id: "g1", title: "A" },
+          { id: "g2", title: "B" },
+        ],
+      },
+    );
+
+    const groups = wrapper.findAll(".image-group");
+    mockRect(groups[1].get(".image-group-heading").element, { left: 0, top: 100, width: 200, height: 36 });
+    const dataTransfer = {
+      effectAllowed: "",
+      dropEffect: "",
+      types: ["application/x-mini-desk-image-group"],
+      setData: vi.fn(),
+      getData: vi.fn(() => "g1"),
+    };
+
+    await groups[0].get(".image-group-heading").trigger("dragstart", { dataTransfer });
+    await groups[1].trigger("drop", { dataTransfer, clientY: 130 });
+
+    expect(wrapper.emitted("reorderGroups")).toEqual([["g1", "g2", false]]);
+    wrapper.unmount();
+  });
+});

@@ -1,5 +1,6 @@
 import { normalizeQuickColor } from "../quickColors";
 import { normalizeQuickLists } from "../quickLists";
+import { normalizeImageGroups } from "../imageGroups";
 import { mergeDuplicateTodoLists } from "../todoListNames";
 import { normalizeZoneWidthRatios } from "../layoutPrefs";
 import { normalizeSpaceMaxColumns, normalizeTodoColumnLayouts, normalizeTodoMaxColumns } from "../columns";
@@ -16,6 +17,7 @@ import type {
   BoardState,
   CompanionCustomGif,
   CompanionCustomGifStored,
+  ImageGroup,
   LineItem,
   QuickApiBodyType,
   QuickApiHeader,
@@ -89,6 +91,12 @@ export function normalizeWorkspaceData(item: unknown, language: AppLanguage = DE
   const storageLines = normalizeLineCollection(typed.storageLines ?? typed.storage);
   const spaces = normalizeSpaces(typed.spaces, workspaceLines, storageLines, customTitles);
   const todoLists = normalizeTodoLists(typed.todoLists, customTitles, typed.todos, typed.showCompletedTodos);
+  const normalizedImageGroups = normalizeImageGroupsConfig(typed.imageGroups);
+  const { imageGroups, images } = normalizeImageGroups(
+    normalizedImageGroups,
+    normalizeImages(typed.images, normalizedImageGroups),
+    language,
+  );
   const normalizedTags = normalizeQuickTags(typed.quickTags);
   const { quickTags, quickButtons } = normalizeQuickLists(normalizedTags, normalizeQuickButtons(typed.quickButtons, language, normalizedTags), language, Boolean(typed.quickOtherCollapsed));
   const id = typeof typed.id === "string" && typed.id.trim() ? typed.id.trim() : createId();
@@ -103,7 +111,8 @@ export function normalizeWorkspaceData(item: unknown, language: AppLanguage = DE
     storageLines,
     spaces,
     activeSpaceId: normalizeActiveSpaceId(typed.activeSpaceId, spaces),
-    images: normalizeImages(typed.images),
+    imageGroups,
+    images,
     quickTags,
     quickButtons,
     quickOtherCollapsed: Boolean(typed.quickOtherCollapsed),
@@ -344,8 +353,31 @@ export function normalizeLineCollection(value: unknown): LineItem[] {
     .filter((item): item is LineItem => Boolean(item));
 }
 
-export function normalizeImages(images: unknown): StoredImage[] {
+export function normalizeImageGroupsConfig(groups: unknown): ImageGroup[] {
+  if (!Array.isArray(groups)) return [];
+  const seen = new Set<string>();
+  return groups
+    .map((item): ImageGroup | null => {
+      if (!isPlainObject(item)) return null;
+      const record = item as Record<string, unknown>;
+      const id = typeof record.id === "string" ? record.id.trim() : "";
+      const title = typeof record.title === "string" ? record.title.trim() : "";
+      if (!id || !title || seen.has(id)) return null;
+      seen.add(id);
+      const backgroundColor = normalizeQuickColor(record.backgroundColor);
+      return {
+        id,
+        title,
+        ...(backgroundColor ? { backgroundColor } : {}),
+        ...(record.collapsed === true ? { collapsed: true } : {}),
+      };
+    })
+    .filter((item): item is ImageGroup => item !== null);
+}
+
+export function normalizeImages(images: unknown, imageGroups: ImageGroup[] = []): StoredImage[] {
   if (!Array.isArray(images)) return [];
+  const validGroupIds = new Set(imageGroups.map((group) => group.id));
   return images
     .map((item) => {
       if (!isPlainObject(item)) return null;
@@ -356,6 +388,10 @@ export function normalizeImages(images: unknown): StoredImage[] {
       };
       if (typeof record.payloadId === "string" && record.payloadId.trim()) image.payloadId = record.payloadId.trim();
       if (typeof record.src === "string") image.src = record.src;
+      const rawGroupId = typeof record.groupId === "string" ? record.groupId.trim() : "";
+      if (rawGroupId && (validGroupIds.size === 0 || validGroupIds.has(rawGroupId))) {
+        image.groupId = rawGroupId;
+      }
       const displayWidth = normalizeImageDisplayDimension(record.displayWidth);
       const displayHeight = normalizeImageDisplayDimension(record.displayHeight);
       if (displayWidth) image.displayWidth = displayWidth;

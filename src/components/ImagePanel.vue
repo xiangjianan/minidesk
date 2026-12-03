@@ -2,26 +2,37 @@
 import { beginDragDelete, cancelDragDelete, finishDragDelete, updateDragDelete } from "../utils/dragDelete";
 import { ImagesAreaIcon as ImageOutline } from "../utils/areaIcons";
 import ContextMenu from "./ContextMenu.vue";
+import ImageGroupDialog from "./ImageGroupDialog.vue";
 import { suppressSortCommitMotion } from "../utils/sortCommit";
 import { createSortGap } from "../utils/sortGap";
-let sortGap: ReturnType<typeof createSortGap> | null = null;
-import { computed, h, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
-import type { Component, ComponentPublicInstance, VNode } from "vue";
+import { installPointerSort } from "../utils/pointerSort";
+import { isGroupDropBefore } from "../utils/groupDrop";
+import { createStickyCollapseController } from "../utils/stickyCollapse";
+import { buildCardColorMenuOption, parseCardColorMenuKey } from "../utils/cardColorMenu";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import type { Component, ComponentPublicInstance } from "vue";
 import { NIcon, NScrollbar } from "naive-ui";
 import {
+  Plus as AddOutline,
   ArrowRightLeft as MoveOutline,
   ArrowDown as ArrowDownOutline,
   ArrowUp as ArrowUpOutline,
+  ChevronDown as ChevronDownOutline,
+  ChevronsDownUp,
+  ChevronsUpDown,
   X as CloseOutline,
   Pencil as CreateOutline,
+  Ellipsis,
   Eye as EyeOutline,
   CircleHelp as HelpCircleOutline,
   ImagePlus,
   Trash2 as TrashOutline,
 } from "lucide-vue-next";
 import type { DropdownOption } from "naive-ui";
-import type { AppLanguage, GuideKey, ImagePasteFeedback, ImagePasteRequest, StoredImage, WorkspaceMoveTarget } from "../types";
+import type { AppLanguage, GuideKey, ImageGroup, ImagePasteFeedback, ImagePasteRequest, StoredImage, WorkspaceMoveTarget } from "../types";
 import { GUIDE_MENU_OPTION } from "../state/defaults";
+import { buildImageGroupSections, DEFAULT_IMAGE_GROUP_ID } from "../state/imageGroups";
+import type { ImageGroupSection } from "../state/imageGroups";
 import { getBlankImageContextMenuItems, getImageItemContextMenuItems } from "../state/imageContextMenu";
 import type { ImageContextMenuKey } from "../state/imageContextMenu";
 import { getIconHeadingText, getUiText } from "../state/i18n";
@@ -30,9 +41,12 @@ import { binaryStringToBytes } from "../utils/base64";
 import { createDragAutoScroll } from "../utils/dragScroll";
 import { renderIcon, CopyActionIcon as CopyOutline, PasteActionIcon as ClipboardOutline } from "../utils/dropdownIcons";
 
+let sortGap: ReturnType<typeof createSortGap> | null = null;
+
 const props = withDefaults(defineProps<{
   title: string;
   images: StoredImage[];
+  groups?: ImageGroup[];
   activePreviewId?: string;
   moveTargets?: WorkspaceMoveTarget[];
   pasteFeedback?: ImagePasteFeedback;
@@ -44,6 +58,7 @@ const props = withDefaults(defineProps<{
    *  「Tips」引导项一并隐藏（无 guide 接线的宿主里是死路）。默认 true 保持既有形态。 */
   canEdit?: boolean;
 }>(), {
+  groups: () => [],
   language: "zh",
   headerId: "image-title",
   canEdit: true,
@@ -60,15 +75,23 @@ const emit = defineEmits<{
   requestDelete: [id: string, anchor?: HTMLElement];
   reorder: [dragId: string, targetId: string];
   moveToBottom: [id: string];
-  moveToWorkspace: [id: string, workspaceId: string];
+  moveToWorkspace: [id: string, workspaceId: string, groupId?: string];
+  moveGroupToWorkspace: [groupId: string, workspaceId: string];
   paste: [request: ImagePasteRequest];
-  dropFiles: [files: File[], anchor?: HTMLElement, targetId?: string];
+  dropFiles: [files: File[], anchor?: HTMLElement, targetId?: string, groupId?: string];
   guide: [key: GuideKey, anchor: HTMLElement, immediate?: boolean];
+  saveGroup: [payload: { id?: string; title: string; backgroundColor?: string | null }];
+  toggleGroupCollapsed: [id: string];
+  toggleAllGroupsCollapsed: [collapsed: boolean];
+  deleteGroup: [id: string, anchor?: HTMLElement];
+  reorderGroups: [dragId: string, targetId: string, insertBefore: boolean];
+  moveToGroup: [imageId: string, groupId: string, targetId?: string];
 }>();
 
 interface ImagePointerDrag {
   id: string;
   image: StoredImage;
+  sourceGroupId: string;
   pointerId: number;
   startX: number;
   startY: number;
@@ -92,19 +115,42 @@ interface ImageDragPreview {
   height: number;
 }
 
-const menu = ref<{ x: number; y: number; id?: string; anchor?: HTMLElement } | null>(null);
+const menu = ref<{ x: number; y: number; id?: string; groupId?: string; anchor?: HTMLElement } | null>(null);
 const draggingId = ref<string | null>(null);
+const draggingGroupId = ref<string | null>(null);
+const dragHoverGroupId = ref<string | null>(null);
 const isDragHover = ref(false);
 const panelRef = ref<HTMLElement | null>(null);
+const groupDialogRef = ref<InstanceType<typeof ImageGroupDialog> | null>(null);
 const imageCardRefs = new Map<string, HTMLElement>();
+const imageGroupRefs = new Map<string, HTMLElement>();
 const imageDragPreview = ref<ImageDragPreview | null>(null);
 const pasteHighlightedId = ref<string | null>(null);
 const externalDropTargetId = ref<string | null>(null);
-const pasteButtonRef = ref<HTMLElement | null>(null);
+const menuButtonRef = ref<HTMLElement | null>(null);
 const uiText = computed(() => getUiText(props.language));
 const guideMenuOption = computed<DropdownOption>(() => ({ ...GUIDE_MENU_OPTION, label: uiText.value.common.tips }));
 const exclusiveMenu = createExclusiveContextMenu(closeMenu, () => menu.value?.anchor);
+const stickyCollapse = createStickyCollapseController();
 const isPreviewCloseMenuItem = computed(() => Boolean(menu.value?.id && props.activePreviewId));
+
+const groupedImages = computed<ImageGroupSection[]>(() =>
+  buildImageGroupSections(props.images, props.groups, uiText.value.images.defaultGroup),
+);
+
+const effectiveGroups = computed<ImageGroup[]>(() =>
+  groupedImages.value.map((group) => ({
+    id: group.id,
+    title: group.title,
+    collapsed: group.collapsed,
+    ...(group.backgroundColor ? { backgroundColor: group.backgroundColor } : {}),
+  })),
+);
+
+const allGroupsCollapsed = computed(() =>
+  groupedImages.value.length > 0 && groupedImages.value.every((group) => group.collapsed),
+);
+
 const imageDragPreviewStyle = computed<Record<string, string>>(() => {
   const preview = imageDragPreview.value;
   if (!preview) return {} as Record<string, string>;
@@ -114,28 +160,34 @@ const imageDragPreviewStyle = computed<Record<string, string>>(() => {
     transform: `translate3d(${preview.x}px, ${preview.y}px, 0)`,
   };
 });
+
 const DRAG_START_THRESHOLD = 5;
 const DRAG_EDGE_SCROLL_THRESHOLD = 44;
 const DRAG_EDGE_SCROLL_STEP = 8;
 const DRAG_WHEEL_AUTO_SCROLL_PAUSE_MS = 150;
 const IMAGE_CLICK_SUPPRESS_MS = 350;
 const IMAGE_DRAG_SORT_MIME = "application/x-mini-desk-image";
+const IMAGE_GROUP_DRAG_MIME = "application/x-mini-desk-image-group";
 let imagePointerDrag: ImagePointerDrag | null = null;
 let nativeImageDragId: string | null = null;
+let nativeImageDragGroupId: string | null = null;
 let thumbnailDragOrigin: { thumbnail: HTMLImageElement; clientX: number; clientY: number } | null = null;
 let suppressImageClickUntil = 0;
 let pasteHighlightTimer: number | undefined;
+let disposePointerSort: (() => void) | undefined;
+
 // 拖拽图片时靠近列表上下边缘自动滚动；滚轮事件会暂停一小段时间让手动滚动优先。
 const dragAutoScroll = createDragAutoScroll({
   edgeThreshold: DRAG_EDGE_SCROLL_THRESHOLD,
   step: DRAG_EDGE_SCROLL_STEP,
   wheelPauseMs: DRAG_WHEEL_AUTO_SCROLL_PAUSE_MS,
-  shouldContinue: () => Boolean(draggingId.value),
+  shouldContinue: () => Boolean(draggingId.value || draggingGroupId.value),
 });
 const PASTE_HIGHLIGHT_MS = 700;
 const IMAGE_MISSING_TIMEOUT_MS = 5000;
 const missingImageIds = ref(new Set<string>());
 const missingImageTimers = new Map<string, number>();
+
 watch(() => props.images.map((image) => ({ id: image.id, src: image.src, payloadId: image.payloadId })), (images) => {
   const loading = new Set(images.filter((image) => !image.src).map((image) => image.id));
   for (const [id, timer] of missingImageTimers) {
@@ -151,13 +203,14 @@ watch(() => props.images.map((image) => ({ id: image.id, src: image.src, payload
     }, IMAGE_MISSING_TIMEOUT_MS));
   }
 }, { immediate: true });
+
 function markImageFailed(id: string): void {
   missingImageIds.value = new Set([...missingImageIds.value, id]);
 }
 
-
-
 function getImageMenuIcon(key: ImageContextMenuKey): Component {
+  if (key === "create-group") return AddOutline;
+  if (key === "toggle-all-collapsed") return allGroupsCollapsed.value ? ChevronsUpDown : ChevronsDownUp;
   if (key === "preview") return EyeOutline;
   if (key === "close-preview") return CloseOutline;
   if (key === "copy") return CopyOutline;
@@ -173,10 +226,17 @@ function getImageMenuIcon(key: ImageContextMenuKey): Component {
 onMounted(() => {
   exclusiveMenu.mount();
   window.addEventListener("wheel", handleImageDragWheel, { capture: true, passive: false });
+  if (panelRef.value) {
+    disposePointerSort = installPointerSort(panelRef.value, ".image-group-heading", dragAutoScroll.pauseForWheel);
+  }
 });
+
 onUnmounted(() => {
   exclusiveMenu.unmount();
   window.removeEventListener("wheel", handleImageDragWheel, { capture: true });
+  disposePointerSort?.();
+  disposePointerSort = undefined;
+  stickyCollapse.dispose();
   finishImageNativeDrag();
   cleanupImagePointerDrag();
   if (pasteHighlightTimer !== undefined) window.clearTimeout(pasteHighlightTimer);
@@ -218,10 +278,64 @@ watch(
   { flush: "post" },
 );
 
-const menuOptions = computed<DropdownOption[]>(() =>
-  (menu.value?.id
+function findImageGroupSection(imageId: string): ImageGroupSection | undefined {
+  return groupedImages.value.find((group) => group.images.some((image) => image.id === imageId));
+}
+
+function getDefaultGroupId(): string {
+  return groupedImages.value[0]?.id ?? DEFAULT_IMAGE_GROUP_ID;
+}
+
+const moveImageMenuChildren = computed<DropdownOption[]>(() =>
+  props.moveTargets.map((target) =>
+    target.imageGroups?.length
+      ? {
+          label: target.title,
+          key: `move-img-ws:${target.id}`,
+          children: target.imageGroups.map((group) => ({
+            label: group.title,
+            key: `move-img:${target.id}:${group.id}`,
+          })),
+        }
+      : { label: target.title, key: `move-ws:${target.id}` },
+  ),
+);
+
+const moveGroupMenuChildren = computed<DropdownOption[]>(() =>
+  props.moveTargets.map((target) => ({ label: target.title, key: `move-group-ws:${target.id}` })),
+);
+
+const menuOptions = computed<DropdownOption[]>(() => {
+  if (menu.value?.groupId && !menu.value.id) {
+    const group = groupedImages.value.find((item) => item.id === menu.value?.groupId);
+    return [
+      { label: uiText.value.common.rename, key: "rename-group", icon: renderIcon(CreateOutline) },
+      buildCardColorMenuOption(group?.backgroundColor, uiText.value),
+      { label: uiText.value.images.pasteImage, key: "paste", icon: renderIcon(ClipboardOutline) },
+      { label: uiText.value.images.uploadImage, key: "upload", icon: renderIcon(ImagePlus) },
+      ...(moveGroupMenuChildren.value.length > 0
+        ? [{
+            label: uiText.value.common.moveToWorkspace,
+            key: "move-group",
+            icon: renderIcon(MoveOutline),
+            children: moveGroupMenuChildren.value,
+          }]
+        : []),
+      {
+        label: uiText.value.images.deleteGroup,
+        key: "delete-group",
+        disabled: groupedImages.value.length <= 1,
+        icon: renderIcon(TrashOutline, true),
+      },
+    ];
+  }
+
+  return (menu.value?.id
     ? getImageItemContextMenuItems(uiText.value, isPreviewCloseMenuItem.value)
-    : getBlankImageContextMenuItems(uiText.value)
+    : getBlankImageContextMenuItems(uiText.value, {
+        showCollapseAll: groupedImages.value.length > 0,
+        allCollapsed: allGroupsCollapsed.value,
+      })
   )
     // canEdit=false：编辑入口与无 guide 接线的 Tips 引导项一并隐藏。
     .filter((option) => props.canEdit || (option.key !== "edit" && option.key !== "tips"))
@@ -231,15 +345,16 @@ const menuOptions = computed<DropdownOption[]>(() =>
             label: uiText.value.common.moveToWorkspace,
             key: "move-workspace",
             icon: renderIcon(MoveOutline),
-            children: props.moveTargets.map((target) => ({ label: target.title, key: `move-ws:${target.id}` })),
+            children: moveImageMenuChildren.value,
           }]
         : []),
       {
         ...option,
         ...(option.key === "tips" ? guideMenuOption.value : {}),
         icon: renderIcon(getImageMenuIcon(option.key), option.key === "delete"),
-      }]),
-);
+      },
+    ]);
+});
 
 function openMenu(event: MouseEvent, id?: string): void {
   event.preventDefault();
@@ -251,19 +366,78 @@ function openMenu(event: MouseEvent, id?: string): void {
   exclusiveMenu.notifyOpen(event, { replacingExistingMenu: Boolean(menu.value) });
   const anchor = event.currentTarget as HTMLElement;
   const rect = anchor.getBoundingClientRect();
-  menu.value = { x: event.type === "click" ? rect.left : event.clientX, y: event.type === "click" ? rect.bottom : event.clientY, id, anchor };
+  const groupId = id ? findImageGroupSection(id)?.id : undefined;
+  menu.value = {
+    x: event.type === "click" ? rect.left : event.clientX,
+    y: event.type === "click" ? rect.bottom : event.clientY,
+    id,
+    groupId,
+    anchor,
+  };
 }
 
+function openHeaderMenu(event: MouseEvent): void {
+  if (menu.value?.anchor === event.currentTarget) {
+    event.preventDefault();
+    event.stopPropagation();
+    closeMenu();
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  exclusiveMenu.notifyOpen(event, { replacingExistingMenu: Boolean(menu.value) });
+  const anchor = event.currentTarget as HTMLElement;
+  const rect = anchor.getBoundingClientRect();
+  menu.value = {
+    x: event.type === "click" ? rect.left : event.clientX,
+    y: event.type === "click" ? rect.bottom : event.clientY,
+    anchor,
+  };
+}
+
+function openAreaMenu(event: MouseEvent): void {
+  const target = event.target as HTMLElement;
+  if (target.closest("button:not(.image-empty-hint), input, textarea, .image-card")) return;
+  const groupEl = target.closest<HTMLElement>(".image-group[data-group-id]");
+  const groupId = groupEl?.dataset.groupId;
+  if (groupId) {
+    openGroupMenu(event, groupId);
+    return;
+  }
+  openMenu(event);
+}
+
+function openGroupMenu(event: MouseEvent, groupId: string, fromToolbar = false): void {
+  const target = event.target as HTMLElement;
+  if (!fromToolbar && target.closest("button:not(.image-empty-hint), input, textarea, .image-card")) return;
+  if (fromToolbar && menu.value?.anchor === event.currentTarget) {
+    event.preventDefault();
+    event.stopPropagation();
+    closeMenu();
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  exclusiveMenu.notifyOpen(event, { replacingExistingMenu: Boolean(menu.value) });
+  const anchor = event.currentTarget as HTMLElement;
+  const rect = anchor.getBoundingClientRect();
+  menu.value = {
+    x: fromToolbar ? rect.left : event.clientX,
+    y: fromToolbar ? rect.bottom : event.clientY,
+    groupId,
+    anchor,
+  };
+}
 
 function closeMenu(): void {
   menu.value = null;
 }
 
-function pasteFromHeader(): void {
-  emit("paste", { placement: "append", anchor: pasteButtonRef.value ?? undefined });
+function pasteIntoGroup(groupId: string, anchor?: HTMLElement): void {
+  emit("paste", { placement: "append", groupId, anchor });
 }
 
-function openLocalFilePicker(): void {
+function openLocalFilePicker(groupId?: string, anchor?: HTMLElement): void {
   const input = document.createElement("input");
   input.type = "file";
   input.accept = "image/*";
@@ -271,7 +445,9 @@ function openLocalFilePicker(): void {
   input.addEventListener("change", () => {
     const files = Array.from(input.files ?? []);
     if (files.length === 0) return;
-    emit("dropFiles", files, pasteButtonRef.value ?? panelRef.value ?? undefined);
+    const resolvedAnchor = anchor ?? menuButtonRef.value ?? panelRef.value ?? undefined;
+    if (groupId) emit("dropFiles", files, resolvedAnchor, undefined, groupId);
+    else emit("dropFiles", files, resolvedAnchor);
   }, { once: true });
   input.click();
 }
@@ -281,8 +457,15 @@ function setImageCardRef(id: string, element: Element | ComponentPublicInstance 
     imageCardRefs.set(id, element);
     return;
   }
-
   imageCardRefs.delete(id);
+}
+
+function setImageGroupRef(id: string, element: Element | ComponentPublicInstance | null): void {
+  if (element instanceof HTMLElement) {
+    imageGroupRefs.set(id, element);
+    return;
+  }
+  imageGroupRefs.delete(id);
 }
 
 async function scrollActivePreviewIntoView(): Promise<void> {
@@ -293,31 +476,95 @@ async function scrollActivePreviewIntoView(): Promise<void> {
   imageCardRefs.get(id)?.scrollIntoView({ block: "center", behavior: "smooth", inline: "nearest" });
 }
 
+function handleToggleGroupCollapsed(group: ImageGroupSection): void {
+  const nextCollapsed = !group.collapsed;
+  if (nextCollapsed) {
+    const scrollContainer = getCurrentImageListScrollContainer();
+    const card = imageGroupRefs.get(group.id) ?? null;
+    stickyCollapse.prepare(group.id, {
+      scrollContainer,
+      card,
+      body: card?.querySelector<HTMLElement>(".image-list, .image-empty-hint") ?? null,
+      contentBox: card?.querySelector<HTMLElement>(".image-group-clip") ?? null,
+    });
+  } else {
+    stickyCollapse.clear(group.id);
+  }
+  emit("toggleGroupCollapsed", group.id);
+}
+
 function handleMenuSelect(key: string): void {
   const id = menu.value?.id;
+  const groupId = menu.value?.groupId;
   const anchor = menu.value?.anchor;
   closeMenu();
+
+  if (key === "color") return;
+  const colorChoice = parseCardColorMenuKey(key);
+  if (colorChoice !== undefined && groupId && !id) {
+    const group = effectiveGroups.value.find((item) => item.id === groupId);
+    if (group) emit("saveGroup", { id: group.id, title: group.title, backgroundColor: colorChoice });
+    return;
+  }
+
+  if (key === "create-group") {
+    void groupDialogRef.value?.open(anchor);
+    return;
+  }
+  if (key === "rename-group" && groupId) {
+    const group = effectiveGroups.value.find((item) => item.id === groupId);
+    if (group) void groupDialogRef.value?.open(anchor, group);
+    return;
+  }
+  if (key === "delete-group" && groupId) {
+    if (groupedImages.value.length > 1) emit("deleteGroup", groupId, anchor);
+    return;
+  }
+  if (key === "toggle-all-collapsed") {
+    emit("toggleAllGroupsCollapsed", !allGroupsCollapsed.value);
+    return;
+  }
+  if (key.startsWith("move-group-ws:") && groupId && !id) {
+    const workspaceId = key.slice("move-group-ws:".length);
+    if (props.moveTargets.some((target) => target.id === workspaceId)) emit("moveGroupToWorkspace", groupId, workspaceId);
+    return;
+  }
   if (key === "paste") {
-    if (id && anchor) emit("paste", { placement: "after", targetId: id, anchor });
+    if (id && anchor) emit("paste", { placement: "after", targetId: id, ...(groupId ? { groupId } : {}), anchor });
+    else if (groupId) emit("paste", { placement: "append", groupId, anchor });
     else emit("paste", { placement: "append", anchor });
+    return;
   }
   if (key === "upload") {
-    openLocalFilePicker();
+    openLocalFilePicker(groupId, anchor);
     return;
   }
   if (key === "guide" && anchor) emit("guide", "images", anchor, true);
   if (!id) return;
+  if (key.startsWith("move-img:")) {
+    for (const target of props.moveTargets) {
+      for (const targetGroup of target.imageGroups ?? []) {
+        if (key === `move-img:${target.id}:${targetGroup.id}`) {
+          emit("moveToWorkspace", id, target.id, targetGroup.id);
+          return;
+        }
+      }
+    }
+    return;
+  }
   if (key.startsWith("move-ws:")) {
     const workspaceId = key.slice("move-ws:".length);
     if (props.moveTargets.some((target) => target.id === workspaceId)) emit("moveToWorkspace", id, workspaceId);
     return;
   }
   if (key === "pin-top") {
-    const firstImageId = props.images[0]?.id;
+    const section = findImageGroupSection(id);
+    const firstImageId = section?.images[0]?.id ?? props.images[0]?.id;
     if (firstImageId && firstImageId !== id) emit("reorder", id, firstImageId);
   }
   if (key === "pin-bottom") {
-    const lastImageId = props.images.at(-1)?.id;
+    const section = findImageGroupSection(id);
+    const lastImageId = section?.images.at(-1)?.id ?? props.images.at(-1)?.id;
     if (lastImageId && lastImageId !== id) emit("moveToBottom", id);
   }
   if (key === "preview") emit("preview", id);
@@ -329,7 +576,7 @@ function handleMenuSelect(key: string): void {
 
 function handleGuideClick(event: MouseEvent): void {
   const target = event.target as HTMLElement;
-  if (target.closest("button, input, textarea, .image-card")) return;
+  if (target.closest("button, input, textarea, .image-card, .image-group-heading")) return;
   emit("guide", "images", event.currentTarget as HTMLElement);
 }
 
@@ -339,8 +586,9 @@ async function handleCardSortKey(event: KeyboardEvent, id: string): Promise<void
   if (!direction) return;
   event.preventDefault();
   event.stopPropagation();
-  const index = props.images.findIndex((image) => image.id === id);
-  const target = props.images[index + direction];
+  const list = findImageGroupSection(id)?.images ?? props.images;
+  const index = list.findIndex((image) => image.id === id);
+  const target = list[index + direction];
   if (index < 0 || !target) return;
   emit("reorder", id, target.id);
   await nextTick();
@@ -359,17 +607,20 @@ function handleCardEnter(id: string): void {
   emit("preview", id);
 }
 
-function handleExternalDrop(event: DragEvent): void {
+function handleExternalDrop(event: DragEvent, groupId?: string): void {
   isDragHover.value = false;
+  dragHoverGroupId.value = null;
   externalDropTargetId.value = null;
   dragAutoScroll.reset();
-  if (hasImageSortDrag(event)) {
+  if (hasImageSortDrag(event) || hasImageGroupDrag(event)) {
     finishImageNativeDrag();
+    draggingGroupId.value = null;
     return;
   }
   const files = Array.from(event.dataTransfer?.files ?? []);
   if (files.length === 0) return;
-  emit("dropFiles", files, event.currentTarget as HTMLElement);
+  if (groupId) emit("dropFiles", files, event.currentTarget as HTMLElement, undefined, groupId);
+  else emit("dropFiles", files, event.currentTarget as HTMLElement);
 }
 
 function getImageDragMimeType(src?: string): string {
@@ -400,7 +651,7 @@ function dataUrlToFile(dataUrl: string, fileName: string): File | null {
   return new File([binaryStringToBytes(binary)], fileName, { type: mimeType });
 }
 
-function handleImageNativeDragStart(event: DragEvent, image: StoredImage, index: number): void {
+function handleImageNativeDragStart(event: DragEvent, image: StoredImage, index: number, groupId: string): void {
   const transfer = event.dataTransfer;
   if (!transfer || !image.src) return;
 
@@ -425,11 +676,106 @@ function handleImageNativeDragStart(event: DragEvent, image: StoredImage, index:
   transfer.setDragImage?.(thumbnail, origin.clientX - bounds.left, origin.clientY - bounds.top);
   thumbnailDragOrigin = null;
   nativeImageDragId = image.id;
+  nativeImageDragGroupId = groupId;
+}
+
+function handleGroupDragStart(event: DragEvent, groupId: string): void {
+  if (groupedImages.value.length <= 1) return;
+  const target = event.target as HTMLElement;
+  if (target.closest("button, input, textarea")) {
+    event.preventDefault();
+    return;
+  }
+  draggingGroupId.value = groupId;
+  const anchor = event.currentTarget as HTMLElement;
+  beginDragDelete(() => emit("deleteGroup", groupId, anchor));
+  event.dataTransfer?.setData(IMAGE_GROUP_DRAG_MIME, groupId);
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
+}
+
+function handleGroupDragOver(event: DragEvent, groupId: string): void {
+  if (draggingGroupId.value) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    dragHoverGroupId.value = draggingGroupId.value === groupId ? null : groupId;
+    return;
+  }
+  if (nativeImageDragId && hasImageSortDrag(event)) {
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    if (nativeImageDragGroupId !== groupId) {
+      dragHoverGroupId.value = groupId;
+      sortGap?.restore();
+      sortGap = null;
+    } else {
+      dragHoverGroupId.value = null;
+      const list = imageGroupRefs.get(groupId)?.querySelector<HTMLElement>(".image-list");
+      const card = imageCardRefs.get(nativeImageDragId);
+      if (list && card) {
+        if (!sortGap) sortGap = createSortGap(card, ".image-card");
+        sortGap.update(list, event.clientX, event.clientY);
+      }
+    }
+    return;
+  }
+  if (isExternalFileDrag(event)) {
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+    dragHoverGroupId.value = groupId;
+  }
+}
+
+function handleGroupDragLeave(event: DragEvent, groupId: string): void {
+  const next = event.relatedTarget;
+  const scope = event.currentTarget;
+  if (next instanceof Node && scope instanceof Node && scope.contains(next)) return;
+  if (dragHoverGroupId.value === groupId) dragHoverGroupId.value = null;
+}
+
+function handleGroupDrop(event: DragEvent, groupId: string): void {
+  dragHoverGroupId.value = null;
+  if (draggingGroupId.value) {
+    const sourceGroupId = draggingGroupId.value;
+    draggingGroupId.value = null;
+    if (sourceGroupId !== groupId) {
+      const insertBefore = isGroupDropBefore(event, ".image-group", ".image-group-heading");
+      emit("reorderGroups", sourceGroupId, groupId, insertBefore);
+    }
+    return;
+  }
+  if (hasImageSortDrag(event)) {
+    const sourceId = event.dataTransfer?.getData(IMAGE_DRAG_SORT_MIME);
+    if (!sourceId || sourceId !== nativeImageDragId) {
+      finishImageNativeDrag();
+      return;
+    }
+    const sourceGroupId = nativeImageDragGroupId;
+    const droppedCardId = (event.target as HTMLElement).closest<HTMLElement>(".image-card")?.dataset.imageId;
+    const targetId = sourceGroupId === groupId && sortGap
+      ? getSortGapTargetId()
+      : droppedCardId;
+    if (sortGap && panelRef.value && targetId && targetId !== sourceId) suppressSortCommitMotion(panelRef.value);
+    finishImageNativeDrag();
+    if (sourceGroupId && sourceGroupId !== groupId) {
+      emit("moveToGroup", sourceId, groupId, targetId !== sourceId ? targetId : undefined);
+      return;
+    }
+    if (targetId && targetId !== sourceId) emit("reorder", sourceId, targetId);
+    return;
+  }
+  handleExternalDrop(event, groupId);
+}
+
+function handleGroupDragEnd(): void {
+  draggingGroupId.value = null;
+  dragHoverGroupId.value = null;
+  cancelDragDelete();
 }
 
 function handleImageDragEnter(event: DragEvent): void {
   const types = Array.from(event.dataTransfer?.types ?? []);
-  if (types.includes(IMAGE_DRAG_SORT_MIME)) return;
+  if (types.includes(IMAGE_DRAG_SORT_MIME) || types.includes(IMAGE_GROUP_DRAG_MIME)) return;
   if (types.includes("text/plain") && !types.includes("Files")) {
     isDragHover.value = true;
   }
@@ -437,6 +783,7 @@ function handleImageDragEnter(event: DragEvent): void {
 
 function handleImageDragLeave(): void {
   isDragHover.value = false;
+  dragHoverGroupId.value = null;
   externalDropTargetId.value = null;
   dragAutoScroll.reset();
 }
@@ -458,7 +805,9 @@ function getPointerId(event: PointerEvent): number {
 function updateImageDragPreview(state: ImagePointerDrag, event: PointerEvent): void {
   state.currentX = event.clientX;
   state.currentY = event.clientY;
-  const imageIndex = props.images.findIndex((image) => image.id === state.id);
+  const section = findImageGroupSection(state.id);
+  const list = section?.images ?? props.images;
+  const imageIndex = list.findIndex((image) => image.id === state.id);
   imageDragPreview.value = {
     id: state.id,
     src: state.image.src,
@@ -470,23 +819,42 @@ function updateImageDragPreview(state: ImagePointerDrag, event: PointerEvent): v
   };
 }
 
+function getHoveredGroupId(clientX: number, clientY: number): string | null {
+  for (const [groupId, element] of imageGroupRefs) {
+    const rect = element.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) continue;
+    if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
+      return groupId;
+    }
+  }
+  return null;
+}
+
+function getSourceImageListElement(groupId: string): HTMLElement | null {
+  return imageGroupRefs.get(groupId)?.querySelector<HTMLElement>(".image-list") ?? panelRef.value;
+}
+
 function startImagePointerDrag(state: ImagePointerDrag, event: PointerEvent): void {
   state.started = true;
   const card = imageCardRefs.get(state.id);
-  if (card) sortGap = createSortGap(card, '.image-card');
+  if (card) sortGap = createSortGap(card, ".image-card");
   draggingId.value = state.id;
   const anchor = imageCardRefs.get(state.id);
   beginDragDelete(() => emit("delete", state.id, anchor));
   closeMenu();
   updateImageDragPreview(state, event);
-  if (panelRef.value) sortGap?.update(panelRef.value, event.clientX, event.clientY);
+  const scope = getSourceImageListElement(state.sourceGroupId);
+  if (scope) sortGap?.update(scope, event.clientX, event.clientY);
   dragAutoScroll.update(state.scrollContainer ?? getCurrentImageListScrollContainer(), event.clientY);
 }
 
-function getImageDropTargetId(clientY: number): string | null {
+function getImageDropTargetId(clientY: number, groupId?: string): string | null {
   let closest: { id: string; distance: number } | null = null;
+  const list = groupId
+    ? groupedImages.value.find((group) => group.id === groupId)?.images ?? props.images
+    : props.images;
 
-  for (const image of props.images) {
+  for (const image of list) {
     const element = imageCardRefs.get(image.id);
     if (!element) continue;
 
@@ -505,9 +873,13 @@ function hasImageSortDrag(event: DragEvent): boolean {
   return Array.from(event.dataTransfer?.types ?? []).includes(IMAGE_DRAG_SORT_MIME);
 }
 
+function hasImageGroupDrag(event: DragEvent): boolean {
+  return Array.from(event.dataTransfer?.types ?? []).includes(IMAGE_GROUP_DRAG_MIME);
+}
+
 function isExternalFileDrag(event: DragEvent): boolean {
   const types = Array.from(event.dataTransfer?.types ?? []);
-  if (types.includes(IMAGE_DRAG_SORT_MIME)) return false;
+  if (types.includes(IMAGE_DRAG_SORT_MIME) || types.includes(IMAGE_GROUP_DRAG_MIME)) return false;
   return types.includes("Files");
 }
 
@@ -515,7 +887,9 @@ function handleImageCardDragOver(event: DragEvent, targetId: string): void {
   if (!isExternalFileDrag(event)) return;
   // External file drags only fire `drop` on the card when dragover allows it.
   event.preventDefault();
+  event.stopPropagation();
   if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+  dragHoverGroupId.value = null;
   externalDropTargetId.value = targetId;
 }
 
@@ -529,15 +903,24 @@ function handleImageCardDrop(event: DragEvent, targetId: string): void {
   if (files.length === 0) return;
   event.preventDefault();
   event.stopPropagation();
+  dragHoverGroupId.value = null;
   externalDropTargetId.value = null;
   emit("dropFiles", files, event.currentTarget as HTMLElement, targetId);
 }
 
 function handleImageListDragOver(event: DragEvent): void {
+  if (draggingGroupId.value) {
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    return;
+  }
   if (!nativeImageDragId || !event.dataTransfer || !hasImageSortDrag(event)) return;
   event.dataTransfer.dropEffect = "move";
+  const hoveredGroup = (event.target as HTMLElement)?.closest?.<HTMLElement>(".image-group[data-group-id]")?.dataset.groupId;
+  if (hoveredGroup && nativeImageDragGroupId && hoveredGroup !== nativeImageDragGroupId) return;
   const card = imageCardRefs.get(nativeImageDragId);
-  const list = event.currentTarget as HTMLElement;
+  const list = (nativeImageDragGroupId ? imageGroupRefs.get(nativeImageDragGroupId)?.querySelector<HTMLElement>(".image-list") : null)
+    ?? (event.currentTarget as HTMLElement);
   if (!sortGap && card) sortGap = createSortGap(card, ".image-card");
   sortGap?.update(list, event.clientX, event.clientY);
 }
@@ -554,11 +937,18 @@ function handleImageListDragLeave(event: DragEvent): void {
 function finishImageNativeDrag(): void {
   if (!nativeImageDragId) return;
   nativeImageDragId = null;
+  nativeImageDragGroupId = null;
+  dragHoverGroupId.value = null;
   sortGap?.restore();
   sortGap = null;
 }
 
 function handleImageListDrop(event: DragEvent): void {
+  if (draggingGroupId.value) {
+    draggingGroupId.value = null;
+    dragHoverGroupId.value = null;
+    return;
+  }
   if (!hasImageSortDrag(event)) {
     handleExternalDrop(event);
     return;
@@ -591,6 +981,7 @@ function cleanupImagePointerDrag(): void {
   imagePointerDrag = null;
   imageDragPreview.value = null;
   draggingId.value = null;
+  dragHoverGroupId.value = null;
   dragAutoScroll.reset();
 }
 
@@ -599,27 +990,41 @@ function finishImagePointerDrag(event?: PointerEvent, canceled = false): void {
   if (!state) return;
 
   removeImagePointerListeners();
-  if (event && !canceled && panelRef.value) sortGap?.update(panelRef.value, event.clientX, event.clientY);
+  const hoveredGroupId = event && !canceled ? getHoveredGroupId(event.clientX, event.clientY) : null;
+  const movingAcrossGroups = Boolean(hoveredGroupId && hoveredGroupId !== state.sourceGroupId);
+  if (event && !canceled && !movingAcrossGroups) {
+    const scope = getSourceImageListElement(state.sourceGroupId);
+    if (scope) sortGap?.update(scope, event.clientX, event.clientY);
+  }
   const hadGap = Boolean(sortGap);
-  if (hadGap && event && !canceled && panelRef.value) suppressSortCommitMotion(panelRef.value);
+  if (hadGap && event && !canceled && !movingAcrossGroups && panelRef.value) suppressSortCommitMotion(panelRef.value);
   const gapTargetId = getSortGapTargetId();
   sortGap?.restore(); sortGap = null;
   const deleted = state.started && event && !canceled ? finishDragDelete(event.clientX, event.clientY) : false;
   if (!deleted) cancelDragDelete();
-  if (state.started && event && !canceled) {
+  if (state.started && event && !canceled && !deleted) {
     event.preventDefault();
     suppressImageClickUntil = performance.now() + IMAGE_CLICK_SUPPRESS_MS;
-    const targetId = gapTargetId ?? (hadGap ? state.id : getImageDropTargetId(event.clientY));
-    if (!deleted && targetId && targetId !== state.id) emit("reorder", state.id, targetId);
+    if (movingAcrossGroups && hoveredGroupId) {
+      const targetGroup = groupedImages.value.find((group) => group.id === hoveredGroupId);
+      const targetCardId = targetGroup && !targetGroup.collapsed && targetGroup.images.length > 0
+        ? getImageDropTargetId(event.clientY, hoveredGroupId) ?? undefined
+        : undefined;
+      emit("moveToGroup", state.id, hoveredGroupId, targetCardId);
+    } else {
+      const targetId = gapTargetId ?? (hadGap ? state.id : getImageDropTargetId(event.clientY, state.sourceGroupId));
+      if (targetId && targetId !== state.id) emit("reorder", state.id, targetId);
+    }
   }
 
   imagePointerDrag = null;
   imageDragPreview.value = null;
   draggingId.value = null;
+  dragHoverGroupId.value = null;
   dragAutoScroll.reset();
 }
 
-function handleImagePointerDown(event: PointerEvent, image: StoredImage): void {
+function handleImagePointerDown(event: PointerEvent, image: StoredImage, groupId: string): void {
   thumbnailDragOrigin = null;
   if (event.button !== 0) return;
   // The thumbnail must keep the browser's native drag gesture so it can
@@ -640,6 +1045,7 @@ function handleImagePointerDown(event: PointerEvent, image: StoredImage): void {
   imagePointerDrag = {
     id: image.id,
     image,
+    sourceGroupId: groupId,
     pointerId: getPointerId(event),
     startX: event.clientX,
     startY: event.clientY,
@@ -670,7 +1076,18 @@ function handleImagePointerMove(event: PointerEvent): void {
   event.preventDefault();
   updateImageDragPreview(state, event);
   updateDragDelete(event.clientX, event.clientY);
-  if (panelRef.value) sortGap?.update(panelRef.value, event.clientX, event.clientY);
+  const hoveredGroupId = getHoveredGroupId(event.clientX, event.clientY);
+  if (hoveredGroupId && hoveredGroupId !== state.sourceGroupId) {
+    dragHoverGroupId.value = hoveredGroupId;
+    sortGap?.restore();
+    sortGap = null;
+  } else {
+    dragHoverGroupId.value = null;
+    const scope = getSourceImageListElement(state.sourceGroupId);
+    const card = imageCardRefs.get(state.id);
+    if (!sortGap && card) sortGap = createSortGap(card, ".image-card");
+    if (scope) sortGap?.update(scope, event.clientX, event.clientY);
+  }
   dragAutoScroll.update(state.scrollContainer ?? getCurrentImageListScrollContainer(), event.clientY);
 }
 
@@ -711,7 +1128,7 @@ function scrollImageListByWheel(container: HTMLElement, event: WheelEvent): void
 }
 
 function handleImageDragWheel(event: WheelEvent): void {
-  if (!draggingId.value) return;
+  if (!draggingId.value && !draggingGroupId.value) return;
   const container = getImageListScrollContainer(event.target) ?? getCurrentImageListScrollContainer();
   if (!container) return;
 
@@ -719,7 +1136,10 @@ function handleImageDragWheel(event: WheelEvent): void {
   event.stopPropagation();
   dragAutoScroll.pauseForWheel();
   scrollImageListByWheel(container, event);
-  if (imagePointerDrag && panelRef.value) sortGap?.update(panelRef.value, imagePointerDrag.currentX, imagePointerDrag.currentY);
+  if (imagePointerDrag && !dragHoverGroupId.value) {
+    const scope = getSourceImageListElement(imagePointerDrag.sourceGroupId);
+    if (scope) sortGap?.update(scope, imagePointerDrag.currentX, imagePointerDrag.currentY);
+  }
 }
 </script>
 
@@ -732,11 +1152,11 @@ function handleImageDragWheel(event: WheelEvent): void {
     tabindex="-1"
     @click="handleGuideClick"
     @dragover.prevent
-    @drop.prevent.stop="handleExternalDrop"
+    @drop.prevent.stop="handleExternalDrop($event)"
     @dragenter="handleImageDragEnter"
     @dragleave="handleImageDragLeave"
-    @dragend="finishImageNativeDrag(); handleImageDragLeave()"
-    @contextmenu="openMenu($event)"
+    @dragend="finishImageNativeDrag(); handleGroupDragEnd(); handleImageDragLeave()"
+    @contextmenu="openAreaMenu($event)"
   >
     <div v-if="!hideHeader" class="panel-header desk-zone-heading">
       <h1 :id="headerId">
@@ -745,14 +1165,14 @@ function handleImageDragWheel(event: WheelEvent): void {
       </h1>
       <div class="header-actions">
         <button
-          ref="pasteButtonRef"
-          class="image-paste-button icon-button"
+          ref="menuButtonRef"
+          class="image-menu-button icon-button"
           type="button"
-          :aria-label="uiText.images.pasteImage"
-          :title="uiText.images.pasteImage"
-          @click="pasteFromHeader"
+          :aria-label="uiText.images.menu"
+          :title="uiText.images.menu"
+          @click="openHeaderMenu"
         >
-          <NIcon :component="ClipboardOutline" />
+          <NIcon :component="Ellipsis" />
         </button>
       </div>
     </div>
@@ -765,55 +1185,136 @@ function handleImageDragWheel(event: WheelEvent): void {
       @dragover.prevent="handleImageListDragOver"
       @dragleave="handleImageListDragLeave"
       @drop.prevent.stop="handleImageListDrop"
-      @contextmenu.prevent.stop="openMenu($event)"
+      @contextmenu.prevent.stop="openAreaMenu($event)"
     >
-      <button
-        v-if="images.length === 0"
-        type="button"
-        class="workbench-empty-hint image-empty-hint"
-        @click.stop="openLocalFilePicker"
-      >{{ uiText.images.emptyHint }}</button>
-      <TransitionGroup name="image-reorder" tag="div" class="image-list" @before-leave="positionLeavingImage">
-      <div
-        v-for="(image, index) in images"
-        :key="image.id"
-        :ref="(element) => setImageCardRef(image.id, element)"
-        class="image-card"
-        :data-image-id="image.id"
-        :class="{
-          'is-dragging': draggingId === image.id,
-          'is-active': image.id === activePreviewId,
-          'is-menu-selected': menu?.id === image.id,
-          'is-paste-highlighted': image.id === pasteHighlightedId,
-          'is-drop-target': image.id === externalDropTargetId,
-          'is-missing': missingImageIds.has(image.id),
-        }"
-        role="button"
-        tabindex="0"
-        @click="handleImageCardClick($event, image.id)"
-        @keydown="handleCardSortKey($event, image.id)"
-        @keydown.enter.stop.prevent="handleCardEnter(image.id)"
-        @keydown.space.stop.prevent="handleImageCardClick($event as unknown as MouseEvent, image.id)"
-        @dblclick.stop.prevent="!missingImageIds.has(image.id) && emit('copy', image.id)"
-        @contextmenu.stop="openMenu($event, image.id)"
-        @dragover="handleImageCardDragOver($event, image.id)"
-        @dragleave="handleImageCardDragLeave(image.id)"
-        @drop="handleImageCardDrop($event, image.id)"
-        @pointerdown="handleImagePointerDown($event, image)"
-      >
-        <span class="image-index">{{ index + 1 }}</span>
-        <img
-          v-if="image.src && !missingImageIds.has(image.id)"
-          :src="image.src"
-          :alt="uiText.images.thumbnailAlt"
-          loading="lazy"
-          decoding="async"
-          draggable="true"
-          @error="markImageFailed(image.id)"
-          @dragstart.stop="handleImageNativeDragStart($event, image, index)"
-        />
-        <span v-else class="image-missing">{{ missingImageIds.has(image.id) ? uiText.images.missingDelete : uiText.images.loading }}</span>
-      </div>
+      <TransitionGroup name="image-group" tag="div" class="image-groups">
+        <section
+          v-for="group in groupedImages"
+          :key="group.id"
+          :ref="(element) => setImageGroupRef(group.id, element)"
+          class="image-group"
+          :class="{
+            'is-collapsed': group.collapsed,
+            'is-empty': group.images.length === 0,
+            'drag-hover': dragHoverGroupId === group.id,
+            'is-menu-selected': Boolean(menu && menu.groupId === group.id && !menu.id),
+          }"
+          :style="group.backgroundColor ? { '--image-group-color': group.backgroundColor } : undefined"
+          :data-group-id="group.id"
+          @dragover="handleGroupDragOver($event, group.id)"
+          @dragleave="handleGroupDragLeave($event, group.id)"
+          @drop.stop.prevent="handleGroupDrop($event, group.id)"
+        >
+          <div
+            class="image-group-heading"
+            :class="{
+              'is-dragging': draggingGroupId === group.id,
+              'is-static': groupedImages.length <= 1,
+              'is-sort-drop-target': group.collapsed && dragHoverGroupId === group.id,
+            }"
+            :draggable="groupedImages.length > 1"
+            @contextmenu.stop="openGroupMenu($event, group.id)"
+            @dragstart="handleGroupDragStart($event, group.id)"
+            @dragover="handleGroupDragOver($event, group.id)"
+            @drop.stop.prevent="handleGroupDrop($event, group.id)"
+            @dragend="handleGroupDragEnd"
+          >
+            <button
+              type="button"
+              class="image-group-collapse-button"
+              :class="{ 'is-collapsed': group.collapsed }"
+              :aria-label="group.collapsed ? uiText.images.expandGroup : uiText.images.collapseGroup"
+              :aria-expanded="!group.collapsed"
+              @mousedown.prevent
+              @click.stop="handleToggleGroupCollapsed(group)"
+              @dblclick.stop
+            >
+              <NIcon :component="ChevronDownOutline" />
+            </button>
+            <span v-if="group.backgroundColor" class="group-color-dot image-group-color-dot" aria-hidden="true" />
+            <span class="image-group-title" :title="group.title">{{ group.title }}</span>
+            <span class="image-group-count">{{ group.images.length }}</span>
+            <button
+              type="button"
+              class="image-group-paste-button icon-button desk-paste-button"
+              :aria-label="uiText.images.pasteImage"
+              :title="uiText.images.pasteImage"
+              @mousedown.prevent
+              @click.stop="pasteIntoGroup(group.id, $event.currentTarget as HTMLElement)"
+              @dblclick.stop
+            >
+              <NIcon :component="ClipboardOutline" />
+            </button>
+            <button
+              type="button"
+              class="image-group-menu-button icon-button"
+              :aria-label="uiText.images.menu"
+              :title="uiText.images.menu"
+              @mousedown.prevent
+              @click.stop="openGroupMenu($event, group.id, true)"
+              @dblclick.stop
+            >
+              <NIcon :component="Ellipsis" />
+            </button>
+          </div>
+          <div
+            class="image-group-content"
+            :class="{ 'is-collapsed': group.collapsed }"
+            :aria-hidden="group.collapsed"
+            :inert="group.collapsed"
+          >
+            <div class="image-group-clip">
+              <button
+                v-if="group.images.length === 0"
+                type="button"
+                class="workbench-empty-hint image-empty-hint"
+                @click.stop="openLocalFilePicker(group.id, $event.currentTarget as HTMLElement)"
+              >{{ uiText.images.emptyHint }}</button>
+              <TransitionGroup name="image-reorder" tag="div" class="image-list" @before-leave="positionLeavingImage">
+                <div
+                  v-for="(image, index) in group.images"
+                  :key="image.id"
+                  :ref="(element) => setImageCardRef(image.id, element)"
+                  class="image-card"
+                  :data-image-id="image.id"
+                  :class="{
+                    'is-dragging': draggingId === image.id,
+                    'is-active': image.id === activePreviewId,
+                    'is-menu-selected': menu?.id === image.id,
+                    'is-paste-highlighted': image.id === pasteHighlightedId,
+                    'is-drop-target': image.id === externalDropTargetId,
+                    'is-missing': missingImageIds.has(image.id),
+                  }"
+                  role="button"
+                  tabindex="0"
+                  @click="handleImageCardClick($event, image.id)"
+                  @keydown="handleCardSortKey($event, image.id)"
+                  @keydown.enter.stop.prevent="handleCardEnter(image.id)"
+                  @keydown.space.stop.prevent="handleImageCardClick($event as unknown as MouseEvent, image.id)"
+                  @dblclick.stop.prevent="!missingImageIds.has(image.id) && emit('copy', image.id)"
+                  @contextmenu.stop="openMenu($event, image.id)"
+                  @dragover="handleImageCardDragOver($event, image.id)"
+                  @dragleave="handleImageCardDragLeave(image.id)"
+                  @drop="handleImageCardDrop($event, image.id)"
+                  @pointerdown="handleImagePointerDown($event, image, group.id)"
+                >
+                  <span class="image-index">{{ index + 1 }}</span>
+                  <img
+                    v-if="image.src && !missingImageIds.has(image.id)"
+                    :src="image.src"
+                    :alt="uiText.images.thumbnailAlt"
+                    loading="lazy"
+                    decoding="async"
+                    draggable="true"
+                    @error="markImageFailed(image.id)"
+                    @dragstart.stop="handleImageNativeDragStart($event, image, index, group.id)"
+                  />
+                  <span v-else class="image-missing">{{ missingImageIds.has(image.id) ? uiText.images.missingDelete : uiText.images.loading }}</span>
+                </div>
+              </TransitionGroup>
+            </div>
+          </div>
+        </section>
       </TransitionGroup>
     </NScrollbar>
 
@@ -828,8 +1329,20 @@ function handleImageDragWheel(event: WheelEvent): void {
       <span v-else class="image-missing">{{ uiText.images.loading }}</span>
     </div>
 
-    <ContextMenu v-if="menu" :x="menu.x" :y="menu.y" :options="menuOptions"
+    <ContextMenu
+      v-if="menu"
+      :x="menu.x"
+      :y="menu.y"
+      :options="menuOptions"
+      @select="handleMenuSelect"
+      @clickoutside="exclusiveMenu.handleClickOutside"
+    />
 
-      @select="handleMenuSelect" @clickoutside="exclusiveMenu.handleClickOutside" />
+    <ImageGroupDialog
+      ref="groupDialogRef"
+      :language="language"
+      :groups="effectiveGroups"
+      @confirm="emit('saveGroup', $event)"
+    />
   </section>
 </template>

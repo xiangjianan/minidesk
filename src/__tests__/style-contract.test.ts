@@ -697,12 +697,12 @@ describe("workbench style contract", () => {
     expectSelectorBody(
       desk,
       ".workbench-zone-assets .image-list-scrollbar",
-      "width: calc(100% + 2px + var(--desk-group-scroll-gutter))",
+      "width: calc(100% + 2 * var(--desk-group-scroll-gutter))",
     );
     expectSelectorBody(
       desk,
-      ".workbench-zone-assets .image-list-scrollbar .image-list",
-      "padding-inline: 2px var(--desk-group-scroll-gutter)",
+      ".workbench-shell .image-groups",
+      "padding: var(--desk-group-top) var(--desk-group-scroll-gutter) 16px",
     );
     expectSelectorBody(
       desk,

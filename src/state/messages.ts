@@ -31,6 +31,7 @@ export type MessageKey =
   | "dataImported"
   | "dataCleared"
   | "deleteImage"
+  | "deleteImageGroup"
   | "deleteQuick"
   | "deleteQuickTag"
   | "deleteQuickTagWithButtons"
@@ -46,6 +47,7 @@ export type MessageKey =
   | "imageCopyFailed"
   | "linkOpened"
   | "confirmDeleteImage"
+  | "confirmDeleteImageGroup"
   | "confirmDeleteQuick"
   | "confirmDeleteQuickTag"
   | "confirmDeleteQuickTagWithButtons"
@@ -808,6 +810,38 @@ export const MESSAGE_CATALOG: Record<MessageKey, MessageEntry> = {
       "已连同按钮删除",
     ],
   },
+  confirmDeleteImageGroup: {
+    mood: "warning",
+    surface: "companion",
+    variants: [
+      "删除分组及全部图片？",
+      "分组和图片都会删除",
+      "连分组带图片一起删？",
+      "里面的图片也会删除",
+      "删除后不可恢复",
+      "清空整个图片分组？",
+      "确认删除整个分组？",
+      "分组下图片将全部删除",
+      "一并删除所有贴图？",
+      "图片会随分组一起删除",
+    ],
+  },
+  deleteImageGroup: {
+    mood: "calm",
+    surface: "companion",
+    variants: [
+      "分组及图片已删除",
+      "分组已整个清空",
+      "分组连同图片已移除",
+      "已删除整个分组",
+      "图片也一并清掉了",
+      "该分组已清空",
+      "分组删除完成",
+      "相关图片已删除",
+      "整组已移除",
+      "已连同图片删除",
+    ],
+  },
   confirmDeleteTodo: {
     mood: "warning",
     surface: "companion",
@@ -1046,6 +1080,8 @@ const EN_MESSAGE_VARIANTS = {
   dataImported: ["Data imported", "Import complete", "Board data updated"],
   dataCleared: ["Current workspace cleared", "This workspace was reset", "Workspace content cleared"],
   deleteImage: ["Image deleted", "Screenshot removed", "Image removed from the list"],
+  deleteImageGroup: ["Group and images deleted", "Group cleared with all its images", "The group and its images are gone"],
+  confirmDeleteImageGroup: ["Delete this group and all its images?", "The group and its images will be removed.", "Everything in this group will be deleted."],
   deleteQuick: ["Shortcut deleted", "Quick entry removed", "Shortcut removed"],
   deleteQuickTag: ["Tag deleted. Shortcuts moved to General.", "Tag removed. Shortcuts are now in General.", "Quick tag deleted and entries kept."],
   deleteQuickTagWithButtons: ["Group and buttons deleted", "Group cleared with all its buttons", "The group and its buttons are gone"],

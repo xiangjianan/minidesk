@@ -24,6 +24,14 @@ import WorkspaceSwitcher from "./components/WorkspaceSwitcher.vue";
 import { getCompanionGifSrc, getCompanionNotificationIconSrc } from "./state/companionGifThemes";
 import { nextManualTheme, resolveTheme, type ResolvedTheme } from "./state/theme";
 import {
+  DEFAULT_IMAGE_GROUP_ID,
+  insertImageIntoGroupList,
+  moveImageToGroupBottom,
+  moveImageToGroupList,
+  orderImagesByGroups,
+  resolveImageGroupId,
+} from "./state/imageGroups";
+import {
   deleteStoredImage,
   getImagePayloadId,
   hydrateCustomCompanionGif,
@@ -153,7 +161,11 @@ const workspaceMoveTargets = computed<WorkspaceMoveTarget[]>(() =>
       title: getWorkspaceBoardTitle(workspace),
       lists: workspace.todoLists.map((list) => ({ id: list.id, title: getDisplayTodoListTitle(list, state.language) })),
       quickGroups: workspace.quickTags.map((tag) => ({ id: tag.id, title: tag.title })),
+      imageGroups: workspace.imageGroups.map((group) => ({ id: group.id, title: group.title })),
     })),
+);
+const orderedWorkspaceImages = computed<StoredImage[]>(() =>
+  orderImagesByGroups(activeWorkspace.value.images, activeWorkspace.value.imageGroups),
 );
 const syncClientId = createId();
 const {
@@ -1154,10 +1166,23 @@ function applyWorkspaceMove(next: WorkspaceData[]): void {
   persistNow();
 }
 
-function moveImageAcrossWorkspaces(imageId: string, workspaceId: string): void {
-  const next = workspaceMover.moveImageToWorkspace(state.workspaces, state.activeWorkspaceId, imageId, workspaceId);
+function moveImageAcrossWorkspaces(imageId: string, workspaceId: string, groupId?: string): void {
+  const next = workspaceMover.moveImageToWorkspace(state.workspaces, state.activeWorkspaceId, imageId, workspaceId, groupId);
   if (next === state.workspaces) return;
   if (activePreviewId.value === imageId || closingPreviewId.value === imageId) clearImagePreview();
+  applyWorkspaceMove(next);
+}
+
+function moveImageGroupAcrossWorkspaces(groupId: string, workspaceId: string): void {
+  const movingPreview = Boolean(
+    activePreviewId.value
+    && activeWorkspace.value.images.some((image) =>
+      image.id === activePreviewId.value && resolveImageGroupId(image, activeWorkspace.value.imageGroups) === groupId,
+    ),
+  );
+  const next = workspaceMover.moveImageGroupToWorkspace(state.workspaces, state.activeWorkspaceId, groupId, workspaceId, state.language);
+  if (next === state.workspaces) return;
+  if (movingPreview) clearImagePreview();
   applyWorkspaceMove(next);
 }
 
@@ -1338,7 +1363,9 @@ async function confirmWorkspaceExport(): Promise<void> {
   const zones = [...exportZones.value];
   const serialized = getSerializableWorkspace(workspace, { includeImageData: true, omitInbox: true });
   const empty = defaultWorkspace(workspace.id, state.language);
-  if (!zones.includes("assets")) serialized.images = [];
+  if (!zones.includes("assets")) {
+    Object.assign(serialized, { imageGroups: empty.imageGroups, images: [] });
+  }
   if (!zones.includes("notes")) {
     Object.assign(serialized, { quickTags: empty.quickTags, quickButtons: [], quickOtherCollapsed: false, showHiddenQuickButtons: false, quickCompact: false, quickLayoutManual: false });
   }
@@ -2069,11 +2096,23 @@ function showPayloadSaveError(error: unknown, anchor?: HTMLElement): void {
   }
 }
 
+function resolveTargetImageGroupId(groupId?: string): string {
+  const groups = activeWorkspace.value.imageGroups;
+  if (groupId && groups.some((group) => group.id === groupId)) return groupId;
+  return groups[0]?.id ?? DEFAULT_IMAGE_GROUP_ID;
+}
+
+function expandImageGroupIfCollapsed(groupId: string): void {
+  const group = activeWorkspace.value.imageGroups.find((item) => item.id === groupId);
+  if (group?.collapsed) group.collapsed = false;
+}
+
 async function addPastedImageFile(file: File, request: ImagePasteRequest): Promise<StoredImage | undefined> {
   if (request.placement === "append") {
     return addImageFile(file, {
       showMessage: true,
       matchDisplaySizeToDevicePixelRatio: true,
+      groupId: request.groupId,
       onPersisted: (image) => publishPasteFeedback(image.id),
     });
   }
@@ -2126,9 +2165,11 @@ async function addPastedImageFile(file: File, request: ImagePasteRequest): Promi
   const displaySize = await getDevicePixelRatioDisplaySize(src);
   if (shouldBlockBoardEffects()) return undefined;
   if (!activeWorkspace.value.images.some((image) => image.id === request.targetId)) return undefined;
+  const targetGroupId = resolveImageGroupId(target, activeWorkspace.value.imageGroups);
   const image: StoredImage = {
     id: createId(),
     src,
+    groupId: targetGroupId,
     createdAt: Date.now(),
     ...(displaySize ?? {}),
   };
@@ -2148,6 +2189,7 @@ async function addPastedImageFile(file: File, request: ImagePasteRequest): Promi
     }
     return undefined;
   }
+  expandImageGroupIfCollapsed(targetGroupId);
   activeWorkspace.value.images.splice(targetIndex + (request.placement === "after" ? 1 : 0), 0, image);
   const persisted = persistNow("images", {
     imagePlacement: {
@@ -2167,16 +2209,7 @@ function publishPasteFeedback(id: string): void {
 }
 
 function insertStoredImage(image: StoredImage, afterId?: string): void {
-  if (!afterId) {
-    activeWorkspace.value.images.push(image);
-    return;
-  }
-  const index = activeWorkspace.value.images.findIndex((item) => item.id === afterId);
-  if (index < 0) {
-    activeWorkspace.value.images.push(image);
-    return;
-  }
-  activeWorkspace.value.images.splice(index + 1, 0, image);
+  insertImageIntoGroupList(activeWorkspace.value.images, image, activeWorkspace.value.imageGroups, afterId);
 }
 
 async function addImageFile(
@@ -2185,6 +2218,7 @@ async function addImageFile(
     showMessage?: boolean;
     matchDisplaySizeToDevicePixelRatio?: boolean;
     insertAfterId?: string;
+    groupId?: string;
     onPersisted?: (image: StoredImage) => void;
   } = {},
 ): Promise<StoredImage | undefined> {
@@ -2202,9 +2236,16 @@ async function addImageFile(
     ? await getDevicePixelRatioDisplaySize(src)
     : undefined;
   if (shouldBlockBoardEffects()) return undefined;
+  const afterTarget = options.insertAfterId
+    ? activeWorkspace.value.images.find((item) => item.id === options.insertAfterId)
+    : undefined;
+  const groupId = afterTarget
+    ? resolveImageGroupId(afterTarget, activeWorkspace.value.imageGroups)
+    : resolveTargetImageGroupId(options.groupId);
   const image: StoredImage = {
     id: createId(),
     src,
+    groupId,
     createdAt: Date.now(),
     ...(displaySize ?? {}),
   };
@@ -2223,6 +2264,7 @@ async function addImageFile(
     }
     return undefined;
   }
+  expandImageGroupIfCollapsed(groupId);
   insertStoredImage(image, options.insertAfterId);
   if (!persistNow("images")) return image;
   options.onPersisted?.(image);
@@ -2234,6 +2276,7 @@ async function addImageFiles(
   files: File[],
   anchor?: HTMLElement,
   targetId?: string,
+  groupId?: string,
 ): Promise<void> {
   if (shouldBlockBoardEffects()) return;
   const imageFiles = files.filter((file) => file.type.startsWith("image/"));
@@ -2248,7 +2291,7 @@ async function addImageFiles(
   // multi-file drop keeps its file order immediately after the target image.
   let insertAfterId = targetId;
   for (const file of imageFiles) {
-    const image = await addImageFile(file, { showMessage: false, insertAfterId });
+    const image = await addImageFile(file, { showMessage: false, insertAfterId, groupId });
     if (shouldBlockBoardEffects()) return;
     if (image) {
       added.push(image);
@@ -2274,16 +2317,134 @@ function handleBoardDrop(event: DragEvent): void {
 }
 
 function reorderImages(dragId: string, targetId: string): void {
+  const dragged = activeWorkspace.value.images.find((image) => image.id === dragId);
+  const target = activeWorkspace.value.images.find((image) => image.id === targetId);
+  if (dragged && target) {
+    dragged.groupId = resolveImageGroupId(target, activeWorkspace.value.imageGroups);
+  }
   moveItem(activeWorkspace.value.images, dragId, targetId);
   persistNow();
 }
 
 function moveImageToBottom(id: string): void {
-  const index = activeWorkspace.value.images.findIndex((image) => image.id === id);
-  if (index < 0 || index === activeWorkspace.value.images.length - 1) return;
-  const [image] = activeWorkspace.value.images.splice(index, 1);
-  activeWorkspace.value.images.push(image);
+  if (!moveImageToGroupBottom(activeWorkspace.value.images, id, activeWorkspace.value.imageGroups)) return;
   persistNow();
+}
+
+function moveImageToGroup(imageId: string, targetGroupId: string, targetId?: string): void {
+  if (!moveImageToGroupList(activeWorkspace.value.images, imageId, targetGroupId, activeWorkspace.value.imageGroups, targetId)) return;
+  persistNow();
+}
+
+function saveImageGroup(payload: { id?: string; title: string; backgroundColor?: string | null }): void {
+  const title = limitTitle(payload.title);
+  if (!title) return;
+  if (!payload.id) {
+    if (activeWorkspace.value.imageGroups.some((group) => group.title === title)) return;
+    activeWorkspace.value.imageGroups.push({
+      id: createId(),
+      title,
+      ...(payload.backgroundColor ? { backgroundColor: payload.backgroundColor } : {}),
+    });
+    persistNow();
+    return;
+  }
+
+  const current = activeWorkspace.value.imageGroups.find((group) => group.id === payload.id);
+  if (!current) return;
+  const duplicate = activeWorkspace.value.imageGroups.find((group) => group.id !== payload.id && group.title === title);
+  if (duplicate) {
+    for (const image of activeWorkspace.value.images) {
+      if (resolveImageGroupId(image, activeWorkspace.value.imageGroups) === payload.id) {
+        image.groupId = duplicate.id;
+      }
+    }
+    activeWorkspace.value.imageGroups = activeWorkspace.value.imageGroups.filter((group) => group.id !== payload.id);
+  } else {
+    current.title = title;
+    if (payload.backgroundColor !== undefined) {
+      if (payload.backgroundColor) current.backgroundColor = payload.backgroundColor;
+      else delete current.backgroundColor;
+    }
+  }
+  persistNow();
+}
+
+function toggleImageGroupCollapsed(id: string): void {
+  const group = activeWorkspace.value.imageGroups.find((item) => item.id === id);
+  if (!group) return;
+  group.collapsed = !group.collapsed;
+  persistNow();
+}
+
+function toggleAllImageGroupsCollapsed(collapsed: boolean): void {
+  for (const group of activeWorkspace.value.imageGroups) {
+    group.collapsed = collapsed;
+  }
+  persistNow();
+}
+
+function reorderImageGroups(dragId: string, targetId: string, insertBefore: boolean): void {
+  const list = activeWorkspace.value.imageGroups;
+  const from = list.findIndex((item) => item.id === dragId);
+  if (from < 0 || dragId === targetId) return;
+  const [moved] = list.splice(from, 1);
+  const to = list.findIndex((item) => item.id === targetId);
+  if (to < 0) {
+    list.splice(from, 0, moved);
+    return;
+  }
+  list.splice(insertBefore ? to : to + 1, 0, moved);
+  persistNow();
+}
+
+function deleteImageGroup(id: string, anchor?: HTMLElement): void {
+  if (activeWorkspace.value.imageGroups.length <= 1) {
+    showBubbleText(uiText.value.images.keepOneGroup, anchor, { explicit: true });
+    return;
+  }
+  const group = activeWorkspace.value.imageGroups.find((item) => item.id === id);
+  if (!group) return;
+  requestConfirmation("confirmDeleteImageGroup", anchor, () => {
+    if (activeWorkspace.value.imageGroups.length <= 1) return;
+    const workspaceId = activeWorkspace.value.id;
+    const groupIndex = activeWorkspace.value.imageGroups.findIndex((item) => item.id === id);
+    if (groupIndex < 0) return;
+    const removedGroup = JSON.parse(JSON.stringify(activeWorkspace.value.imageGroups[groupIndex]));
+    const removedImages = activeWorkspace.value.images
+      .map((item, index) => ({ item: JSON.parse(JSON.stringify(item)) as StoredImage, index }))
+      .filter(({ item }) => resolveImageGroupId(item, activeWorkspace.value.imageGroups) === id);
+    const removedImageIds = new Set(removedImages.map(({ item }) => item.id));
+    activeWorkspace.value.imageGroups = activeWorkspace.value.imageGroups.filter((item) => item.id !== id);
+    activeWorkspace.value.images = activeWorkspace.value.images.filter((image) => !removedImageIds.has(image.id));
+    if (activePreviewId.value && removedImageIds.has(activePreviewId.value)) {
+      const nextPreview = orderedWorkspaceImages.value[0];
+      if (nextPreview) {
+        activePreviewId.value = nextPreview.id;
+        activeEditorId.value = undefined;
+      } else {
+        clearImagePreview();
+      }
+    } else if (closingPreviewId.value && removedImageIds.has(closingPreviewId.value)) {
+      clearImagePreview();
+    }
+    persistNow();
+    showDeleteUndo(getMessage("deleteImageGroup", Math.random, state.language), anchor, () => {
+      const workspace = state.workspaces.find((item) => item.id === workspaceId);
+      if (!workspace || workspace.imageGroups.some((item) => item.id === id)) return;
+      workspace.imageGroups.splice(Math.min(groupIndex, workspace.imageGroups.length), 0, removedGroup);
+      for (const { item, index } of removedImages) {
+        if (!workspace.images.some((image) => image.id === item.id)) {
+          workspace.images.splice(Math.min(index, workspace.images.length), 0, item);
+        }
+      }
+      persistNow();
+    }, () => {
+      for (const { item } of removedImages) {
+        scheduleImagePayloadDeletion(getImagePayloadId(item));
+      }
+    }, true);
+  }, undefined, { confirmText: uiText.value.common.delete, cancelText: uiText.value.common.cancel, highlightTarget: null });
 }
 
 function requestImageCardDeletion(id: string, anchor?: HTMLElement): void {
@@ -3698,7 +3859,7 @@ function handleGlobalKeydown(event: KeyboardEvent): void {
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey
       && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
       event.preventDefault();
-      const images = activeWorkspace.value.images;
+      const images = orderedWorkspaceImages.value;
       const index = images.findIndex((image) => image.id === previewId);
       const target = images[index + (event.key === "ArrowUp" ? -1 : 1)];
       if (target) reorderImages(previewId, target.id);
@@ -3803,9 +3964,10 @@ function blurActiveBoardElement(): boolean {
 }
 
 function navigatePreview(direction: number): void {
-  const index = activeWorkspace.value.images.findIndex((image) => image.id === activePreviewId.value);
+  const images = orderedWorkspaceImages.value;
+  const index = images.findIndex((image) => image.id === activePreviewId.value);
   if (index < 0) return;
-  const next = activeWorkspace.value.images[index + direction];
+  const next = images[index + direction];
   if (next) {
     activePreviewId.value = next.id;
     activeEditorId.value = undefined;
@@ -3992,6 +4154,7 @@ function isImportPayload(payload: unknown): payload is Record<string, unknown> {
     "storageLines",
     "spaces",
     "activeSpaceId",
+    "imageGroups",
     "images",
     "quickTags",
     "quickButtons",
@@ -4378,6 +4541,7 @@ function moveItem<T extends { id: string }>(items: T[], dragId: string, targetId
           :key="state.activeWorkspaceId"
           :title="titles['image-title']"
           :images="activeWorkspace.images"
+          :groups="activeWorkspace.imageGroups"
           :move-targets="workspaceMoveTargets"
           :active-preview-id="activePreviewId"
           :paste-feedback="pasteFeedback"
@@ -4392,8 +4556,15 @@ function moveItem<T extends { id: string }>(items: T[], dragId: string, targetId
           @reorder="reorderImages"
           @move-to-bottom="moveImageToBottom"
           @move-to-workspace="moveImageAcrossWorkspaces"
+          @move-group-to-workspace="moveImageGroupAcrossWorkspaces"
           @paste="pasteImageFromClipboard"
           @drop-files="addImageFiles"
+          @save-group="saveImageGroup"
+          @toggle-group-collapsed="toggleImageGroupCollapsed"
+          @toggle-all-groups-collapsed="toggleAllImageGroupsCollapsed"
+          @delete-group="deleteImageGroup"
+          @reorder-groups="reorderImageGroups"
+          @move-to-group="moveImageToGroup"
           @guide="handleGuideClick"
         />
       </template>
@@ -4563,7 +4734,7 @@ function moveItem<T extends { id: string }>(items: T[], dragId: string, targetId
 
     <ImagePreview
       v-if="!isMobileBlocked && displayedPreviewId"
-      :images="activeWorkspace.images"
+      :images="orderedWorkspaceImages"
       :move-targets="workspaceMoveTargets"
       :active-id="displayedPreviewId"
       :edit-id="activeEditorId"

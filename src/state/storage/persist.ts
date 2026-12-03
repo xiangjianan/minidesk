@@ -4,6 +4,7 @@ import { normalizeSyncState, type ImagePlacementHint, type ImageReplacementHint,
 import { getSerializableState } from "./serialize";
 import { normalizeImportedState } from "./normalize";
 import { getImagePayloadId } from "../images";
+import { normalizeImageGroups } from "../imageGroups";
 
 export function loadState(storage: Storage = localStorage): BoardState {
   try {
@@ -76,7 +77,8 @@ export function saveStateWithConflictCheck(
         options.imagePlacement,
         options.imageReplacement,
       );
-      const merged = replaceWorkspaceImages(current, currentWorkspace.id, mergedImages);
+      const normalized = normalizeImageGroups(currentWorkspace.imageGroups, mergedImages, current.language);
+      const merged = replaceWorkspaceImages(current, currentWorkspace.id, normalized.images);
       const saved = writeSyncedState(merged, storage, {
         clientId: options.clientId,
         now: options.now,

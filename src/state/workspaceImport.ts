@@ -32,15 +32,29 @@ export function mergeImportedWorkspace(target: WorkspaceData, source: WorkspaceD
   };
   const copyImage = (image: StoredImage): StoredImage => ({ ...image, id: createId(), ...(image.src ? { payloadId: createId() } : {}) });
   if (zones.includes("assets")) {
+    const imageGroupMap = new Map<string, string>();
+    const targetGroups = workspace.imageGroups ?? (workspace.imageGroups = []);
+    for (const group of source.imageGroups ?? []) {
+      let existing = targetGroups.find((value) => value.id === group.id) ?? targetGroups.find((value) => value.title === group.title);
+      if (!existing) {
+        existing = { ...group };
+        targetGroups.push(existing);
+        result.added++;
+      }
+      imageGroupMap.set(group.id, existing.id);
+    }
+    const fallbackGroupId = targetGroups[0]?.id;
     for (const image of source.images) {
+      const mappedGroupId = (image.groupId ? imageGroupMap.get(image.groupId) : undefined) ?? fallbackGroupId;
+      const mappedImage = mappedGroupId ? { ...image, groupId: mappedGroupId } : image;
       // A fresh payload key prevents importing an image from overwriting an existing IndexedDB payload.
-      const safe = image.src ? { ...image, payloadId: createId() } : image;
-      const existing = workspace.images.find((value) => value.id === image.id);
-      if (existing && equal(existing, image)) { result.skipped++; continue; }
+      const safe = mappedImage.src ? { ...mappedImage, payloadId: createId() } : mappedImage;
+      const existing = workspace.images.find((value) => value.id === mappedImage.id);
+      if (existing && equal(existing, mappedImage)) { result.skipped++; continue; }
       if (existing) {
         result.conflicts++;
-        if (!copyConflicts || workspace.images.some((value) => equal(withoutId(value), withoutId(image)))) continue;
-        const duplicate = copyImage(image); workspace.images.push(duplicate); result.imagesToPersist.push(duplicate); result.added++; continue;
+        if (!copyConflicts || workspace.images.some((value) => equal(withoutId(value), withoutId(mappedImage)))) continue;
+        const duplicate = copyImage(mappedImage); workspace.images.push(duplicate); result.imagesToPersist.push(duplicate); result.added++; continue;
       }
       workspace.images.push(safe); result.imagesToPersist.push(safe); result.added++;
     }

@@ -50,7 +50,7 @@ const emit = defineEmits<{
   navigate: [direction: number];
   reorder: [dragId: string, targetId: string];
   moveToBottom: [id: string];
-  moveToWorkspace: [id: string, workspaceId: string];
+  moveToWorkspace: [id: string, workspaceId: string, groupId?: string];
   paste: [request: ImagePasteRequest];
   dropFiles: [files: File[], anchor: HTMLElement, targetId: string];
   tips: [anchor?: HTMLElement];
@@ -89,7 +89,18 @@ const menuOptions = computed<DropdownOption[]>(() => [
             label: uiText.value.common.moveToWorkspace,
             key: "move-workspace",
             icon: renderIcon(SwapHorizontalOutline),
-            children: props.moveTargets.map((target) => ({ label: target.title, key: `move-ws:${target.id}` })),
+            children: props.moveTargets.map((target) =>
+              target.imageGroups?.length
+                ? {
+                    label: target.title,
+                    key: `move-img-ws:${target.id}`,
+                    children: target.imageGroups.map((group) => ({
+                      label: group.title,
+                      key: `move-img:${target.id}:${group.id}`,
+                    })),
+                  }
+                : { label: target.title, key: `move-ws:${target.id}` },
+            ),
           }]
         : []),
       {
@@ -278,6 +289,17 @@ function handleMenuSelect(key: string): void {
   const current = menu.value;
   if (!current) return;
   closeMenu();
+  if (key.startsWith("move-img:")) {
+    for (const target of props.moveTargets) {
+      for (const group of target.imageGroups ?? []) {
+        if (key === `move-img:${target.id}:${group.id}`) {
+          emit("moveToWorkspace", current.id, target.id, group.id);
+          return;
+        }
+      }
+    }
+    return;
+  }
   if (key.startsWith("move-ws:")) {
     const workspaceId = key.slice("move-ws:".length);
     if (props.moveTargets.some((target) => target.id === workspaceId)) emit("moveToWorkspace", current.id, workspaceId);

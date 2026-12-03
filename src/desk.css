@@ -176,9 +176,23 @@ html[data-theme="dark"] .workbench-shell,
 
 /* Preserve card alignment while leaving room for the hover ring inside the scroll clip. */
 .workbench-zone-assets > .image-panel { overflow: visible; --desk-card-shadow: none; }
-.workbench-zone-assets .image-list-scrollbar { width: calc(100% + 2px + var(--desk-group-scroll-gutter)); margin-inline-start: -2px; }
-.workbench-zone-assets .image-list-scrollbar .image-list { padding-inline: 2px var(--desk-group-scroll-gutter); }
-.workbench-shell .image-list { padding: calc(var(--desk-group-top, 0px) + 2px) 0 16px; gap: 14px; }
+.workbench-zone-assets .image-list-scrollbar {
+  width: calc(100% + 2 * var(--desk-group-scroll-gutter));
+  margin-inline: calc(-1 * var(--desk-group-scroll-gutter));
+}
+.workbench-zone-assets .image-list-scrollbar > .n-scrollbar-container {
+  scroll-padding-top: var(--desk-group-heading-height);
+  overflow-anchor: none;
+}
+.workbench-shell .image-groups {
+  gap: var(--desk-group-gap);
+  padding: var(--desk-group-top) var(--desk-group-scroll-gutter) 16px;
+}
+.workbench-zone-assets .image-list-scrollbar .image-list { padding: 10px; }
+.workbench-zone-assets .image-list-scrollbar .image-list:empty { display: none; }
+.workbench-shell .image-list { gap: 10px; }
+.workbench-shell .image-group-title { font-size: 13px; font-weight: 500; color: var(--muted); }
+.workbench-shell .image-group-count { background: transparent; font-size: 12px; }
 .workbench-shell .image-card { border-radius: var(--desk-card-radius, 12px); background: var(--card); box-shadow: var(--desk-card-shadow, inset 0 0 0 1px var(--line-subtle), 0 2px 3px rgba(24, 35, 52, 0.025), 0 6px 16px rgba(24, 35, 52, 0.025)); }
 
 /* Put scroll rails in the zone inset while groups align with the header rule. */
@@ -259,7 +273,8 @@ html[data-theme="dark"] .workbench-shell,
 /* Keep the sticky header's rounded top corners while masking the scrolled card
    corners behind it with the viewport-aligned aurora surface. */
 .workbench-shell .todo-heading::before,
-.workbench-shell .quick-tag-heading::before {
+.workbench-shell .quick-tag-heading::before,
+.workbench-shell .image-group-heading::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -307,23 +322,27 @@ html[data-theme="dark"] .workbench-shell,
 .workbench-shell .todo-section { border-bottom: 0; margin-bottom: 0; }
 /* White cards rise above the page; quiet headers provide the third surface level. */
 .workbench-shell .todo-section,
-.workbench-shell .quick-tag-group {
+.workbench-shell .quick-tag-group,
+.workbench-shell .image-group {
   border-radius: var(--desk-card-radius);
   background: var(--desk-group-content);
   box-shadow: var(--desk-card-shadow);
 }
 .workbench-shell .todo-list-shell,
-.workbench-shell .quick-tag-content {
+.workbench-shell .quick-tag-content,
+.workbench-shell .image-group-content {
   border-radius: 0 0 var(--desk-card-radius) var(--desk-card-radius);
   background: transparent;
   overflow: hidden;
 }
-.workbench-shell .quick-tag-content {
+.workbench-shell .quick-tag-content,
+.workbench-shell .image-group-content {
   grid-template-columns: minmax(0, 1fr);
 }
 .workbench-shell .todo-list { padding: 8px; }
 /* Keep the card fill while the grid shrinks/grows, as reminder lists do. */
-.workbench-shell .quick-tag-content.is-collapsed { background: transparent; }
+.workbench-shell .quick-tag-content.is-collapsed,
+.workbench-shell .image-group-content.is-collapsed { background: transparent; }
 .workbench-shell .quick-tag-group.is-empty,
 .workbench-shell .quick-tag-group.is-empty > .quick-tag-content { background: transparent; }
 .workbench-shell .quick-tag-group.is-empty .quick-buttons { padding: 0; }
@@ -342,6 +361,7 @@ html[data-theme="dark"] .workbench-shell,
 }
 .workbench-shell .quick-tag-heading .icon-button,
 .workbench-shell .quick-tag-add-button,
+.workbench-shell .image-group-heading .icon-button,
 .workbench-shell .todo-heading-actions > .icon-button {
   border-radius: 8px;
   box-shadow: none;
@@ -351,6 +371,8 @@ html[data-theme="dark"] .workbench-shell,
 .workbench-shell .quick-tag-heading .icon-button:focus-visible,
 .workbench-shell .quick-tag-add-button:hover,
 .workbench-shell .quick-tag-add-button:focus-visible,
+.workbench-shell .image-group-heading .icon-button:hover,
+.workbench-shell .image-group-heading .icon-button:focus-visible,
 .workbench-shell .todo-heading-actions > .icon-button:hover,
 .workbench-shell .todo-heading-actions > .icon-button:focus-visible {
   background: var(--secondary);
@@ -398,6 +420,7 @@ html[data-theme="dark"] .workbench-shell .space-text-panel {
 
 /* Use the same quiet elevation on all three dark content surfaces. */
 html[data-theme="dark"] .workbench-shell .quick-tag-group,
+html[data-theme="dark"] .workbench-shell .image-group,
 html[data-theme="dark"] .workbench-shell .todo-section,
 html[data-theme="dark"] .workbench-shell .space-text-panel {
   box-shadow: var(--desk-content-shadow);
@@ -570,7 +593,8 @@ html[data-theme="dark"] .workbench-shell .space-text-panel {
 .workbench-zone .panel-header h2 { flex-shrink: 1; }
 
 /* Keep each tag heading available while its actions scroll underneath. */
-.workbench-shell .quick-tag-heading {
+.workbench-shell .quick-tag-heading,
+.workbench-shell .image-group-heading {
   position: sticky;
   top: 0;
   z-index: 2;
@@ -581,13 +605,16 @@ html[data-theme="dark"] .workbench-shell .space-text-panel {
   box-shadow: none;
   border: 0;
 }
-.workbench-shell .quick-tag-title {
+.workbench-shell .quick-tag-title,
+.workbench-shell .image-group-title {
   flex: 1 1 auto;
   min-width: 0;
   max-width: none;
 }
-.workbench-shell .quick-tag-count { margin-left: auto; }
+.workbench-shell .quick-tag-count,
+.workbench-shell .image-group-count { margin-left: auto; }
 .workbench-shell button.quick-tag-collapse-button,
+.workbench-shell button.image-group-collapse-button,
 .workbench-shell button.todo-collapse-button,
 .workbench-shell button.space-collapse-button {
   position: static;
@@ -614,17 +641,21 @@ html[data-theme="dark"] .workbench-shell .space-text-panel {
   color: var(--primary);
 }
 .workbench-shell .quick-tag-collapse-button .n-icon,
+.workbench-shell .image-group-collapse-button .n-icon,
 .workbench-shell .todo-collapse-button .n-icon,
 .workbench-shell .space-collapse-button .n-icon {
   transform: none;
   transition: transform var(--motion-medium) var(--motion-ease);
 }
 .workbench-shell .quick-tag-collapse-button.is-collapsed .n-icon,
+.workbench-shell .image-group-collapse-button.is-collapsed .n-icon,
 .workbench-shell .todo-collapse-button.is-collapsed .n-icon,
 .workbench-shell .space-collapse-button.is-collapsed .n-icon { transform: rotate(-90deg); }
 .workbench-shell .todo-heading h3 { min-width: 0; }
 .workbench-shell .quick-tag-collapse-button:hover,
-.workbench-shell .quick-tag-collapse-button:focus-visible { color: var(--primary); }
+.workbench-shell .quick-tag-collapse-button:focus-visible,
+.workbench-shell .image-group-collapse-button:hover,
+.workbench-shell .image-group-collapse-button:focus-visible { color: var(--primary); }
 
 /* Let the section follow its animated content height in both directions.
    A fixed collapsed flex-basis makes the following list jump immediately. */
@@ -1129,14 +1160,23 @@ html[data-theme="dark"] .workbench-shell {
   min-height: 30px;
   padding: 0;
 }
+.workbench-shell .image-group-heading > :is(.image-group-paste-button, .image-group-menu-button) {
+  flex: 0 0 26px;
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0;
+}
 .workbench-shell .quick-tag-add-button .n-icon { font-size: 16px; }
 
 /* The confirmation tint must follow the header's rounded surface. */
-.workbench-shell :is(.todo-heading, .quick-tag-heading, .space-card-head)[data-confirm-target] {
+.workbench-shell :is(.todo-heading, .quick-tag-heading, .image-group-heading, .space-card-head)[data-confirm-target] {
   border-radius: var(--desk-card-radius) var(--desk-card-radius) 0 0;
 }
 .workbench-shell .todo-section.is-collapsed .todo-heading[data-confirm-target],
 .workbench-shell .quick-tag-group:has(> .quick-tag-content.is-collapsed) > .quick-tag-heading[data-confirm-target],
+.workbench-shell .image-group.is-collapsed > .image-group-heading[data-confirm-target],
 .workbench-shell .space-card.is-collapsed > .space-card-head[data-confirm-target] {
   border-radius: var(--desk-card-radius);
 }
@@ -1162,7 +1202,8 @@ html[data-theme="dark"] .workbench-shell {
   display: none;
 }
 .workbench-shell .todo-heading,
-.workbench-shell .quick-tag-heading {
+.workbench-shell .quick-tag-heading,
+.workbench-shell .image-group-heading {
   z-index: 4;
   isolation: isolate;
   background-color: var(--desk-surface);
@@ -1171,13 +1212,19 @@ html[data-theme="dark"] .workbench-shell {
   z-index: 1;
 }
 .workbench-shell .quick-tag-group,
+.workbench-shell .image-group,
 .workbench-shell .today-focus-section {
   clip-path: inset(0 round var(--desk-card-radius));
 }
-.workbench-shell :is(.quick-tag-count, .todo-count) {
+.workbench-shell :is(.quick-tag-count, .image-group-count, .todo-count) {
   min-width: 20px;
   padding-inline: 4px;
   margin-inline-end: 4px;
+}
+.workbench-shell .image-group-count {
+  min-width: 16px;
+  padding-inline: 2px;
+  margin-inline-end: 2px;
 }
 
 /* Briefly mark newly pasted items without shifting their layout. */
@@ -1286,6 +1333,39 @@ html[data-theme="dark"] .workbench-shell .todo-section[style*="--todo-list-color
 html[data-theme="dark"] .workbench-shell .todo-section.is-collapsed[style*="--todo-list-color"] .todo-heading::before {
   border-bottom-color: transparent;
 }
+
+.workbench-shell .image-group[style*="--image-group-color"] {
+  background: color-mix(in srgb, var(--image-group-color) 5%, rgba(255, 255, 255, 0.78));
+}
+.workbench-shell .image-group[style*="--image-group-color"]::before {
+  border-color: color-mix(in srgb, var(--image-group-color) 20%, #e4e8ef);
+}
+.workbench-shell .image-group[style*="--image-group-color"]::after {
+  border-color: color-mix(in srgb, var(--image-group-color) 20%, rgba(110, 130, 158, 0.14));
+}
+.workbench-shell .image-group[style*="--image-group-color"] > .image-group-heading::before {
+  background: color-mix(in srgb, var(--image-group-color) 10%, rgba(255, 255, 255, 0.90));
+  border-color: color-mix(in srgb, var(--image-group-color) 20%, rgba(110, 130, 158, 0.14));
+  border-bottom-color: color-mix(in srgb, var(--image-group-color) 18%, rgba(38, 61, 102, 0.05));
+}
+html[data-theme="dark"] .workbench-shell .image-group[style*="--image-group-color"] {
+  background: color-mix(in srgb, var(--image-group-color) 7%, rgba(30, 31, 38, 0.76));
+}
+html[data-theme="dark"] .workbench-shell .image-group[style*="--image-group-color"]::before {
+  border-color: color-mix(in srgb, var(--image-group-color) 20%, #30323b);
+}
+html[data-theme="dark"] .workbench-shell .image-group[style*="--image-group-color"]::after {
+  border-color: color-mix(in srgb, var(--image-group-color) 20%, rgba(210, 222, 245, 0.10));
+}
+html[data-theme="dark"] .workbench-shell .image-group[style*="--image-group-color"] > .image-group-heading::before {
+  background: color-mix(in srgb, var(--image-group-color) 13%, rgba(36, 38, 48, 0.92));
+  border-color: color-mix(in srgb, var(--image-group-color) 20%, rgba(210, 222, 245, 0.10));
+  border-bottom-color: color-mix(in srgb, var(--image-group-color) 18%, rgba(255, 255, 255, 0.06));
+}
+.workbench-shell .image-group.is-collapsed[style*="--image-group-color"] > .image-group-heading::before,
+html[data-theme="dark"] .workbench-shell .image-group.is-collapsed[style*="--image-group-color"] > .image-group-heading::before {
+  border-bottom-color: transparent;
+}
 .quick-list-colors { display: flex; flex-wrap: wrap; align-items: center; gap: 28px 8px; padding: 0 0 22px; border: 0; margin: 0; }
 .quick-list-colors legend { margin-bottom: 8px; }
 .quick-list-dialog .dialog-actions { justify-content: flex-end; }
@@ -1337,7 +1417,13 @@ html[data-theme="dark"] .quick-color-custom-preview {
   overflow-wrap: anywhere;
   pointer-events: none;
 }
-.image-empty-hint { padding: 14px 4px 0; white-space: pre-line; }
+.image-empty-hint {
+  display: block;
+  width: 100%;
+  padding: 14px 10px;
+  white-space: pre-line;
+  text-align: center;
+}
 .workbench-shell .quick-tag-clip:has(> .quick-empty-hint) > .quick-buttons { padding: 0; }
 .workbench-shell button.quick-empty-hint {
   display: flex;
@@ -1360,17 +1446,14 @@ html[data-theme="dark"] .quick-color-custom-preview {
 /* Match the in-flow list inset while a reminder fades out. */
 .workbench-shell .todo-list > .todo-move-leave-active { left: 8px; right: 8px; }
 
-/* Align image guidance with the center of a default empty quick-action list. */
-.image-list-scrollbar:has(.image-empty-hint) .n-scrollbar-content {
-  min-height: 88px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+/* Keep empty-image hint comfortably padded inside its group card. */
+.workbench-shell .image-group-clip > button.image-empty-hint {
+  width: calc(100% - 16px);
+  margin: 8px;
+  padding: 14px 10px;
+  font-size: 12px;
+  line-height: 1.5;
 }
-.image-list-scrollbar:has(.image-empty-hint) .image-list { display: none; }
-.image-empty-hint { padding-block: 0; }
-/* Center empty-image guidance across the visible image column. */
-.image-empty-hint { width: 100%; padding-inline: 4px 18px; text-align: center; }
 
 /* A quiet message for an entirely cleared workbench. */
 .empty-workbench-message { position: fixed; z-index: 1; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; color: var(--muted); font-size: 13px; text-align: center; pointer-events: none; }
@@ -1390,12 +1473,14 @@ html[data-theme="dark"] .quick-color-custom-preview {
    at rest and fade in quickly in place on hover or keyboard focus (zero layout shift). */
 @media (hover: hover) {
   .workbench-shell .quick-tag-heading > .quick-tag-count,
+  .workbench-shell .image-group-heading > .image-group-count,
   .workbench-shell .todo-heading-actions > .todo-count {
     opacity: 0;
     transition: opacity 85ms ease;
   }
 
   .workbench-shell .quick-tag-heading > :is(.quick-tag-add-button, .desk-paste-button, .quick-tag-menu-button),
+  .workbench-shell .image-group-heading > :is(.image-group-paste-button, .image-group-menu-button),
   .workbench-shell .todo-heading-actions > .icon-button {
     opacity: 0;
     pointer-events: none;
@@ -1407,6 +1492,9 @@ html[data-theme="dark"] .quick-color-custom-preview {
 
   .workbench-shell .quick-tag-group:hover > .quick-tag-heading > :is(.quick-tag-count, .quick-tag-add-button, .desk-paste-button, .quick-tag-menu-button),
   .workbench-shell .quick-tag-heading:has(> button:focus-visible:not([data-pointer-focus])) > :is(.quick-tag-count, .quick-tag-add-button, .desk-paste-button, .quick-tag-menu-button),
+  .workbench-shell .image-group:hover > .image-group-heading > :is(.image-group-count, .image-group-paste-button, .image-group-menu-button),
+  .workbench-shell .image-group.is-menu-selected > .image-group-heading > :is(.image-group-count, .image-group-paste-button, .image-group-menu-button),
+  .workbench-shell .image-group-heading:has(> button:focus-visible:not([data-pointer-focus])) > :is(.image-group-count, .image-group-paste-button, .image-group-menu-button),
   .workbench-shell .todo-section:hover > .todo-heading-sticky > .todo-heading .todo-heading-actions > :is(.todo-count, .icon-button),
   .workbench-shell .todo-heading:has(.todo-heading-actions > .icon-button:focus-visible:not([data-pointer-focus])) .todo-heading-actions > :is(.todo-count, .icon-button) {
     opacity: 1;
@@ -1923,6 +2011,7 @@ button.command-palette-item.is-active .command-palette-item-icon {
   .command-palette-enter-active .command-palette-dialog,
   .command-palette-leave-active .command-palette-dialog,
   .workbench-shell .quick-tag-heading > :is(.quick-tag-count, .quick-tag-add-button, .desk-paste-button, .quick-tag-menu-button),
+  .workbench-shell .image-group-heading > :is(.image-group-count, .image-group-paste-button, .image-group-menu-button),
   .workbench-shell .todo-heading-actions > :is(.todo-count, .icon-button) {
     transition: none;
   }
@@ -2052,11 +2141,11 @@ html[data-theme="dark"] .workbench-shell .space-text-panel {
 }
 
 /* A fine inner glass rim keeps each surface distinct against the background. */
-.workbench-shell :where(.todo-section, .today-focus-section, .quick-tag-group:not(.is-empty), .space-text-panel, .space-tabs-scrollbar),
+.workbench-shell :where(.todo-section, .today-focus-section, .quick-tag-group:not(.is-empty), .image-group, .space-text-panel, .space-tabs-scrollbar),
 .workbench-shell .image-card {
   position: relative;
 }
-.workbench-shell :where(.todo-section, .today-focus-section, .quick-tag-group:not(.is-empty), .space-text-panel, .space-tabs-scrollbar)::after,
+.workbench-shell :where(.todo-section, .today-focus-section, .quick-tag-group:not(.is-empty), .image-group, .space-text-panel, .space-tabs-scrollbar)::after,
 .workbench-shell .image-card::after {
   content: "";
   position: absolute;
@@ -2067,7 +2156,7 @@ html[data-theme="dark"] .workbench-shell .space-text-panel {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
   pointer-events: none;
 }
-html[data-theme="dark"] .workbench-shell :where(.todo-section, .today-focus-section, .quick-tag-group:not(.is-empty), .space-text-panel, .space-tabs-scrollbar)::after,
+html[data-theme="dark"] .workbench-shell :where(.todo-section, .today-focus-section, .quick-tag-group:not(.is-empty), .image-group, .space-text-panel, .space-tabs-scrollbar)::after,
 html[data-theme="dark"] .workbench-shell .image-card::after {
   border-color: rgba(210, 222, 245, 0.10);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
@@ -2077,13 +2166,15 @@ html[data-theme="dark"] .workbench-shell .image-card::after {
    stays behind the sticky heading's top corner mask, while ::before (z-index: 5)
    draws the bottom rounded border above the sticky heading as the card scrolls out. */
 .workbench-shell .todo-section::after,
-.workbench-shell .quick-tag-group:not(.is-empty)::after {
+.workbench-shell .quick-tag-group:not(.is-empty)::after,
+.workbench-shell .image-group::after {
   bottom: var(--desk-card-radius);
   border-bottom: 0;
   border-radius: var(--desk-card-radius) var(--desk-card-radius) 0 0;
 }
 .workbench-shell .todo-section::before,
-.workbench-shell .quick-tag-group:not(.is-empty)::before {
+.workbench-shell .quick-tag-group:not(.is-empty)::before,
+.workbench-shell .image-group::before {
   content: "";
   position: absolute;
   inset: auto 0 0 0;
@@ -2096,7 +2187,8 @@ html[data-theme="dark"] .workbench-shell .image-card::after {
   pointer-events: none;
 }
 html[data-theme="dark"] .workbench-shell .todo-section::before,
-html[data-theme="dark"] .workbench-shell .quick-tag-group:not(.is-empty)::before {
+html[data-theme="dark"] .workbench-shell .quick-tag-group:not(.is-empty)::before,
+html[data-theme="dark"] .workbench-shell .image-group::before {
   border-color: #30323b;
 }
 
@@ -2140,6 +2232,7 @@ html[data-theme="dark"] .workbench-shell .space-text-panel::after {
 .workbench-shell .todo-heading-sticky::before,
 .workbench-shell .todo-heading,
 .workbench-shell .quick-tag-heading,
+.workbench-shell .image-group-heading,
 .workbench-shell .space-card > .space-card-head {
   background:
     linear-gradient(rgba(255, 255, 255, 0.36), rgba(255, 255, 255, 0.36)),
@@ -2154,6 +2247,7 @@ html[data-theme="dark"] .workbench-shell .space-text-panel::after {
 html[data-theme="dark"] .workbench-shell .todo-heading-sticky::before,
 html[data-theme="dark"] .workbench-shell .todo-heading,
 html[data-theme="dark"] .workbench-shell .quick-tag-heading,
+html[data-theme="dark"] .workbench-shell .image-group-heading,
 html[data-theme="dark"] .workbench-shell .space-card > .space-card-head {
   background:
     linear-gradient(rgba(24, 26, 32, 0.44), rgba(24, 26, 32, 0.44)),
@@ -2166,7 +2260,8 @@ html[data-theme="dark"] .workbench-shell .space-card > .space-card-head {
 }
 
 .workbench-shell .todo-heading::before,
-.workbench-shell .quick-tag-heading::before {
+.workbench-shell .quick-tag-heading::before,
+.workbench-shell .image-group-heading::before {
   background: rgba(243, 248, 255, 0.92);
   border: 1px solid rgba(110, 130, 158, 0.16);
   border-bottom-color: rgba(38, 61, 102, 0.05);
@@ -2174,7 +2269,8 @@ html[data-theme="dark"] .workbench-shell .space-card > .space-card-head {
 }
 
 html[data-theme="dark"] .workbench-shell .todo-heading::before,
-html[data-theme="dark"] .workbench-shell .quick-tag-heading::before {
+html[data-theme="dark"] .workbench-shell .quick-tag-heading::before,
+html[data-theme="dark"] .workbench-shell .image-group-heading::before {
   background: rgba(36, 38, 48, 0.92);
   border-color: rgba(210, 222, 245, 0.10);
   border-bottom-color: rgba(255, 255, 255, 0.05);
@@ -2185,7 +2281,8 @@ html[data-theme="dark"] .workbench-shell .quick-tag-heading::before {
   border-radius: var(--desk-card-radius);
   border-bottom-color: transparent;
 }
-.workbench-shell .quick-tag-group:has(> .quick-tag-content.is-collapsed) > .quick-tag-heading::before {
+.workbench-shell .quick-tag-group:has(> .quick-tag-content.is-collapsed) > .quick-tag-heading::before,
+.workbench-shell .image-group.is-collapsed > .image-group-heading::before {
   border-bottom-color: transparent;
 }
 
@@ -2393,6 +2490,8 @@ html[data-theme="dark"] .default-message .n-alert {
 .workbench-shell .quick-tag-heading .icon-button:focus-visible,
 .workbench-shell .quick-tag-add-button:hover,
 .workbench-shell .quick-tag-add-button:focus-visible,
+.workbench-shell .image-group-heading .icon-button:hover,
+.workbench-shell .image-group-heading .icon-button:focus-visible,
 .workbench-shell .todo-heading-actions > .icon-button:hover,
 .workbench-shell .todo-heading-actions > .icon-button:focus-visible {
   background: var(--desk-row-hover);
@@ -2405,9 +2504,11 @@ html[data-theme="dark"] .default-message .n-alert {
   .workbench-zone,
   .workbench-shell .todo-section,
   .workbench-shell .quick-tag-group,
+  .workbench-shell .image-group,
   .workbench-shell .space-text-panel,
   .workbench-shell .todo-heading::before,
   .workbench-shell .quick-tag-heading::before,
+  .workbench-shell .image-group-heading::before,
   .workbench-shell .space-tabs-scrollbar,
   .n-dropdown-menu,
   .n-popover,
@@ -2426,12 +2527,14 @@ html[data-theme="dark"] .default-message .n-alert {
   .workbench-shell .todo-heading-sticky::before,
   .workbench-shell .todo-heading,
   .workbench-shell .quick-tag-heading,
+  .workbench-shell .image-group-heading,
   .workbench-shell .space-card > .space-card-head {
     background: var(--desk-surface);
   }
 
   .workbench-shell .todo-section,
   .workbench-shell .quick-tag-group,
+  .workbench-shell .image-group,
   .workbench-shell .space-text-panel,
   .workbench-shell .space-card,
   .workbench-shell .space-focus-shell,
@@ -2753,6 +2856,11 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color > .sp
   margin-inline: 2px 7px;
   background: var(--quick-list-color);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--quick-list-color) 18%, transparent);
+}
+.workbench-shell .image-group-color-dot {
+  margin-inline: 2px 6px;
+  background: var(--image-group-color);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--image-group-color) 18%, transparent);
 }
 .workbench-shell .todo-color-dot {
   margin-inline: 2px 7px;

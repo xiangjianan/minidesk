@@ -1,6 +1,7 @@
 import { createWorkspaceData } from "./workspaces";
 import { createId } from "./storage";
 import { DEFAULT_QUICK_LIST_ID } from "./quickLists";
+import { DEFAULT_IMAGE_GROUP_ID } from "./imageGroups";
 import type { AppLanguage, LineItem, WorkspaceData } from "../types";
 import seasidePhoto from "../example-seaside.jpg?inline";
 
@@ -22,7 +23,7 @@ export function createExampleWorkspace(language: AppLanguage): WorkspaceData {
   const zh = language === "zh";
   const workspace = createWorkspaceData(EXAMPLE_DESKTOP_TEXT[language].workspace, "", Date.now(), undefined, language);
   workspace.isExample = true;
-  workspace.images = exampleClippings(zh).map((src) => ({ id: createId(), src, createdAt: Date.now() }));
+  workspace.images = exampleClippings(zh).map((src) => ({ id: createId(), src, groupId: DEFAULT_IMAGE_GROUP_ID, createdAt: Date.now() }));
   const projectTagId = createId();
   workspace.quickTags.push({ id: projectTagId, title: zh ? "写作与发布" : "Writing & publishing", collapsed: false, column: 0 });
   workspace.quickButtons = [

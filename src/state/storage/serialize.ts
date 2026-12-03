@@ -7,6 +7,7 @@ import type {
   BoardState,
   CompanionCustomGif,
   CompanionCustomGifStored,
+  ImageGroup,
   LineItem,
   QuickButton,
   QuickTag,
@@ -38,11 +39,13 @@ export function getSerializableWorkspace(
     activeSpaceId: workspace.spaces.some((space) => space.id === workspace.activeSpaceId)
       ? workspace.activeSpaceId
       : workspace.spaces[0]?.id ?? DEFAULT_SPACE_ID,
+    imageGroups: cloneImageGroups(workspace.imageGroups),
     images: workspace.images.map((image) => {
       if (options.includeImageData) return { ...image };
       return {
         id: image.id,
         ...(image.payloadId ? { payloadId: image.payloadId } : {}),
+        ...(image.groupId ? { groupId: image.groupId } : {}),
         createdAt: image.createdAt,
         ...(image.displayWidth ? { displayWidth: image.displayWidth } : {}),
         ...(image.displayHeight ? { displayHeight: image.displayHeight } : {}),
@@ -127,6 +130,18 @@ function cloneCompletedVisibility(
   return Object.fromEntries(
     todoLists.map((list) => [list.id, Boolean(visibility[list.id])]),
   ) as TodoCompletedVisibility;
+}
+
+function cloneImageGroups(groups: ImageGroup[] | undefined): ImageGroup[] {
+  return (groups ?? []).map((group) => {
+    const backgroundColor = normalizeQuickColor(group.backgroundColor);
+    return {
+      id: group.id,
+      title: group.title,
+      ...(backgroundColor ? { backgroundColor } : {}),
+      ...(group.collapsed === true ? { collapsed: true } : {}),
+    };
+  });
 }
 
 function cloneQuickTags(tags: QuickTag[] | undefined): QuickTag[] {

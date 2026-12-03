@@ -62,20 +62,29 @@ export interface LineItem {
   marks?: TextMark[];
 }
 
+export interface ImageGroup {
+  id: string;
+  title: string;
+  backgroundColor?: string;
+  collapsed?: boolean;
+}
+
 export interface StoredImage {
   id: string;
   payloadId?: string;
   src?: string;
+  groupId?: string;
   createdAt: number;
   displayWidth?: number;
   displayHeight?: number;
 }
 
 export type ImagePasteRequest =
-  | { placement: "append"; anchor?: HTMLElement }
+  | { placement: "append"; groupId?: string; anchor?: HTMLElement }
   | {
       placement: "before" | "after" | "replace";
       targetId: string;
+      groupId?: string;
       anchor: HTMLElement;
     };
 
@@ -169,6 +178,7 @@ export interface WorkspaceData {
   storageLines: LineItem[];
   spaces: WorkspaceSpace[];
   activeSpaceId: string;
+  imageGroups: ImageGroup[];
   images: StoredImage[];
   quickTags: QuickTag[];
   quickButtons: QuickButton[];
@@ -254,4 +264,5 @@ export interface WorkspaceMoveTarget {
   /** 提醒事项条目移动时需要的第二级列表选择；其他场景不使用。 */
   lists: { id: string; title: string }[];
   quickGroups?: { id: string; title: string }[];
+  imageGroups?: { id: string; title: string }[];
 }

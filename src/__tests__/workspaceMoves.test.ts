@@ -263,7 +263,7 @@ describe("moveImageToWorkspace", () => {
     const target = workspace("b", { images: [{ id: "last", createdAt: 2 }] });
     const next = moveImageToWorkspace([source, target], "a", "image", "b");
     expect(next[0].images).toEqual([]);
-    expect(next[1].images).toEqual([...target.images, image]);
+    expect(next[1].images).toEqual([...target.images, { ...image, groupId: "image-general" }]);
     expect(source.images).toEqual([image]);
     expect(target.images).toHaveLength(1);
   });
