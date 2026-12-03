@@ -25,7 +25,7 @@ describe("image groups state", () => {
   it.each(["zh", "en"] as const)("creates a persisted default group for an empty workspace (%s)", (language) => {
     const workspace = normalizeWorkspaceData({}, language);
     expect(workspace.imageGroups).toEqual([
-      { id: DEFAULT_IMAGE_GROUP_ID, title: language === "zh" ? "常用" : "General", collapsed: false },
+      { id: DEFAULT_IMAGE_GROUP_ID, title: language === "zh" ? "随手贴" : "Clips", collapsed: false },
     ]);
     expect(workspace.images).toEqual([]);
     const restored = normalizeWorkspaceData(getSerializableWorkspace(workspace), language);
@@ -94,10 +94,11 @@ describe("image groups state", () => {
     expect(moveImageToGroupBottom(images, "a1", groups)).toBe(true);
     expect(images.filter((item) => item.groupId === "g1").map((item) => item.id)).toEqual(["a2", "a3", "a1"]);
 
-    // Move a2 to g2 before b1.
-    expect(moveImageToGroupList(images, "a2", "g2", groups, "b1")).toBe(true);
-    expect(images.filter((item) => item.groupId === "g2").map((item) => item.id)).toEqual(["a2", "b1"]);
-    expect(images.filter((item) => item.groupId === "g1").map((item) => item.id)).toEqual(["a3", "a1"]);
+    // Move a2 to g2 before b1, then move a3 to g2 after b1.
+    expect(moveImageToGroupList(images, "a2", "g2", groups, "b1", true)).toBe(true);
+    expect(moveImageToGroupList(images, "a3", "g2", groups, "b1", false)).toBe(true);
+    expect(images.filter((item) => item.groupId === "g2").map((item) => item.id)).toEqual(["a2", "b1", "a3"]);
+    expect(images.filter((item) => item.groupId === "g1").map((item) => item.id)).toEqual(["a1"]);
   });
 
   it("moves single images and entire image groups across workspaces cleanly", () => {

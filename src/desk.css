@@ -189,7 +189,11 @@ html[data-theme="dark"] .workbench-shell,
   padding: var(--desk-group-top) var(--desk-group-scroll-gutter) 16px;
 }
 .workbench-zone-assets .image-list-scrollbar .image-list { padding: 10px; }
+.workbench-zone-assets .image-list-scrollbar .image-list:empty,
+.workbench-zone-assets .image-list-scrollbar .image-list.is-sort-preview-empty { padding: 0; }
 .workbench-zone-assets .image-list-scrollbar .image-list:empty { display: none; }
+.workbench-shell .image-group.is-sort-preview-filled > .image-group-content .image-empty-hint { display: none; }
+.workbench-shell .image-groups > .sort-gap { border-radius: var(--desk-card-radius, 12px); }
 .workbench-shell .image-list { gap: 10px; }
 .workbench-shell .image-group-title { font-size: 13px; font-weight: 500; color: var(--muted); }
 .workbench-shell .image-group-count { background: transparent; font-size: 12px; }

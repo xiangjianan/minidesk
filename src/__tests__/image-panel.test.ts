@@ -1108,4 +1108,105 @@ describe("image groups interactions", () => {
     expect(wrapper.emitted("reorderGroups")).toEqual([["g1", "g2", false]]);
     wrapper.unmount();
   });
+
+  it("opens a live sort-gap placeholder inside another group when dragging an image across groups", async () => {
+    const wrapper = mountImagePanel(
+      [
+        { id: "a", groupId: "g1", src: "data:image/png;base64,aW1n", createdAt: 1 },
+        { id: "b", groupId: "g2", src: "data:image/png;base64,YmFy", createdAt: 2 },
+        { id: "c", groupId: "g2", src: "data:image/png;base64,Y2F0", createdAt: 3 },
+      ],
+      {
+        groups: [
+          { id: "g1", title: "A" },
+          { id: "g2", title: "B" },
+        ],
+      },
+    );
+
+    const groups = wrapper.findAll(".image-group");
+    const cards = wrapper.findAll(".image-card");
+    mockRect(groups[0].element, { left: 0, top: 0, width: 200, height: 120 });
+    mockRect(groups[1].element, { left: 0, top: 140, width: 200, height: 220 });
+    mockRect(cards[0].element, { left: 10, top: 40, width: 180, height: 70 });
+    mockRect(cards[1].element, { left: 10, top: 180, width: 180, height: 70 });
+    mockRect(cards[2].element, { left: 10, top: 260, width: 180, height: 70 });
+
+    const previousHitTest = document.elementFromPoint;
+    Object.defineProperty(document, "elementFromPoint", {
+      configurable: true,
+      value: (_x: number, y: number) => (y >= 260 ? cards[2].element : y >= 180 ? cards[1].element : cards[0].element),
+    });
+
+    dispatchPointer(cards[0].element, "pointerdown", { clientX: 50, clientY: 60 });
+    dispatchPointer(window, "pointermove", { clientX: 50, clientY: 235 });
+    await nextTick();
+
+    const targetList = groups[1].get(".image-list").element;
+    const gap = targetList.querySelector(".sort-gap");
+    expect(gap).not.toBeNull();
+    // Hovered bottom half of card b -> gap sits between card b and card c.
+    expect(gap?.previousElementSibling).toBe(cards[1].element);
+    expect(gap?.nextElementSibling).toBe(cards[2].element);
+
+    dispatchPointer(window, "pointerup", { clientX: 50, clientY: 235 });
+    await nextTick();
+
+    expect(wrapper.find(".sort-gap").exists()).toBe(false);
+    expect(wrapper.emitted("moveToGroup")).toEqual([["a", "g2", "b", false]]);
+    Object.defineProperty(document, "elementFromPoint", { configurable: true, value: previousHitTest });
+    wrapper.unmount();
+  });
+
+  it("opens a sort-gap placeholder inside an empty target group and highlights a collapsed group heading", async () => {
+    const wrapper = mountImagePanel(
+      [
+        { id: "a", groupId: "g1", src: "data:image/png;base64,aW1n", createdAt: 1 },
+      ],
+      {
+        groups: [
+          { id: "g1", title: "A" },
+          { id: "g2", title: "Empty" },
+          { id: "g3", title: "Collapsed", collapsed: true },
+        ],
+      },
+    );
+
+    const groups = wrapper.findAll(".image-group");
+    const cardA = groups[0].get(".image-card");
+    const emptyHint = groups[1].get(".image-empty-hint");
+    const collapsedHeading = groups[2].get(".image-group-heading");
+    mockRect(groups[0].element, { left: 0, top: 0, width: 200, height: 120 });
+    mockRect(cardA.element, { left: 10, top: 40, width: 180, height: 70 });
+    mockRect(groups[1].element, { left: 0, top: 140, width: 200, height: 100 });
+    mockRect(emptyHint.element, { left: 10, top: 180, width: 180, height: 50 });
+    mockRect(groups[2].element, { left: 0, top: 260, width: 200, height: 36 });
+    mockRect(collapsedHeading.element, { left: 0, top: 260, width: 200, height: 36 });
+
+    const previousHitTest = document.elementFromPoint;
+    Object.defineProperty(document, "elementFromPoint", {
+      configurable: true,
+      value: (_x: number, y: number) => (y >= 260 ? collapsedHeading.element : y >= 140 ? emptyHint.element : cardA.element),
+    });
+
+    dispatchPointer(cardA.element, "pointerdown", { clientX: 50, clientY: 60 });
+    dispatchPointer(window, "pointermove", { clientX: 50, clientY: 195 });
+    await nextTick();
+
+    // Empty target group shows the sort-gap inside its list and hides its empty hint via class.
+    expect(groups[1].get(".image-list").element.querySelector(".sort-gap")).not.toBeNull();
+    expect(groups[1].classes()).toContain("is-sort-preview-filled");
+
+    // Moving onto the collapsed group heading highlights it instead.
+    dispatchPointer(window, "pointermove", { clientX: 50, clientY: 275 });
+    await nextTick();
+    expect(collapsedHeading.classes()).toContain("is-sort-drop-target");
+
+    dispatchPointer(window, "pointerup", { clientX: 50, clientY: 275 });
+    await nextTick();
+    expect(wrapper.emitted("moveToGroup")).toEqual([["a", "g3"]]);
+
+    Object.defineProperty(document, "elementFromPoint", { configurable: true, value: previousHitTest });
+    wrapper.unmount();
+  });
 });

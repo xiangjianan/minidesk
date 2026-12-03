@@ -85,7 +85,7 @@ const emit = defineEmits<{
   toggleAllGroupsCollapsed: [collapsed: boolean];
   deleteGroup: [id: string, anchor?: HTMLElement];
   reorderGroups: [dragId: string, targetId: string, insertBefore: boolean];
-  moveToGroup: [imageId: string, groupId: string, targetId?: string];
+  moveToGroup: [imageId: string, groupId: string, targetId?: string, insertBefore?: boolean];
 }>();
 
 interface ImagePointerDrag {
@@ -698,25 +698,17 @@ function handleGroupDragOver(event: DragEvent, groupId: string): void {
     event.preventDefault();
     event.stopPropagation();
     if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
-    dragHoverGroupId.value = draggingGroupId.value === groupId ? null : groupId;
     return;
   }
   if (nativeImageDragId && hasImageSortDrag(event)) {
     event.preventDefault();
+    event.stopPropagation();
     if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
-    if (nativeImageDragGroupId !== groupId) {
-      dragHoverGroupId.value = groupId;
-      sortGap?.restore();
-      sortGap = null;
-    } else {
-      dragHoverGroupId.value = null;
-      const list = imageGroupRefs.get(groupId)?.querySelector<HTMLElement>(".image-list");
-      const card = imageCardRefs.get(nativeImageDragId);
-      if (list && card) {
-        if (!sortGap) sortGap = createSortGap(card, ".image-card");
-        sortGap.update(list, event.clientX, event.clientY);
-      }
-    }
+    const card = imageCardRefs.get(nativeImageDragId);
+    if (!sortGap && card) sortGap = createSortGap(card, ".image-card");
+    if (panelRef.value) sortGap?.update(panelRef.value, event.clientX, event.clientY);
+    const hasGapSlot = Boolean(sortGap?.collapsedTarget || (sortGap?.visible && (sortGap?.anchor || sortGap?.container)));
+    dragHoverGroupId.value = !hasGapSlot && nativeImageDragGroupId !== groupId ? groupId : null;
     return;
   }
   if (isExternalFileDrag(event)) {
@@ -731,6 +723,54 @@ function handleGroupDragLeave(event: DragEvent, groupId: string): void {
   const scope = event.currentTarget;
   if (next instanceof Node && scope instanceof Node && scope.contains(next)) return;
   if (dragHoverGroupId.value === groupId) dragHoverGroupId.value = null;
+}
+
+function captureSortGapOutcome() {
+  if (!sortGap) return null;
+  return {
+    visible: sortGap.visible,
+    anchor: sortGap.anchor,
+    before: sortGap.before,
+    container: sortGap.container,
+    collapsedTarget: sortGap.collapsedTarget,
+    indexTargetId: getSortGapTargetId(),
+  };
+}
+
+function commitImageGapDrop(
+  sourceId: string,
+  sourceGroupId: string | null,
+  gapState: ReturnType<typeof captureSortGapOutcome>,
+  fallback?: { groupId?: string | null; cardId?: string },
+): void {
+  if (gapState?.collapsedTarget) {
+    const targetGroupId = gapState.collapsedTarget.closest<HTMLElement>(".image-group")?.dataset.groupId;
+    if (targetGroupId && targetGroupId !== sourceGroupId) emit("moveToGroup", sourceId, targetGroupId);
+    return;
+  }
+  if (gapState?.visible && gapState.container) {
+    const targetGroupId = gapState.container.closest<HTMLElement>(".image-group")?.dataset.groupId;
+    if (targetGroupId && targetGroupId !== sourceGroupId) emit("moveToGroup", sourceId, targetGroupId);
+    return;
+  }
+  if (gapState?.visible && gapState.anchor) {
+    const targetCardId = gapState.anchor.dataset.imageId;
+    const targetGroupId = gapState.anchor.closest<HTMLElement>(".image-group")?.dataset.groupId;
+    if (targetGroupId && sourceGroupId && targetGroupId !== sourceGroupId) {
+      emit("moveToGroup", sourceId, targetGroupId, targetCardId !== sourceId ? targetCardId : undefined, gapState.before);
+      return;
+    }
+    const targetId = gapState.indexTargetId ?? targetCardId;
+    if (targetId && targetId !== sourceId) emit("reorder", sourceId, targetId);
+    return;
+  }
+  if (fallback?.groupId && sourceGroupId && fallback.groupId !== sourceGroupId) {
+    emit("moveToGroup", sourceId, fallback.groupId, fallback.cardId !== sourceId ? fallback.cardId : undefined);
+    return;
+  }
+  if (fallback?.cardId && fallback.cardId !== sourceId) {
+    emit("reorder", sourceId, fallback.cardId);
+  }
 }
 
 function handleGroupDrop(event: DragEvent, groupId: string): void {
@@ -752,25 +792,32 @@ function handleGroupDrop(event: DragEvent, groupId: string): void {
     }
     const sourceGroupId = nativeImageDragGroupId;
     const droppedCardId = (event.target as HTMLElement).closest<HTMLElement>(".image-card")?.dataset.imageId;
-    const targetId = sourceGroupId === groupId && sortGap
-      ? getSortGapTargetId()
-      : droppedCardId;
-    if (sortGap && panelRef.value && targetId && targetId !== sourceId) suppressSortCommitMotion(panelRef.value);
+    const gapState = captureSortGapOutcome();
+    const hasGapCommit = Boolean(gapState && (gapState.collapsedTarget || (gapState.visible && (gapState.anchor || gapState.container))));
+    if (hasGapCommit && panelRef.value) suppressSortCommitMotion(panelRef.value);
     finishImageNativeDrag();
-    if (sourceGroupId && sourceGroupId !== groupId) {
-      emit("moveToGroup", sourceId, groupId, targetId !== sourceId ? targetId : undefined);
-      return;
-    }
-    if (targetId && targetId !== sourceId) emit("reorder", sourceId, targetId);
+    commitImageGapDrop(sourceId, sourceGroupId, gapState, { groupId, cardId: droppedCardId });
     return;
   }
   handleExternalDrop(event, groupId);
 }
 
+function handleGroupsContainerDrop(event: DragEvent): void {
+  if (!draggingGroupId.value) return;
+  const sourceGroupId = draggingGroupId.value;
+  draggingGroupId.value = null;
+  dragHoverGroupId.value = null;
+  const last = groupedImages.value.filter((group) => group.id !== sourceGroupId).at(-1);
+  if (last) {
+    event.preventDefault();
+    event.stopPropagation();
+    emit("reorderGroups", sourceGroupId, last.id, false);
+  }
+}
+
 function handleGroupDragEnd(): void {
   draggingGroupId.value = null;
   dragHoverGroupId.value = null;
-  cancelDragDelete();
 }
 
 function handleImageDragEnter(event: DragEvent): void {
@@ -830,10 +877,6 @@ function getHoveredGroupId(clientX: number, clientY: number): string | null {
   return null;
 }
 
-function getSourceImageListElement(groupId: string): HTMLElement | null {
-  return imageGroupRefs.get(groupId)?.querySelector<HTMLElement>(".image-list") ?? panelRef.value;
-}
-
 function startImagePointerDrag(state: ImagePointerDrag, event: PointerEvent): void {
   state.started = true;
   const card = imageCardRefs.get(state.id);
@@ -843,8 +886,7 @@ function startImagePointerDrag(state: ImagePointerDrag, event: PointerEvent): vo
   beginDragDelete(() => emit("delete", state.id, anchor));
   closeMenu();
   updateImageDragPreview(state, event);
-  const scope = getSourceImageListElement(state.sourceGroupId);
-  if (scope) sortGap?.update(scope, event.clientX, event.clientY);
+  if (panelRef.value) sortGap?.update(panelRef.value, event.clientX, event.clientY);
   dragAutoScroll.update(state.scrollContainer ?? getCurrentImageListScrollContainer(), event.clientY);
 }
 
@@ -916,13 +958,9 @@ function handleImageListDragOver(event: DragEvent): void {
   }
   if (!nativeImageDragId || !event.dataTransfer || !hasImageSortDrag(event)) return;
   event.dataTransfer.dropEffect = "move";
-  const hoveredGroup = (event.target as HTMLElement)?.closest?.<HTMLElement>(".image-group[data-group-id]")?.dataset.groupId;
-  if (hoveredGroup && nativeImageDragGroupId && hoveredGroup !== nativeImageDragGroupId) return;
   const card = imageCardRefs.get(nativeImageDragId);
-  const list = (nativeImageDragGroupId ? imageGroupRefs.get(nativeImageDragGroupId)?.querySelector<HTMLElement>(".image-list") : null)
-    ?? (event.currentTarget as HTMLElement);
   if (!sortGap && card) sortGap = createSortGap(card, ".image-card");
-  sortGap?.update(list, event.clientX, event.clientY);
+  if (panelRef.value) sortGap?.update(panelRef.value, event.clientX, event.clientY);
 }
 
 function handleImageListDragLeave(event: DragEvent): void {
@@ -945,8 +983,7 @@ function finishImageNativeDrag(): void {
 
 function handleImageListDrop(event: DragEvent): void {
   if (draggingGroupId.value) {
-    draggingGroupId.value = null;
-    dragHoverGroupId.value = null;
+    handleGroupsContainerDrop(event);
     return;
   }
   if (!hasImageSortDrag(event)) {
@@ -956,12 +993,13 @@ function handleImageListDrop(event: DragEvent): void {
   const sourceId = event.dataTransfer?.getData(IMAGE_DRAG_SORT_MIME);
   if (!sourceId || sourceId !== nativeImageDragId) return;
 
-  const targetId = sortGap
-    ? getSortGapTargetId()
-    : (event.target as HTMLElement).closest<HTMLElement>(".image-card")?.dataset.imageId;
-  if (sortGap && panelRef.value && targetId && targetId !== sourceId) suppressSortCommitMotion(panelRef.value);
+  const sourceGroupId = nativeImageDragGroupId;
+  const droppedCardId = (event.target as HTMLElement).closest<HTMLElement>(".image-card")?.dataset.imageId;
+  const gapState = captureSortGapOutcome();
+  const hasGapCommit = Boolean(gapState && (gapState.collapsedTarget || (gapState.visible && (gapState.anchor || gapState.container))));
+  if (hasGapCommit && panelRef.value) suppressSortCommitMotion(panelRef.value);
   finishImageNativeDrag();
-  if (targetId && targetId !== sourceId) emit("reorder", sourceId, targetId);
+  commitImageGapDrop(sourceId, sourceGroupId, gapState, { cardId: droppedCardId });
 }
 
 function getSortGapTargetId(): string | undefined {
@@ -990,30 +1028,32 @@ function finishImagePointerDrag(event?: PointerEvent, canceled = false): void {
   if (!state) return;
 
   removeImagePointerListeners();
-  const hoveredGroupId = event && !canceled ? getHoveredGroupId(event.clientX, event.clientY) : null;
-  const movingAcrossGroups = Boolean(hoveredGroupId && hoveredGroupId !== state.sourceGroupId);
-  if (event && !canceled && !movingAcrossGroups) {
-    const scope = getSourceImageListElement(state.sourceGroupId);
-    if (scope) sortGap?.update(scope, event.clientX, event.clientY);
+  if (event && !canceled && panelRef.value) {
+    sortGap?.update(panelRef.value, event.clientX, event.clientY);
   }
-  const hadGap = Boolean(sortGap);
-  if (hadGap && event && !canceled && !movingAcrossGroups && panelRef.value) suppressSortCommitMotion(panelRef.value);
-  const gapTargetId = getSortGapTargetId();
+  const gapState = captureSortGapOutcome();
+  const hasGapCommit = Boolean(gapState && (gapState.collapsedTarget || (gapState.visible && (gapState.anchor || gapState.container))));
+  if (hasGapCommit && event && !canceled && panelRef.value) suppressSortCommitMotion(panelRef.value);
   sortGap?.restore(); sortGap = null;
   const deleted = state.started && event && !canceled ? finishDragDelete(event.clientX, event.clientY) : false;
   if (!deleted) cancelDragDelete();
   if (state.started && event && !canceled && !deleted) {
     event.preventDefault();
     suppressImageClickUntil = performance.now() + IMAGE_CLICK_SUPPRESS_MS;
-    if (movingAcrossGroups && hoveredGroupId) {
-      const targetGroup = groupedImages.value.find((group) => group.id === hoveredGroupId);
-      const targetCardId = targetGroup && !targetGroup.collapsed && targetGroup.images.length > 0
-        ? getImageDropTargetId(event.clientY, hoveredGroupId) ?? undefined
-        : undefined;
-      emit("moveToGroup", state.id, hoveredGroupId, targetCardId);
-    } else {
-      const targetId = gapTargetId ?? (hadGap ? state.id : getImageDropTargetId(event.clientY, state.sourceGroupId));
-      if (targetId && targetId !== state.id) emit("reorder", state.id, targetId);
+    if (hasGapCommit) {
+      commitImageGapDrop(state.id, state.sourceGroupId, gapState);
+    } else if (!gapState) {
+      const hoveredGroupId = getHoveredGroupId(event.clientX, event.clientY);
+      if (hoveredGroupId && hoveredGroupId !== state.sourceGroupId) {
+        const targetGroup = groupedImages.value.find((group) => group.id === hoveredGroupId);
+        const targetCardId = targetGroup && !targetGroup.collapsed && targetGroup.images.length > 0
+          ? getImageDropTargetId(event.clientY, hoveredGroupId) ?? undefined
+          : undefined;
+        emit("moveToGroup", state.id, hoveredGroupId, targetCardId);
+      } else {
+        const targetId = getImageDropTargetId(event.clientY, state.sourceGroupId);
+        if (targetId && targetId !== state.id) emit("reorder", state.id, targetId);
+      }
     }
   }
 
@@ -1076,18 +1116,7 @@ function handleImagePointerMove(event: PointerEvent): void {
   event.preventDefault();
   updateImageDragPreview(state, event);
   updateDragDelete(event.clientX, event.clientY);
-  const hoveredGroupId = getHoveredGroupId(event.clientX, event.clientY);
-  if (hoveredGroupId && hoveredGroupId !== state.sourceGroupId) {
-    dragHoverGroupId.value = hoveredGroupId;
-    sortGap?.restore();
-    sortGap = null;
-  } else {
-    dragHoverGroupId.value = null;
-    const scope = getSourceImageListElement(state.sourceGroupId);
-    const card = imageCardRefs.get(state.id);
-    if (!sortGap && card) sortGap = createSortGap(card, ".image-card");
-    if (scope) sortGap?.update(scope, event.clientX, event.clientY);
-  }
+  if (panelRef.value) sortGap?.update(panelRef.value, event.clientX, event.clientY);
   dragAutoScroll.update(state.scrollContainer ?? getCurrentImageListScrollContainer(), event.clientY);
 }
 
@@ -1128,7 +1157,7 @@ function scrollImageListByWheel(container: HTMLElement, event: WheelEvent): void
 }
 
 function handleImageDragWheel(event: WheelEvent): void {
-  if (!draggingId.value && !draggingGroupId.value) return;
+  if (!draggingId.value) return;
   const container = getImageListScrollContainer(event.target) ?? getCurrentImageListScrollContainer();
   if (!container) return;
 
@@ -1136,9 +1165,8 @@ function handleImageDragWheel(event: WheelEvent): void {
   event.stopPropagation();
   dragAutoScroll.pauseForWheel();
   scrollImageListByWheel(container, event);
-  if (imagePointerDrag && !dragHoverGroupId.value) {
-    const scope = getSourceImageListElement(imagePointerDrag.sourceGroupId);
-    if (scope) sortGap?.update(scope, imagePointerDrag.currentX, imagePointerDrag.currentY);
+  if (imagePointerDrag && panelRef.value) {
+    sortGap?.update(panelRef.value, imagePointerDrag.currentX, imagePointerDrag.currentY);
   }
 }
 </script>
@@ -1187,7 +1215,7 @@ function handleImageDragWheel(event: WheelEvent): void {
       @drop.prevent.stop="handleImageListDrop"
       @contextmenu.prevent.stop="openAreaMenu($event)"
     >
-      <TransitionGroup name="image-group" tag="div" class="image-groups">
+      <TransitionGroup name="image-group" tag="div" class="image-groups" @dragover.prevent @drop.stop.prevent="handleGroupsContainerDrop">
         <section
           v-for="group in groupedImages"
           :key="group.id"

@@ -2331,8 +2331,8 @@ function moveImageToBottom(id: string): void {
   persistNow();
 }
 
-function moveImageToGroup(imageId: string, targetGroupId: string, targetId?: string): void {
-  if (!moveImageToGroupList(activeWorkspace.value.images, imageId, targetGroupId, activeWorkspace.value.imageGroups, targetId)) return;
+function moveImageToGroup(imageId: string, targetGroupId: string, targetId?: string, insertBefore = true): void {
+  if (!moveImageToGroupList(activeWorkspace.value.images, imageId, targetGroupId, activeWorkspace.value.imageGroups, targetId, insertBefore)) return;
   persistNow();
 }
 

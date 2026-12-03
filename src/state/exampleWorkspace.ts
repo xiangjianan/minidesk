@@ -23,7 +23,19 @@ export function createExampleWorkspace(language: AppLanguage): WorkspaceData {
   const zh = language === "zh";
   const workspace = createWorkspaceData(EXAMPLE_DESKTOP_TEXT[language].workspace, "", Date.now(), undefined, language);
   workspace.isExample = true;
-  workspace.images = exampleClippings(zh).map((src) => ({ id: createId(), src, groupId: DEFAULT_IMAGE_GROUP_ID, createdAt: Date.now() }));
+  const researchImageGroupId = createId();
+  workspace.imageGroups.push({
+    id: researchImageGroupId,
+    title: zh ? "选题素材" : "Story research",
+    collapsed: false,
+  });
+  const clippings = exampleClippings(zh);
+  workspace.images = clippings.map((src, index) => ({
+    id: createId(),
+    src,
+    groupId: index === 0 ? DEFAULT_IMAGE_GROUP_ID : researchImageGroupId,
+    createdAt: Date.now(),
+  }));
   const projectTagId = createId();
   workspace.quickTags.push({ id: projectTagId, title: zh ? "写作与发布" : "Writing & publishing", collapsed: false, column: 0 });
   workspace.quickButtons = [

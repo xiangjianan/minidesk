@@ -20,6 +20,8 @@ describe("example workspace", () => {
     expect(workspace.isExample).toBe(true);
     expect(normalizeWorkspaceData(getSerializableWorkspace({ ...workspace, customTitles: { "board-title": "Renamed" } })).isExample).toBe(true);
     expect(normalizeWorkspaceData({ ...workspace, isExample: "true" }).isExample).toBeUndefined();
+    expect(workspace.imageGroups).toHaveLength(2);
+    expect(workspace.imageGroups[0].title).toBe(language === "zh" ? "随手贴" : "Clips");
     expect(workspace.images).toHaveLength(3);
     expect(workspace.images.every((image) => image.src?.startsWith("data:image/"))).toBe(true);
     expect(workspace.quickButtons).toHaveLength(5);

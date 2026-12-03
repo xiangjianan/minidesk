@@ -9,7 +9,7 @@ export function createSortGap(source: HTMLElement, selector: string) {
   gap.setAttribute('aria-hidden', 'true');
   gap.inert = true;
   gap.style.cssText = `height:${rect.height}px;width:${rect.width}px;max-width:100%;flex-shrink:0;border:0;padding:0;pointer-events:none;box-sizing:border-box;`;
-  if (selector === '.todo-item') gap.style.width = '100%';
+  if (selector === '.todo-item' || selector === '.image-card') gap.style.width = '100%';
   source.before(gap);
   source.style.display = 'none';
   let anchor: HTMLElement | null = null;
@@ -23,6 +23,7 @@ export function createSortGap(source: HTMLElement, selector: string) {
   const animations = new Map<HTMLElement, Animation>();
   const heightAnimations = new Map<HTMLElement, Animation>();
   const previewLists = new Set<HTMLElement>();
+  const previewGroups = new Set<HTMLElement>();
   function syncTodoPreview(list: HTMLElement | null) {
     if (selector !== '.todo-item' || !list?.matches('.todo-list')) return;
     previewLists.add(list);
@@ -31,13 +32,28 @@ export function createSortGap(source: HTMLElement, selector: string) {
     list.classList.toggle('is-sort-preview-empty', !hasRow && !hasGap);
     list.classList.toggle('is-sort-preview-filled', list.classList.contains('todo-empty-list') && hasGap);
   }
+  function syncImagePreview(list: HTMLElement | null) {
+    if (selector !== '.image-card' || !list?.matches('.image-list')) return;
+    previewLists.add(list);
+    const hasCard = Array.from(list.querySelectorAll<HTMLElement>('.image-card')).some(card => card !== source);
+    const hasGap = gap.parentElement === list && gap.style.display !== 'none';
+    list.classList.toggle('is-sort-preview-empty', !hasCard && !hasGap);
+    const group = list.closest<HTMLElement>('.image-group');
+    if (group) {
+      previewGroups.add(group);
+      group.classList.toggle('is-sort-preview-filled', group.classList.contains('is-empty') && hasGap);
+    }
+  }
   function moveGap(move: () => void, destination: HTMLElement) {
     const oldParent = gap.parentElement;
-    const groupSelector = selector === '.quick-button' ? '.quick-tag-group' : selector === '.todo-item' ? '.todo-section' : '';
+    const groupSelector = selector === '.quick-button' ? '.quick-tag-group'
+      : selector === '.todo-item' ? '.todo-section'
+      : selector === '.image-card' ? '.image-group' : '';
     const groups = groupSelector ? Array.from(new Set([gap.parentElement?.closest<HTMLElement>(groupSelector), destination.closest<HTMLElement>(groupSelector)].filter((el): el is HTMLElement => Boolean(el)))) : [];
     const heights = groups.map(group => group.getBoundingClientRect().height);
-    const animateRows = selector === '.todo-item' || selector === '.quick-button';
-    const parents = animateRows ? Array.from(new Set([oldParent, destination.closest<HTMLElement>(selector === '.todo-item' ? '.todo-list' : '.quick-buttons') ?? destination].filter((el): el is HTMLElement => el instanceof HTMLElement))) : [];
+    const animateRows = selector === '.todo-item' || selector === '.quick-button' || selector === '.image-card';
+    const listSelector = selector === '.todo-item' ? '.todo-list' : selector === '.quick-button' ? '.quick-buttons' : '.image-list';
+    const parents = animateRows ? Array.from(new Set([oldParent, destination.closest<HTMLElement>(listSelector) ?? destination].filter((el): el is HTMLElement => el instanceof HTMLElement))) : [];
     const rows = parents.flatMap(parent => Array.from(parent.children).filter((el): el is HTMLElement => el instanceof HTMLElement && el.matches(selector) && el !== source));
     const positions = rows.map(el => ({ visual: el.getBoundingClientRect(), layout: layoutBounds(el) }));
     const wasVisible = gap.style.display !== 'none';
@@ -46,6 +62,8 @@ export function createSortGap(source: HTMLElement, selector: string) {
     if (animateRows && oldParent !== gap.parentElement) gap.style.display = '';
     syncTodoPreview(oldParent);
     syncTodoPreview(gap.parentElement);
+    syncImagePreview(oldParent);
+    syncImagePreview(gap.parentElement);
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const destinations = rows.map(el => layoutBounds(el));
     rows.forEach((el, index) => {
@@ -79,7 +97,7 @@ export function createSortGap(source: HTMLElement, selector: string) {
     });
   }
   function isClippedContent(element: HTMLElement): boolean {
-    return Boolean(element.closest('.todo-section.is-collapsed, .todo-list-shell.is-hidden, .quick-tag-content.is-collapsed'));
+    return Boolean(element.closest('.todo-section.is-collapsed, .todo-list-shell.is-hidden, .quick-tag-content.is-collapsed, .image-group-content.is-collapsed'));
   }
   function layoutBounds(element: HTMLElement): DOMRect {
     const bounds = element.getBoundingClientRect();
@@ -100,7 +118,9 @@ export function createSortGap(source: HTMLElement, selector: string) {
   function update(root: HTMLElement, x: number, y: number) {
     clearCollapsedTarget();
     const hit = document.elementFromPoint?.(x, y);
-    const groupSelector = selector === '.todo-item' ? '.todo-section' : selector === '.quick-button' ? '.quick-tag-group' : '';
+    const groupSelector = selector === '.todo-item' ? '.todo-section'
+      : selector === '.quick-button' ? '.quick-tag-group'
+      : selector === '.image-card' ? '.image-group' : '';
     const gapGroup = groupSelector ? gap.closest(groupSelector) : null;
     const nextDisplay = gapGroup && !gapGroup.contains(hit) ? 'none' : '';
     if (gap.style.display !== nextDisplay && gap.parentElement) {
@@ -112,10 +132,13 @@ export function createSortGap(source: HTMLElement, selector: string) {
     const hitHeading = selector === '.todo-item'
       ? hit?.closest<HTMLElement>('.todo-section.is-collapsed .todo-heading')
       : selector === '.quick-button'
-        ? hit?.closest<HTMLElement>('.quick-tag-heading') : null;
+        ? hit?.closest<HTMLElement>('.quick-tag-heading')
+        : selector === '.image-card'
+          ? hit?.closest<HTMLElement>('.image-group-heading') : null;
     const closedQuickGroup = hitHeading?.parentElement?.querySelector(':scope > .quick-tag-content.is-collapsed');
-    if (hitHeading && (selector === '.todo-item' || closedQuickGroup) &&
-      !hitHeading.closest('.todo-section, .quick-tag-group')?.contains(source) && contains(hitHeading.getBoundingClientRect(), x, y)) {
+    const closedImageGroup = hitHeading?.parentElement?.querySelector(':scope > .image-group-content.is-collapsed');
+    if (hitHeading && (selector === '.todo-item' || closedQuickGroup || closedImageGroup) &&
+      !hitHeading.closest('.todo-section, .quick-tag-group, .image-group')?.contains(source) && contains(hitHeading.getBoundingClientRect(), x, y)) {
       collapsedTarget = hitHeading;
       hitHeading.classList.add('is-sort-drop-target');
       return;
@@ -125,25 +148,29 @@ export function createSortGap(source: HTMLElement, selector: string) {
     // Grid collapse clips content without removing its children's rectangles.
     // Those invisible rows can geometrically overlap a visible list below.
     const candidates = Array.from(root.querySelectorAll<HTMLElement>(selector)).filter(el => el !== source &&
-      (!['.todo-item', '.quick-button'].includes(selector) || !isClippedContent(el)));
+      (!['.todo-item', '.quick-button', '.image-card'].includes(selector) || !isClippedContent(el)));
     const hitItem = hit?.closest<HTMLElement>(selector);
     const item = candidates.find(el => contains(layoutBounds(el), x, y))
       ?? (hitItem && candidates.includes(hitItem) && !animations.has(hitItem) ? hitItem : null);
     if (!item) {
       const containers: Record<string, string> = {
-        '.todo-item': '.todo-list', '.quick-button': '.quick-buttons',
-        '.todo-section': '.todo-column', '.quick-tag-group': '.quick-tag-column',
+        '.todo-item': '.todo-list', '.quick-button': '.quick-buttons', '.image-card': '.image-list',
+        '.todo-section': '.todo-column', '.quick-tag-group': '.quick-tag-column', '.image-group': '.image-groups',
         '.space-card': '.space-card-column',
       };
       const destination = (containers[selector] ? hit?.closest<HTMLElement>(containers[selector]) : null)
         ?? (selector === '.todo-item' ? hit?.closest('.todo-section')?.querySelector<HTMLElement>('.todo-list')
-          : selector === '.quick-button' ? hit?.closest('.quick-tag-group:not(:has(.is-collapsed))')?.querySelector<HTMLElement>('.quick-buttons') : null);
+          : selector === '.quick-button' ? hit?.closest('.quick-tag-group:not(:has(.is-collapsed))')?.querySelector<HTMLElement>('.quick-buttons')
+          : selector === '.image-card' ? hit?.closest('.image-group:not(.is-collapsed)')?.querySelector<HTMLElement>('.image-list') : null);
       if (destination && !isClippedContent(destination)) {
         const items = Array.from(destination.querySelectorAll<HTMLElement>(selector)).filter(el => el !== source);
+        const first = items[0];
         const last = items.at(-1);
         if (!last) {
           moveGap(() => destination.append(gap), destination); container = destination; anchor = null;
-        } else if (y > layoutBounds(last).bottom || (selector === '.quick-button' && items.length === 1 &&
+        } else if (selector === '.image-card' && first && y < layoutBounds(first).top) {
+          moveGap(() => first.before(gap), destination); anchor = first; before = true; container = null;
+        } else if (y > layoutBounds(last).bottom || ((selector === '.quick-button' || selector === '.image-card') && items.length === 1 &&
           gap.parentElement !== destination && y >= layoutBounds(last).top && y <= layoutBounds(last).bottom)) {
           moveGap(() => last.after(gap), destination); anchor = last; before = false; container = null;
         }
@@ -153,7 +180,8 @@ export function createSortGap(source: HTMLElement, selector: string) {
     if (item === source) return;
     const heading = item.matches('.todo-section') ? item.querySelector('.todo-heading')
       : item.matches('.quick-tag-group') ? item.querySelector('.quick-tag-heading')
-        : item.matches('.space-card') ? item.querySelector('.space-card-head') : null;
+        : item.matches('.image-group') ? item.querySelector('.image-group-heading')
+          : item.matches('.space-card') ? item.querySelector('.space-card-head') : null;
     const layout = layoutBounds(item);
     const visual = item.getBoundingClientRect();
     const headingBounds = heading?.getBoundingClientRect();
@@ -165,7 +193,7 @@ export function createSortGap(source: HTMLElement, selector: string) {
     if (anchor === item && before === insertBefore) return;
     anchor = item; container = null; before = insertBefore;
     if (before ? item.previousElementSibling === gap : item.nextElementSibling === gap) return;
-    if (selector === '.todo-item' || selector === '.quick-button') {
+    if (selector === '.todo-item' || selector === '.quick-button' || selector === '.image-card') {
       moveGap(() => { if (before) item.before(gap); else item.after(gap); }, item);
     } else {
       // Within one list, only the siblings between the old and new gap move.
@@ -207,6 +235,7 @@ export function createSortGap(source: HTMLElement, selector: string) {
     clearCollapsedTarget();
     gap.remove();
     previewLists.forEach(list => list.classList.remove('is-sort-preview-empty', 'is-sort-preview-filled'));
+    previewGroups.forEach(group => group.classList.remove('is-sort-preview-filled'));
     if (source.parentElement !== parent || source.nextSibling !== next) parent.insertBefore(source, next?.parentNode === parent ? next : null);
     source.style.display = display;
     animations.forEach(animation => animation.cancel());
@@ -223,5 +252,6 @@ export function createSortGap(source: HTMLElement, selector: string) {
   return { update, restore, indexTarget,
     get collapsedTarget() { return collapsedTarget; },
     get intact() { return gap.parentElement !== null && source.parentElement === parent; },
+    get visible() { return gap.style.display !== 'none'; },
     get container() { return container; }, get anchor() { return anchor; }, get before() { return before; } };
 }

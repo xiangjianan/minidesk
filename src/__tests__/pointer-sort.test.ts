@@ -326,3 +326,48 @@ it('cancels a drop if a reactive update removed its landing gap', () => {
   target.dispatchEvent(click);
   expect(click.defaultPrevented).toBe(true);
 });
+
+it('shows a floating group preview and moves a sort-gap placeholder when sorting image groups', () => {
+  const { root } = fixture();
+  root.className = 'panel image-panel';
+  root.innerHTML = `
+    <div class="image-groups">
+      <section class="image-group" data-group-id="g1" style="--image-group-color:#3b82f6">
+        <div class="image-group-heading" draggable="true"><span>随手贴</span></div>
+        <div class="image-group-content"><div class="image-list"></div></div>
+      </section>
+      <section class="image-group" data-group-id="g2">
+        <div class="image-group-heading" draggable="true"><span>选题素材</span></div>
+        <div class="image-group-content"><div class="image-list"></div></div>
+      </section>
+    </div>
+  `;
+  const [group1, group2] = Array.from(root.querySelectorAll<HTMLElement>('.image-group'));
+  const heading1 = group1.querySelector<HTMLElement>('.image-group-heading')!;
+  const heading2 = group2.querySelector<HTMLElement>('.image-group-heading')!;
+  vi.spyOn(group1, 'getBoundingClientRect').mockReturnValue({ top: 0, left: 0, width: 180, height: 110, bottom: 110, right: 180 } as DOMRect);
+  vi.spyOn(heading1, 'getBoundingClientRect').mockReturnValue({ top: 0, left: 0, width: 180, height: 36, bottom: 36, right: 180 } as DOMRect);
+  vi.spyOn(group2, 'getBoundingClientRect').mockReturnValue({ top: 120, left: 0, width: 180, height: 110, bottom: 230, right: 180 } as DOMRect);
+  vi.spyOn(heading2, 'getBoundingClientRect').mockReturnValue({ top: 120, left: 0, width: 180, height: 36, bottom: 156, right: 180 } as DOMRect);
+  Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: vi.fn((_x: number, y: number) => (y >= 120 ? heading2 : heading1)) });
+
+  dispose?.();
+  dispose = installPointerSort(root, '.image-group-heading', () => {});
+  const dropped = vi.fn((event: Event) => {
+    expect((event as DragEvent).clientY).toBeCloseTo(120 + 36 * 0.75);
+  });
+  heading2.addEventListener('drop', dropped);
+
+  pointer(heading1, 'pointerdown', 18);
+  pointer(window, 'pointermove', 150);
+
+  const preview = document.body.querySelector<HTMLElement>(':scope > .workbench-shell[aria-hidden="true"]');
+  expect(preview?.querySelector('.image-group')?.getAttribute('data-group-id')).toBe('g1');
+  expect(group1.style.display).toBe('none');
+  expect(group2.nextElementSibling?.className).toBe('sort-gap');
+
+  pointer(window, 'pointerup', 150);
+  expect(dropped).toHaveBeenCalledOnce();
+  expect(root.querySelector('.sort-gap')).toBeNull();
+  expect(group1.style.display).toBe('');
+});

@@ -136,13 +136,14 @@ export function moveImageToGroupBottom(
   return true;
 }
 
-/** Move an image to a target group (optionally positioned at `targetId`). */
+/** Move an image to a target group (optionally positioned before or after `targetId`). */
 export function moveImageToGroupList(
   images: StoredImage[],
   imageId: string,
   targetGroupId: string,
   groups: ImageGroup[],
   targetId?: string,
+  insertBefore = true,
 ): boolean {
   if (!groups.some((group) => group.id === targetGroupId)) return false;
   const sourceIndex = images.findIndex((image) => image.id === imageId);
@@ -155,7 +156,7 @@ export function moveImageToGroupList(
   if (targetId) {
     const targetIndex = images.findIndex((item) => item.id === targetId);
     if (targetIndex >= 0) {
-      images.splice(targetIndex, 0, image);
+      images.splice(insertBefore ? targetIndex : targetIndex + 1, 0, image);
       return true;
     }
   }
