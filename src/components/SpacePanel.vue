@@ -660,7 +660,7 @@ function handleMenuSelect(key: string): void {
 }
 
 function handleCardDragStart(event: DragEvent, id: string): void {
-  if ((event.target as HTMLElement | null)?.closest("input, textarea, button")) {
+  if (props.spaces.length <= 1 || (event.target as HTMLElement | null)?.closest("input, textarea, button")) {
     event.preventDefault();
     return;
   }
@@ -965,7 +965,7 @@ function handlePanelTodoDrop(event: DragEvent): void {
               <div
                 class="space-card-head"
                 :data-space-tab-id="space.id"
-                draggable="true"
+                :draggable="spaces.length > 1"
                 @contextmenu.stop.prevent="openCardMenu($event, space.id)"
                 @dragstart="handleCardDragStart($event, space.id)"
                 @dragend="handleCardDragEnd"

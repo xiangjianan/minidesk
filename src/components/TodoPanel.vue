@@ -869,7 +869,7 @@ function clampColumn(column: number): number {
 
 function handleListDragStart(event: DragEvent, listId: TodoListId): void {
   const target = event.target as HTMLElement | null;
-  if (isListTitleEditing(listId)) {
+  if (effectiveTodoLists.value.length <= 1 || isListTitleEditing(listId)) {
     event.preventDefault();
     return;
   }
@@ -2400,7 +2400,7 @@ onUnmounted(() => focusRegionAnimation?.cancel());
         <div
           class="todo-heading"
           :class="{ 'is-sort-drop-target': list.collapsed && dragHoverListId === list.id, 'is-notify-flashing': isListTitleNotificationFlashing(list) }"
-          :draggable="!isListTitleEditing(list.id)"
+          :draggable="effectiveTodoLists.length > 1 && !isListTitleEditing(list.id)"
           @contextmenu="openHeadingActions($event, list.id)"
           @dragstart="handleListDragStart($event, list.id)"
           @dragend="draggedListId = null"

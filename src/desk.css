@@ -2753,6 +2753,9 @@ html[data-theme="dark"] .workbench-shell .space-card.has-card-color::before {
   -webkit-user-select: none;
 }
 
+.workbench-shell .space-card-head[draggable="true"] { cursor: grab; }
+.workbench-shell .space-card-head[draggable="true"]:active { cursor: grabbing; }
+
 /* Sticky card heading matching .todo-heading and .quick-tag-heading identically. */
 .workbench-shell .space-card > .space-card-head {
   position: sticky;

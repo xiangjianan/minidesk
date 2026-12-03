@@ -117,6 +117,14 @@ const defaultTodoLists = [
 ];
 
 describe("TodoPanel", () => {
+  it("only enables reminder group drag when more than one group exists", async () => {
+    const wrapper = mount(TodoPanel, { props: { todoLists: defaultTodoLists.slice(0, 1), todos: { morning: [], noon: [], evening: [] }, titles: DEFAULT_TITLES } });
+    expect(wrapper.get(".todo-heading").attributes("draggable")).toBe("false");
+    await wrapper.setProps({ todoLists: defaultTodoLists });
+    expect(wrapper.findAll(".todo-heading").every((head) => head.attributes("draggable") === "true")).toBe(true);
+    wrapper.unmount();
+  });
+
   it("offers list creation in the header menu without a redundant header add button", async () => {
     const wrapper = mount(TodoPanel, {
       props: { todoLists: defaultTodoLists, todos: { morning: [], noon: [], evening: [] }, titles: DEFAULT_TITLES },

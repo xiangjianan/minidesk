@@ -146,6 +146,16 @@ function readSource(path: string): string {
 }
 
 describe("QuickButtons", () => {
+  it("only enables quick group drag when more than one group is visible", async () => {
+    const tags = [{ id: "a", title: "A" }, { id: "b", title: "B" }];
+    const wrapper = mountQuickButtons({ tags: tags.slice(0, 1) });
+    expect(wrapper.get(".quick-tag-heading").attributes("draggable")).toBe("false");
+    expect(wrapper.get(".quick-tag-heading").classes()).toContain("is-static");
+    await wrapper.setProps({ tags });
+    expect(wrapper.findAll(".quick-tag-heading").every((head) => head.attributes("draggable") === "true")).toBe(true);
+    wrapper.unmount();
+  });
+
   it("shows the inline add-button row only in empty groups to keep populated groups compact", async () => {
     const wrapper = mountQuickButtons({
       tags: [{ id: "first", title: "常用" }, { id: "last", title: "工作" }],

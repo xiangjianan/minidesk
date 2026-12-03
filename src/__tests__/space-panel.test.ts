@@ -63,6 +63,15 @@ function mountSpacePanel(
 }
 
 describe("SpacePanel", () => {
+  it("only enables notebook heading drag when there is more than one group", async () => {
+    const spaces = [{ id: "a", title: "A", lines: [] }, { id: "b", title: "B", lines: [] }];
+    const wrapper = mountSpacePanel(spaces.slice(0, 1));
+    expect(wrapper.get(".space-card-head").attributes("draggable")).toBe("false");
+    await wrapper.setProps({ spaces });
+    expect(wrapper.findAll(".space-card-head").every((head) => head.attributes("draggable") === "true")).toBe(true);
+    wrapper.unmount();
+  });
+
   it("expands the first notebook by default on first load, collapses subsequent ones, and hides line counts", () => {
     const wrapper = mountSpacePanel([
       { id: "a", title: "常用命令", lines: [{ text: "npm run dev", indent: 0 }, { text: "npm test", indent: 0 }], backgroundColor: "#22c55e" },

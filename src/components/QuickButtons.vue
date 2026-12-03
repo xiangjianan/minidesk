@@ -657,6 +657,10 @@ function handleToggleShowHidden(anchor?: HTMLElement, tagId?: string): void {
 }
 
 function handleTagDragStart(event: DragEvent, id: string): void {
+  if (groupedButtons.value.length <= 1) {
+    event.preventDefault();
+    return;
+  }
   draggingTagId.value = id;
   const anchor = event.currentTarget as HTMLElement;
   beginDragDelete(() => emit("deleteTagWithButtons", id, anchor));
@@ -1022,10 +1026,10 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
           <div
             v-if="group.title"
             class="quick-tag-heading"
-            :class="{ 'is-dragging': draggingTagId === group.id, 'is-static': !group.reorderable, 'is-editing': editingTagId === group.id, 'is-sort-drop-target': group.collapsed && dragHoverGroupId === group.id }"
-            :draggable="group.reorderable && editingTagId !== group.id"
+            :class="{ 'is-dragging': draggingTagId === group.id, 'is-static': !group.reorderable || groupedButtons.length <= 1, 'is-editing': editingTagId === group.id, 'is-sort-drop-target': group.collapsed && dragHoverGroupId === group.id }"
+            :draggable="group.reorderable && groupedButtons.length > 1 && editingTagId !== group.id"
             @contextmenu="openTagMenu($event, group.id)"
-            @dragstart="group.reorderable && editingTagId !== group.id && handleTagDragStart($event, group.id)"
+            @dragstart="group.reorderable && handleTagDragStart($event, group.id)"
             @dragover="handleTagDragOver($event, group.id)"
             @drop.stop.prevent="onTagDrop($event, group.id)"
             @dragend="draggingTagId = null"
