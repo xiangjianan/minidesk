@@ -472,6 +472,7 @@ describe("SpacePanel", () => {
       const input = document.querySelector<HTMLInputElement>(".space-rename-dialog .space-rename-input");
       expect(input).not.toBeNull();
       expect(input?.value).toBe("工作空间");
+      expect(input?.selectionStart).toBe(input?.selectionEnd);
       input!.value = "资料";
       input!.dispatchEvent(new Event("input", { bubbles: true }));
       await wrapper.vm.$nextTick();

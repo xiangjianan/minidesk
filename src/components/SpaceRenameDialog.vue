@@ -46,7 +46,6 @@ async function openRename(id: string, currentTitle: string, currentColor?: strin
   show.value = true;
   await nextTick();
   inputRef.value?.focus();
-  inputRef.value?.select?.();
 }
 
 function close(): void {
