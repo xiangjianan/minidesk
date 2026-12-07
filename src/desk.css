@@ -727,7 +727,7 @@ html[data-theme="dark"] .workbench-shell .space-text-panel {
   background: var(--desk-row-hover);
   color: var(--primary);
 }
-.workbench-shell .todo-add-row .n-icon { flex-shrink: 0; font-size: 16px; }
+.workbench-shell .todo-add-row .n-icon { flex-shrink: 0; font-size: 16px; display: flex; align-items: center; justify-content: center; }
 .workbench-shell :is(.todo-add-row, .todo-heading-add-button, .quick-tag-add-button, .quick-add-row):active {
   transform: none;
 }
@@ -1040,6 +1040,7 @@ html[data-theme="dark"] .workbench-shell .space-text-panel {
 }
 
 .workbench-shell .todo-heading h3,
+.workbench-shell .image-group-title,
 .workbench-shell .quick-tag-title {
   color: var(--text);
   font-weight: 600;

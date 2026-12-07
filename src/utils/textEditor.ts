@@ -293,7 +293,9 @@ export function insertIndentedLineBreak(textarea: HTMLTextAreaElement): string {
     return textarea.value;
   }
   const previousLine = value.slice(lineStart, selectionStart);
-  textarea.setRangeText(`\n${getContinuationPrefix(previousLine)}`, textarea.selectionStart, textarea.selectionEnd, "end");
+  const followingText = value.slice(textarea.selectionEnd, lineEnd);
+  const prefix = /^\d+\.\s+/.test(followingText) ? "" : getContinuationPrefix(previousLine);
+  textarea.setRangeText(`\n${prefix}`, textarea.selectionStart, textarea.selectionEnd, "end");
   return textarea.value;
 }
 

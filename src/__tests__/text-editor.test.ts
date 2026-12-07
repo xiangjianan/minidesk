@@ -5,6 +5,7 @@ import {
   editorTextToLines,
   computeCaretRevealScroll,
   handleTextareaTab,
+  insertIndentedLineBreak,
   linesFromEditorState,
   moveCaretToLineBoundary,
   moveTextareaLine,
@@ -29,6 +30,15 @@ function apply(value: string, caret: number, shift = false): { value: string; ca
 // (run by the panel). renumbered() applies that pass so tests can assert the
 // final, user-visible result for the numbered-conversion cases.
 const renumbered = renumberOrderedListText;
+
+describe("numbered list line breaks", () => {
+  it("keeps an existing marker when splitting a joined list item", () => {
+    const value = "1. one\n2. two3. three";
+    const textarea = textareaWith(value, value.indexOf("3. three"));
+    insertIndentedLineBreak(textarea);
+    expect(textarea.value).toBe("1. one\n2. two\n3. three");
+  });
+});
 
 describe("appendContinuingListFormat — 拖入行延续最后一行的列表格式", () => {
   it("continues a numbered list with the next marker", () => {

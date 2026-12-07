@@ -7,7 +7,7 @@ import { getUiText } from "../state/i18n";
 import { TITLE_MAX_LENGTH, limitTitle } from "../state/titleLimits";
 import { QUICK_COLORS } from "../state/quickColors";
 
-const props = withDefaults(defineProps<{ language?: AppLanguage }>(), { language: "zh" });
+const props = withDefaults(defineProps<{ language?: AppLanguage; spaces?: { id: string; title: string }[] }>(), { language: "zh" });
 const emit = defineEmits<{
   confirm: [payload: { id?: string; title: string; backgroundColor: string | null }];
   cancel: [id?: string];
@@ -24,7 +24,8 @@ let confirmed = false;
 
 const isRename = computed(() => Boolean(editingId.value));
 const dialogTitle = computed(() => (isRename.value ? uiText.value.common.rename : uiText.value.space.create));
-const canSubmit = computed(() => Boolean(limitTitle(title.value)));
+const duplicate = computed(() => props.spaces?.some((space) => space.id !== editingId.value && space.title.trim() === limitTitle(title.value)) ?? false);
+const canSubmit = computed(() => Boolean(limitTitle(title.value)) && !duplicate.value);
 
 async function openCreate(defaultColor: string | null = null): Promise<void> {
   editingId.value = undefined;
@@ -56,7 +57,7 @@ function close(): void {
 
 function confirm(): void {
   const trimmed = limitTitle(title.value);
-  if (!trimmed) {
+  if (!trimmed || duplicate.value) {
     inputRef.value?.focus();
     return;
   }
@@ -105,6 +106,7 @@ defineExpose({ openCreate, openRename });
           }"
         />
       </label>
+      <div v-if="duplicate" role="alert">{{ uiText.todo.duplicateList }}</div>
       <fieldset v-if="!isRename" class="quick-list-colors">
         <legend>{{ uiText.space.color }}</legend>
         <button

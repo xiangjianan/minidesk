@@ -762,8 +762,6 @@ function handleListClick(event: MouseEvent, period: TodoPeriod): void {
     filledInput.blur();
     return;
   }
-  emitDeclutterPrompt(period, event.currentTarget as HTMLElement);
-  emit("create", period);
 }
 
 /**

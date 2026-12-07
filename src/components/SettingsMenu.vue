@@ -355,7 +355,7 @@ function clearCustomGifPreviews(): void {
 // Sortable notebook tabs prevent pointerdown's default action, so close before
 // the dropdown's outside-click handling can miss the interaction.
 function closeOnNotebookTabPointerDown(event: PointerEvent): void {
-  if (event.button === 0 && event.target instanceof Element && event.target.closest(".space-tab[role=tab]")) {
+  if (event.button === 0 && event.target instanceof Element && event.target.closest(".space-tab[role=tab], .space-card-head, .todo-heading, .quick-tag-heading, .image-group-heading")) {
     menuOpen.value = false;
     keepOpenAfterPreferenceSelect = false;
   }

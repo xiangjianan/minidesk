@@ -1200,7 +1200,7 @@ describe("TodoPanel", () => {
     expect(wrapper.emitted("createFromText")).toBeUndefined();
   });
 
-  it("keeps empty todo lists visually blank while preserving click-to-create", async () => {
+  it("does not create a reminder from blank space: keeps empty todo lists visually blank while preserving click-to-create", async () => {
     const wrapper = mount(TodoPanel, {
       props: {
         todos: {
@@ -1225,7 +1225,7 @@ describe("TodoPanel", () => {
 
     await wrapper.get('[data-testid="todo-list-morning"]').trigger("click");
 
-    expect(wrapper.emitted("create")?.[0]).toEqual(["morning"]);
+    expect(wrapper.emitted("create")).toBeUndefined();
   });
 
   it("offers a left-aligned add-reminder row in both populated and empty lists", async () => {
@@ -1267,7 +1267,7 @@ describe("TodoPanel", () => {
     wrapper.unmount();
   });
 
-  it("creates a reminder from blank space inside a non-empty list scrollbar", async () => {
+  it("does not create a reminder from blank space: creates a reminder from blank space inside a non-empty list scrollbar", async () => {
     const wrapper = mount(TodoPanel, {
       props: {
         todos: {
@@ -1289,7 +1289,7 @@ describe("TodoPanel", () => {
 
     await wrapper.get('.todo-section[data-period="morning"] .todo-list-scrollbar').trigger("click");
 
-    expect(wrapper.emitted("create")?.[0]).toEqual(["morning"]);
+    expect(wrapper.emitted("create")).toBeUndefined();
     wrapper.unmount();
   });
 
@@ -3320,7 +3320,7 @@ describe("TodoPanel", () => {
     vi.useRealTimers();
   });
 
-  it("creates a new blank todo when a non-empty list blank area is clicked after completing an item", async () => {
+  it("does not create a reminder from blank space: creates a new blank todo when a non-empty list blank area is clicked after completing an item", async () => {
     const wrapper = mount(TodoPanel, {
       props: {
         todos: {
@@ -3346,11 +3346,11 @@ describe("TodoPanel", () => {
     await wrapper.get('[data-testid="todo-list-morning"]').trigger("click");
 
     expect(wrapper.emitted("complete")?.[0].slice(0, 3)).toEqual(["morning", "a", true]);
-    expect(wrapper.emitted("create")?.[0]).toEqual(["morning"]);
+    expect(wrapper.emitted("create")).toBeUndefined();
     wrapper.unmount();
   });
 
-  it("creates a blank todo from a single click on non-empty blank list space", async () => {
+  it("does not create a reminder from blank space: creates a blank todo from a single click on non-empty blank list space", async () => {
     const wrapper = mount(TodoPanel, {
       props: {
         todos: {
@@ -3372,7 +3372,7 @@ describe("TodoPanel", () => {
 
     await wrapper.get('[data-testid="todo-list-morning"]').trigger("click");
 
-    expect(wrapper.emitted("create")?.[0]).toEqual(["morning"]);
+    expect(wrapper.emitted("create")).toBeUndefined();
     wrapper.unmount();
   });
 
@@ -4210,7 +4210,7 @@ describe("TodoPanel", () => {
     wrapper.unmount();
   });
 
-  it("adds to the last list from column whitespace only while that list is expanded", async () => {
+  it("does not create a reminder from blank space: adds to the last list from column whitespace only while that list is expanded", async () => {
     const lists = [
       { id: "first", title: "上方列表", collapsed: false, compact: false },
       { id: "last", title: "最后列表", collapsed: false, compact: false },
@@ -4220,10 +4220,10 @@ describe("TodoPanel", () => {
       global: { stubs: { Dropdown: dropdownStub, NDropdown: dropdownStub, NTooltip: tooltipStub } },
     });
     await wrapper.get(".todo-column").trigger("click");
-    expect(wrapper.emitted("create")?.at(-1)).toEqual(["last"]);
+    expect(wrapper.emitted("create")).toBeUndefined();
     await wrapper.setProps({ todoLists: [lists[0], { ...lists[1], collapsed: true }] });
     await wrapper.get(".todo-column").trigger("click");
-    expect(wrapper.emitted("create")).toHaveLength(1);
+    expect(wrapper.emitted("create")).toBeUndefined();
     wrapper.unmount();
   });
 

@@ -1039,6 +1039,7 @@ function createSpace(title?: string, backgroundColor?: string | null): void {
   materializeLegacySpaceCollapse();
   const id = createId();
   const resolvedTitle = title ? limitTitle(title) : nextSpaceTitle();
+  if (activeWorkspace.value.spaces.some((space) => getDisplaySpaceTitle(space, state.language) === resolvedTitle)) return;
   const resolvedColor = backgroundColor ? normalizeQuickColor(backgroundColor) : undefined;
   activeWorkspace.value.spaces.push({
     id,
@@ -1085,6 +1086,7 @@ function updateSpaceMaxColumns(count: number): void {
 function renameSpace(id: string, title: string): void {
   const space = activeWorkspace.value.spaces.find((item) => item.id === id);
   if (!space) return;
+  if (activeWorkspace.value.spaces.some((item) => item.id !== id && getDisplaySpaceTitle(item, state.language) === limitTitle(title))) return;
   space.title = getStoredSpaceTitle(id, limitTitle(title)) || space.title;
   if (pendingEditSpaceId.value === id) pendingEditSpaceId.value = null;
   persistNow();

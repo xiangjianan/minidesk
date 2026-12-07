@@ -1096,6 +1096,7 @@ function handlePanelTodoDrop(event: DragEvent): void {
     <SpaceRenameDialog
       ref="renameDialogRef"
       :language="props.language"
+      :spaces="props.spaces"
       @confirm="handleDialogConfirm"
       @cancel="handleDialogCancel"
     />
