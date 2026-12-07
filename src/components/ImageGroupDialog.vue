@@ -68,7 +68,7 @@ defineExpose({ open });
           :status="attempted ? 'error' : undefined"
         />
       </label>
-      <p v-if="attempted" role="alert">{{ text.todo.duplicateList }}</p>
+      <p v-if="attempted" class="group-name-error" role="alert">{{ text.todo.duplicateList }}</p>
       <fieldset v-if="!id" class="quick-list-colors">
         <legend>{{ text.images.groupColor }}</legend>
         <button

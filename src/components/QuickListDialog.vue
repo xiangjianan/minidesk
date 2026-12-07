@@ -44,7 +44,7 @@ defineExpose({ open });
   <NModal v-model:show="show" preset="card" class="quick-dialog quick-list-dialog" :mask-closable="false" :title="id ? text.common.rename : text.quick.newList" :aria-label="id ? text.common.rename : text.quick.newList">
     <form class="quick-form" autocomplete="off" @submit.prevent="confirm">
       <label><span>{{ text.quick.tagName }}</span><NInput ref="input" v-model:value="title" :maxlength="TITLE_MAX_LENGTH" show-count :status="attempted ? 'error' : undefined" /></label>
-      <p v-if="attempted" role="alert">{{ text.todo.duplicateList }}</p>
+      <p v-if="attempted" class="group-name-error" role="alert">{{ text.todo.duplicateList }}</p>
       <fieldset v-if="!id" class="quick-list-colors"><legend>{{ text.quick.buttonColor }}</legend>
         <button type="button" class="quick-color-none" :class="{ selected: color === null }" :aria-label="text.quick.noColor" :title="text.quick.noColor" :aria-pressed="color === null" @click="color = null">∅</button>
         <button v-for="swatch in QUICK_COLORS" :key="swatch" type="button" class="quick-color-swatch" :class="{ selected: color === swatch }" :style="{ '--quick-list-color': swatch }" :aria-label="swatch" :aria-pressed="color === swatch" @click="color = swatch" />

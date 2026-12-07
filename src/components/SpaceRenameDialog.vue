@@ -110,7 +110,7 @@ defineExpose({ openCreate, openRename });
           }"
         />
       </label>
-      <div v-if="showDuplicate" role="alert">{{ uiText.todo.duplicateList }}</div>
+      <div v-if="showDuplicate" class="group-name-error" role="alert">{{ uiText.todo.duplicateList }}</div>
       <fieldset v-if="!isRename" class="quick-list-colors">
         <legend>{{ uiText.space.color }}</legend>
         <button

@@ -8205,3 +8205,9 @@ html[data-theme="dark"] .default-message button.default-message-action:focus-vis
 @media (prefers-reduced-motion: reduce) {
   .drag-delete-zone, .drag-delete-enter-active, .drag-delete-leave-active { transition: none; }
 }
+
+.group-name-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 13px;
+}
