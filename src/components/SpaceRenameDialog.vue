@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { NButton, NInput, NModal } from "naive-ui";
 import type { InputInst } from "naive-ui";
 import type { AppLanguage } from "../types";
@@ -19,13 +19,15 @@ const inputRef = ref<InputInst | null>(null);
 const editingId = ref<string | undefined>(undefined);
 const title = ref("");
 const color = ref<string | null>(null);
+const showDuplicate = ref(false);
+watch(title, () => { showDuplicate.value = false; });
 const customColor = ref("#3b82f6");
 let confirmed = false;
 
 const isRename = computed(() => Boolean(editingId.value));
 const dialogTitle = computed(() => (isRename.value ? uiText.value.common.rename : uiText.value.space.create));
 const duplicate = computed(() => props.spaces?.some((space) => space.id !== editingId.value && space.title.trim() === limitTitle(title.value)) ?? false);
-const canSubmit = computed(() => Boolean(limitTitle(title.value)) && !duplicate.value);
+const canSubmit = computed(() => Boolean(limitTitle(title.value)));
 
 async function openCreate(defaultColor: string | null = null): Promise<void> {
   editingId.value = undefined;
@@ -33,6 +35,7 @@ async function openCreate(defaultColor: string | null = null): Promise<void> {
   color.value = defaultColor;
   customColor.value = defaultColor ?? "#3b82f6";
   confirmed = false;
+  showDuplicate.value = false;
   show.value = true;
   await nextTick();
   inputRef.value?.focus();
@@ -44,6 +47,7 @@ async function openRename(id: string, currentTitle: string, currentColor?: strin
   color.value = currentColor ?? null;
   customColor.value = currentColor ?? "#3b82f6";
   confirmed = false;
+  showDuplicate.value = false;
   show.value = true;
   await nextTick();
   inputRef.value?.focus();
@@ -58,6 +62,7 @@ function close(): void {
 function confirm(): void {
   const trimmed = limitTitle(title.value);
   if (!trimmed || duplicate.value) {
+    showDuplicate.value = Boolean(trimmed && duplicate.value);
     inputRef.value?.focus();
     return;
   }
@@ -106,7 +111,7 @@ defineExpose({ openCreate, openRename });
           }"
         />
       </label>
-      <div v-if="duplicate" role="alert">{{ uiText.todo.duplicateList }}</div>
+      <div v-if="showDuplicate" role="alert">{{ uiText.todo.duplicateList }}</div>
       <fieldset v-if="!isRename" class="quick-list-colors">
         <legend>{{ uiText.space.color }}</legend>
         <button
