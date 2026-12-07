@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { TITLE_MAX_LENGTH, limitTitle } from "../state/titleLimits";
-import { computed, nextTick, ref } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { NButton, NInput, NModal } from "naive-ui";
 import type { InputInst } from "naive-ui";
 import { findTodoListByTitle } from "../state/todoListNames";
@@ -17,9 +17,10 @@ const title = ref("");
 const editingId = ref<string>();
 const color = ref<string | null>(null);
 const customColor = ref("#80aed5");
-const duplicate = computed(() => Boolean(findTodoListByTitle((props.lists ?? []).filter(list => list.id !== editingId.value), limitTitle(title.value), props.language ?? "zh")));
-const canSubmit = computed(() => Boolean(limitTitle(title.value)) && !duplicate.value);
+const hasDuplicate = () => Boolean(findTodoListByTitle((props.lists ?? []).filter(list => list.id !== editingId.value), limitTitle(title.value), props.language ?? "zh"));
+const canSubmit = computed(() => Boolean(limitTitle(title.value)));
 const attempted = ref(false);
+watch(title, () => { attempted.value = false; });
 let anchor: HTMLElement | undefined;
 
 async function open(element?: HTMLElement, list?: TodoListConfig): Promise<void> {
@@ -37,8 +38,8 @@ async function open(element?: HTMLElement, list?: TodoListConfig): Promise<void>
 function confirm(): void {
   const trimmed = limitTitle(title.value);
   if (!trimmed) { inputRef.value?.focus(); return; }
-  attempted.value = true;
-  if (duplicate.value) { inputRef.value?.focus(); return; }
+  attempted.value = hasDuplicate();
+  if (attempted.value) { inputRef.value?.focus(); return; }
   emit("confirm", anchor, trimmed, editingId.value, color.value);
   show.value = false;
 }
@@ -59,10 +60,10 @@ defineExpose({ open });
     <form class="quick-form" autocomplete="off" @submit.prevent="confirm">
       <label for="todo-list-create-input">
         <span>{{ uiText.todo.listName }}</span>
-        <NInput ref="inputRef" v-model:value="title" :status="duplicate && (attempted || Boolean(limitTitle(title))) ? 'error' : undefined" :maxlength="TITLE_MAX_LENGTH" show-count
+        <NInput ref="inputRef" v-model:value="title" :status="attempted ? 'error' : undefined" :maxlength="TITLE_MAX_LENGTH" show-count
           :input-props="{ id: 'todo-list-create-input', class: 'todo-list-create-input', name: 'mini-desk-todo-list-title', autocomplete: 'off' }" />
       </label>
-      <p v-if="duplicate && (attempted || Boolean(limitTitle(title)))" role="alert">{{ uiText.todo.duplicateList }}</p>
+      <p v-if="attempted" role="alert">{{ uiText.todo.duplicateList }}</p>
       <fieldset v-if="!editingId" class="quick-list-colors"><legend>{{ uiText.quick.buttonColor }}</legend>
         <button type="button" class="quick-color-none" :class="{ selected: color === null }" :aria-label="uiText.quick.noColor" :title="uiText.quick.noColor" :aria-pressed="color === null" @click="color = null">∅</button>
         <button v-for="swatch in QUICK_COLORS" :key="swatch" type="button" class="quick-color-swatch" :class="{ selected: color === swatch }" :style="{ '--quick-list-color': swatch }" :aria-label="swatch" :aria-pressed="color === swatch" @click="color = swatch" />

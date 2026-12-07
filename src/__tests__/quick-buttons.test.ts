@@ -1516,7 +1516,10 @@ describe("QuickButtons", () => {
     expect(wrapper.get(".quick-list-dialog .quick-dialog-submit").attributes("disabled")).toBeDefined();
     expect(wrapper.get(".quick-list-dialog .quick-color-none").attributes("aria-pressed")).toBe("true");
     await wrapper.get(".quick-list-dialog input").setValue("常用");
-    expect(wrapper.get(".quick-list-dialog .quick-dialog-submit").attributes("disabled")).toBeDefined();
+    expect(wrapper.get(".quick-list-dialog .quick-dialog-submit").attributes("disabled")).toBeUndefined();
+    expect(wrapper.find('.quick-list-dialog [role="alert"]').exists()).toBe(false);
+    await wrapper.get(".quick-list-dialog form").trigger("submit");
+    expect(wrapper.get('.quick-list-dialog [role="alert"]').text()).toBe("分组重名了");
     await wrapper.get(".quick-list-dialog input").setValue("工作");
     expect(wrapper.get(".quick-list-dialog .quick-dialog-submit").attributes("disabled")).toBeUndefined();
     await wrapper.get(".quick-list-dialog form").trigger("submit");

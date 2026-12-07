@@ -26,7 +26,6 @@ let confirmed = false;
 
 const isRename = computed(() => Boolean(editingId.value));
 const dialogTitle = computed(() => (isRename.value ? uiText.value.common.rename : uiText.value.space.create));
-const duplicate = computed(() => props.spaces?.some((space) => space.id !== editingId.value && space.title.trim() === limitTitle(title.value)) ?? false);
 const canSubmit = computed(() => Boolean(limitTitle(title.value)));
 
 async function openCreate(defaultColor: string | null = null): Promise<void> {
@@ -61,8 +60,8 @@ function close(): void {
 
 function confirm(): void {
   const trimmed = limitTitle(title.value);
-  if (!trimmed || duplicate.value) {
-    showDuplicate.value = Boolean(trimmed && duplicate.value);
+  showDuplicate.value = Boolean(trimmed && props.spaces?.some((space) => space.id !== editingId.value && space.title.trim() === trimmed));
+  if (!trimmed || showDuplicate.value) {
     inputRef.value?.focus();
     return;
   }

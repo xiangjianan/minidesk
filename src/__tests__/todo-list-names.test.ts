@@ -89,7 +89,8 @@ describe("reminder group names", () => {
     expect(wrapper.get(".todo-list-create-confirm").text()).toBe(language === "zh" ? "保存" : "Save");
     expect(wrapper.get(".todo-list-create-confirm").attributes("disabled")).toBeDefined();
     await wrapper.get("input").setValue(" Work ");
-    expect(wrapper.get(".todo-list-create-confirm").attributes("disabled")).toBeDefined();
+    expect(wrapper.get(".todo-list-create-confirm").attributes("disabled")).toBeUndefined();
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
     await wrapper.get("form").trigger("submit");
     expect(wrapper.emitted("confirm")).toBeUndefined();
     expect(wrapper.get('[role="alert"]').text()).toBe(language === "zh" ? "分组重名了" : "A group with this name already exists");

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { NButton, NInput, NModal } from "naive-ui";
 import type { InputInst } from "naive-ui";
 import type { AppLanguage, ImageGroup } from "../types";
@@ -17,10 +17,10 @@ const title = ref("");
 const color = ref<string | null>(null);
 const customColor = ref("#80aed5");
 const attempted = ref(false);
-const duplicate = computed(() =>
-  props.groups.some((group) => group.id !== id.value && group.title.trim() === limitTitle(title.value)),
-);
-const canSubmit = computed(() => Boolean(limitTitle(title.value)) && !duplicate.value);
+watch(title, () => { attempted.value = false; });
+const hasDuplicate = () =>
+  props.groups.some((group) => group.id !== id.value && group.title.trim() === limitTitle(title.value));
+const canSubmit = computed(() => Boolean(limitTitle(title.value)));
 
 async function open(_anchor?: HTMLElement, group?: ImageGroup) {
   if (_anchor === document.activeElement) _anchor.blur();
@@ -35,9 +35,9 @@ async function open(_anchor?: HTMLElement, group?: ImageGroup) {
 }
 
 function confirm() {
-  attempted.value = true;
   const name = limitTitle(title.value);
-  if (!name || duplicate.value) {
+  attempted.value = Boolean(name && hasDuplicate());
+  if (!name || attempted.value) {
     input.value?.focus();
     return;
   }
@@ -65,10 +65,10 @@ defineExpose({ open });
           v-model:value="title"
           :maxlength="TITLE_MAX_LENGTH"
           show-count
-          :status="duplicate && (attempted || Boolean(limitTitle(title))) ? 'error' : undefined"
+          :status="attempted ? 'error' : undefined"
         />
       </label>
-      <p v-if="duplicate && (attempted || Boolean(limitTitle(title)))" role="alert">{{ text.todo.duplicateList }}</p>
+      <p v-if="attempted" role="alert">{{ text.todo.duplicateList }}</p>
       <fieldset v-if="!id" class="quick-list-colors">
         <legend>{{ text.images.groupColor }}</legend>
         <button

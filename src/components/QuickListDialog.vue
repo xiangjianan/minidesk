@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { NButton, NInput, NModal } from 'naive-ui';
 import type { InputInst } from 'naive-ui';
 import type { AppLanguage, QuickTag } from '../types';
@@ -17,8 +17,9 @@ const title = ref('');
 const color = ref<string | null>(null);
 const customColor = ref('#80aed5');
 const attempted = ref(false);
-const duplicate = computed(() => props.tags.some(tag => tag.id !== id.value && tag.title.trim() === limitTitle(title.value)));
-const canSubmit = computed(() => Boolean(limitTitle(title.value)) && !duplicate.value);
+watch(title, () => { attempted.value = false; });
+const hasDuplicate = () => props.tags.some(tag => tag.id !== id.value && tag.title.trim() === limitTitle(title.value));
+const canSubmit = computed(() => Boolean(limitTitle(title.value)));
 async function open(_anchor?: HTMLElement, tag?: QuickTag) {
   if (_anchor === document.activeElement) _anchor.blur();
   id.value = tag?.id;
@@ -31,9 +32,9 @@ async function open(_anchor?: HTMLElement, tag?: QuickTag) {
   input.value?.focus();
 }
 function confirm() {
-  attempted.value = true;
   const name = limitTitle(title.value);
-  if (!name || duplicate.value) { input.value?.focus(); return; }
+  attempted.value = Boolean(name && hasDuplicate());
+  if (!name || attempted.value) { input.value?.focus(); return; }
   emit('confirm', { id: id.value, title: name, backgroundColor: color.value });
   show.value = false;
 }
@@ -42,8 +43,8 @@ defineExpose({ open });
 <template>
   <NModal v-model:show="show" preset="card" class="quick-dialog quick-list-dialog" :mask-closable="false" :title="id ? text.common.rename : text.quick.newList" :aria-label="id ? text.common.rename : text.quick.newList">
     <form class="quick-form" autocomplete="off" @submit.prevent="confirm">
-      <label><span>{{ text.quick.tagName }}</span><NInput ref="input" v-model:value="title" :maxlength="TITLE_MAX_LENGTH" show-count :status="duplicate && (attempted || Boolean(limitTitle(title))) ? 'error' : undefined" /></label>
-      <p v-if="duplicate && (attempted || Boolean(limitTitle(title)))" role="alert">{{ text.todo.duplicateList }}</p>
+      <label><span>{{ text.quick.tagName }}</span><NInput ref="input" v-model:value="title" :maxlength="TITLE_MAX_LENGTH" show-count :status="attempted ? 'error' : undefined" /></label>
+      <p v-if="attempted" role="alert">{{ text.todo.duplicateList }}</p>
       <fieldset v-if="!id" class="quick-list-colors"><legend>{{ text.quick.buttonColor }}</legend>
         <button type="button" class="quick-color-none" :class="{ selected: color === null }" :aria-label="text.quick.noColor" :title="text.quick.noColor" :aria-pressed="color === null" @click="color = null">∅</button>
         <button v-for="swatch in QUICK_COLORS" :key="swatch" type="button" class="quick-color-swatch" :class="{ selected: color === swatch }" :style="{ '--quick-list-color': swatch }" :aria-label="swatch" :aria-pressed="color === swatch" @click="color = swatch" />
