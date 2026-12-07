@@ -486,7 +486,7 @@ describe("App shell", () => {
     expect(wrapper.find('[data-testid="todo-list-morning"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="todo-input-custom"]').exists()).toBe(true);
 
-    await wrapper.get('[data-testid="todo-list-custom"]').trigger("click");
+    await wrapper.get('.todo-section[data-list-id="custom"] .todo-add-row').trigger("click");
     await wrapper.vm.$nextTick();
 
     expect(wrapper.findAll('[data-testid="todo-input-custom"]')).toHaveLength(2);
@@ -1049,10 +1049,10 @@ describe("App shell", () => {
     }
   });
 
-  it("creates a todo from an empty section click", async () => {
+  it("creates a todo from the add reminder button", async () => {
     const wrapper = mountApp();
 
-    await wrapper.get('[data-testid="todo-list-morning"]').trigger("click");
+    await wrapper.get('.todo-section[data-list-id="morning"] .todo-add-row').trigger("click");
 
     expect(wrapper.find('[data-testid="todo-input-morning"]').exists()).toBe(true);
 
@@ -1061,7 +1061,7 @@ describe("App shell", () => {
 
   it("does not restore an unfinished blank reminder after reload", async () => {
     const wrapper = mountApp();
-    await wrapper.get('[data-testid="todo-list-morning"]').trigger("click");
+    await wrapper.get('.todo-section[data-list-id="morning"] .todo-add-row').trigger("click");
     expect(wrapper.find('[data-testid="todo-input-morning"]').exists()).toBe(true);
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
     expect(stored.workspaces[0].todos.morning).toEqual([]);
@@ -1071,17 +1071,17 @@ describe("App shell", () => {
     reloaded.unmount();
   });
 
-  it("cancels an empty reminder creation when clicking the same blank list space again", async () => {
+  it("cancels an empty reminder creation when clicking the add button again", async () => {
     vi.useFakeTimers();
     const wrapper = mountApp();
 
     try {
-      await wrapper.get('[data-testid="todo-list-morning"]').trigger("click");
+      await wrapper.get('.todo-section[data-list-id="morning"] .todo-add-row').trigger("click");
       await wrapper.vm.$nextTick();
 
       expect(wrapper.find('[data-testid="todo-input-morning"]').exists()).toBe(true);
 
-      await wrapper.get('[data-testid="todo-list-morning"]').trigger("click");
+      await wrapper.get('.todo-section[data-list-id="morning"] .todo-add-row').trigger("click");
       await vi.advanceTimersByTimeAsync(300);
       await wrapper.vm.$nextTick();
 
@@ -1098,7 +1098,7 @@ describe("App shell", () => {
     const wrapper = mountApp();
     try {
       const blank = wrapper.get('[data-testid="todo-list-morning"]');
-      await blank.trigger("click");
+      await wrapper.get('.todo-section[data-list-id="morning"] .todo-add-row').trigger("click");
       await wrapper.vm.$nextTick();
       const input = wrapper.get('[data-testid="todo-input-morning"]');
       await input.setValue("已输入的提醒");
@@ -1117,19 +1117,19 @@ describe("App shell", () => {
     } finally { wrapper.unmount(); }
   });
 
-  it("cancels the pending blank reminder from same-list blank space even after the input lost focus", async () => {
+  it("cancels the pending blank reminder from the add button after the input lost focus", async () => {
     vi.useFakeTimers();
     const wrapper = mountApp();
 
     try {
-      await wrapper.get('.todo-section[data-list-id="morning"] .todo-list-shell').trigger("click");
+      await wrapper.get('.todo-section[data-list-id="morning"] .todo-add-row').trigger("click");
       await wrapper.vm.$nextTick();
 
       const input = wrapper.get('[data-testid="todo-input-morning"]').element as HTMLInputElement;
       input.blur();
       await wrapper.vm.$nextTick();
 
-      await wrapper.get('.todo-section[data-list-id="morning"] .todo-list-shell').trigger("click");
+      await wrapper.get('.todo-section[data-list-id="morning"] .todo-add-row').trigger("click");
       await vi.advanceTimersByTimeAsync(300);
       await wrapper.vm.$nextTick();
 
@@ -1178,7 +1178,7 @@ describe("App shell", () => {
     const wrapper = mountApp();
 
     try {
-      await wrapper.get('[data-testid="todo-list-morning"]').trigger("click");
+      await wrapper.get('.todo-section[data-list-id="morning"] .todo-add-row').trigger("click");
       await wrapper.vm.$nextTick();
 
       expect(wrapper.find('[data-testid="todo-input-morning"]').exists()).toBe(true);
@@ -1198,7 +1198,7 @@ describe("App shell", () => {
     const wrapper = mountApp();
 
     try {
-      await wrapper.get('[data-testid="todo-list-morning"]').trigger("click");
+      await wrapper.get('.todo-section[data-list-id="morning"] .todo-add-row').trigger("click");
       await wrapper.vm.$nextTick();
       const deferred = createDeferred<Awaited<ReturnType<typeof hydrateStoredImages>>>();
       vi.spyOn(imageState, "hydrateStoredImages").mockImplementationOnce(() => deferred.promise);
@@ -1803,7 +1803,7 @@ describe("App shell", () => {
     }
   });
 
-  it("keeps at most one blank todo when blank list space is clicked repeatedly", async () => {
+  it("keeps at most one blank todo when the add button is clicked repeatedly", async () => {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
@@ -1813,7 +1813,7 @@ describe("App shell", () => {
       }),
     );
     const wrapper = mountApp();
-    const list = wrapper.get('[data-testid="todo-list-morning"]');
+    const list = wrapper.get('.todo-section[data-list-id="morning"] .todo-add-row');
 
     await list.trigger("click");
     await wrapper.vm.$nextTick();
@@ -1830,7 +1830,7 @@ describe("App shell", () => {
     wrapper.unmount();
   });
 
-  it("adds blank-space reminders below open reminders and above the completed divider", async () => {
+  it("adds reminders below open reminders and above the completed divider", async () => {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
@@ -1845,7 +1845,7 @@ describe("App shell", () => {
     );
     const wrapper = mountApp();
 
-    await wrapper.get('[data-testid="todo-list-morning"]').trigger("click");
+    await wrapper.get('.todo-section[data-list-id="morning"] .todo-add-row').trigger("click");
     await wrapper.vm.$nextTick();
 
     const renderedTexts = wrapper
@@ -1901,11 +1901,11 @@ describe("App shell", () => {
     );
     const wrapper = mountApp();
 
-    await wrapper.get('[data-testid="todo-list-morning"]').trigger("click");
+    await wrapper.get('.todo-section[data-list-id="morning"] .todo-add-row').trigger("click");
     await wrapper.vm.$nextTick();
-    await wrapper.get('[data-testid="todo-list-noon"]').trigger("click");
+    await wrapper.get('.todo-section[data-list-id="noon"] .todo-add-row').trigger("click");
     await wrapper.vm.$nextTick();
-    await wrapper.get('[data-testid="todo-list-evening"]').trigger("click");
+    await wrapper.get('.todo-section[data-list-id="evening"] .todo-add-row').trigger("click");
     await wrapper.vm.$nextTick();
 
     const blankInputs = wrapper
@@ -6465,7 +6465,7 @@ describe("App shell", () => {
 
     try {
       const todoPanel = wrapper.getComponent(TodoPanel);
-      await wrapper.get('[data-testid="todo-list-morning"]').trigger("click");
+      await wrapper.get('.todo-section[data-list-id="morning"] .todo-add-row').trigger("click");
       await nextTick();
       const todoId = wrapper.getComponent(TodoPanel).props("todos").morning[0].id;
 
@@ -6493,7 +6493,7 @@ describe("App shell", () => {
     const wrapper = mountApp();
 
     try {
-      await wrapper.get('[data-testid="todo-list-morning"]').trigger("click");
+      await wrapper.get('.todo-section[data-list-id="morning"] .todo-add-row').trigger("click");
       await nextTick();
       const todoPanel = wrapper.getComponent(TodoPanel);
       const todoId = todoPanel.props("todos").morning[0].id;
@@ -8359,7 +8359,7 @@ describe("App shell", () => {
     }
   });
 
-  it("keeps the declutter message bubble visible when blank-space creation focuses the new reminder", async () => {
+  it("keeps the declutter message bubble visible when button creation focuses the new reminder", async () => {
     vi.useFakeTimers();
     localStorage.setItem(
       STORAGE_KEY,
@@ -8383,7 +8383,7 @@ describe("App shell", () => {
     const wrapper = mountApp();
 
     try {
-      await wrapper.get('.todo-section[data-list-id="morning"] .todo-list-shell').trigger("click");
+      await wrapper.get('.todo-section[data-list-id="morning"] .todo-add-row').trigger("click");
       await wrapper.vm.$nextTick();
       await wrapper.vm.$nextTick();
 
@@ -8510,7 +8510,7 @@ describe("App shell", () => {
       bottom: 294,
       toJSON: () => ({}),
     });
-    await todoList.trigger("click");
+    await wrapper.get('.todo-section[data-list-id="morning"] .todo-add-row').trigger("click");
     await wrapper.vm.$nextTick();
     const todoSection = wrapper.get('.todo-section[data-period="morning"]');
     vi.spyOn(todoSection.element, "getBoundingClientRect").mockReturnValue({
@@ -8972,7 +8972,7 @@ describe("App shell", () => {
     }
   });
 
-  it("shows custom GIF tips when clicking a blank reminders area after switching back to custom", async () => {
+  it("shows custom GIF tips when adding a reminder after switching back to custom", async () => {
     vi.useFakeTimers();
     localStorage.setItem(
       STORAGE_KEY,
@@ -8992,7 +8992,7 @@ describe("App shell", () => {
       wrapper.getComponent(SettingsMenu).vm.$emit("gifTheme", "custom", wrapper.getComponent(SettingsMenu).element as HTMLElement);
       await wrapper.vm.$nextTick();
 
-      await wrapper.get('[data-testid="todo-list-morning"]').trigger("click");
+      await wrapper.get('.todo-section[data-list-id="morning"] .todo-add-row').trigger("click");
       await wrapper.vm.$nextTick();
 
       const img = wrapper.get(".focus-companion.is-visible img");

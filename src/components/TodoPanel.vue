@@ -769,7 +769,8 @@ function handleListClick(event: MouseEvent, period: TodoPeriod): void {
  * aria-hidden + inert 隐藏——直接新增会把空提醒塞进看不见的列表里，
  * 且 createTodo 的 nextTick 聚焦对 inert 输入框静默失败。
  */
-function handleHeadingAddClick(list: TodoListConfig): void {
+function handleHeadingAddClick(list: TodoListConfig, anchor?: HTMLElement): void {
+  if (anchor) emitDeclutterPrompt(list.id, anchor);
   if (list.collapsed) {
     stickyCollapse.clear(list.id);
     emit("toggleListCollapsed", list.id, false);
@@ -2602,7 +2603,7 @@ onUnmounted(() => focusRegionAnimation?.cancel());
             class="todo-add-row"
             :aria-label="uiText.todo.addItem"
             :title="uiText.common.create"
-            @click.stop="handleHeadingAddClick(list)"
+            @click.stop="handleHeadingAddClick(list, $event.currentTarget as HTMLElement)"
           >
             <NIcon :component="AddOutline" />
             <span class="todo-add-row-label">{{ uiText.desk.addReminder }}</span>
