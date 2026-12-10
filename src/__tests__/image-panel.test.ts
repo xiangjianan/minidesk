@@ -1230,6 +1230,11 @@ describe("image groups interactions", () => {
     await focusBtns[1].trigger("click");
     expect(focusBtns[1].classes()).toContain("is-hover-suppressed");
     await focusBtns[1].trigger("mouseleave");
+    expect(focusBtns[1].classes()).toContain("is-hover-suppressed");
+    const pointerMove = new Event("pointermove", { bubbles: true });
+    Object.defineProperty(pointerMove, "movementX", { value: 1 });
+    focusBtns[1].element.dispatchEvent(pointerMove);
+    await nextTick();
     expect(focusBtns[1].classes()).not.toContain("is-hover-suppressed");
     expect(wrapper.get(".image-panel").classes()).toContain("is-group-fullscreen");
     const groups = wrapper.findAll(".image-group");

@@ -1357,7 +1357,7 @@ function handleImageDragWheel(event: WheelEvent): void {
               :title="isGroupFocused(group.id) ? uiText.common.exitFullscreen : uiText.common.fullscreen"
               @mousedown.prevent
               @click.stop="focusButtonHoverSuppressedId = group.id; toggleGroupFocus(group.id)"
-              @mouseleave="focusButtonHoverSuppressedId = null"
+              @pointermove="($event.movementX || $event.movementY) && (focusButtonHoverSuppressedId = null)"
               @dblclick.stop
             >
               <NIcon :component="isGroupFocused(group.id) ? Minimize2 : Maximize2" />

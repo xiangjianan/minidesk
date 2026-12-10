@@ -2508,6 +2508,7 @@ html[data-theme="dark"] .default-message .n-alert {
 .workbench-shell .image-group-heading .image-group-focus-button.is-hover-suppressed:hover:not(:focus-visible) {
   background: transparent;
   color: var(--muted);
+  transition: none;
 }
 
 /* Accessibility fallback: restore clean opaque surfaces when reduced transparency is requested. */
