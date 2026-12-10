@@ -774,7 +774,7 @@ describe("workbench style contract", () => {
 
     expectSelectorBody(desk, spaceDropAfter, "z-index: 6");
     expectSelectorBody(desk, spaceDropAfter, "bottom: 0");
-    expectSelectorBody(desk, spaceDropAfter, "border: 2px solid var(--primary)");
+    expectSelectorBody(desk, spaceDropAfter, "border: 0");
     expectSelectorBody(desk, spaceDropAfter, "border-radius: var(--desk-card-radius)");
     expectSelectorBody(desk, spaceDropBefore, "border-color: transparent");
     expectSelectorBody(desk, spaceDropHead, "border-color: transparent");

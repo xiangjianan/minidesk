@@ -3195,7 +3195,7 @@ html[data-theme="dark"] .workbench-shell.workbench-shell :is(.space-card, .space
   inset: 0;
   bottom: 0;
   z-index: 6;
-  border: 2px solid var(--primary);
+  border: 0;
   border-radius: var(--desk-card-radius);
   box-shadow: none;
 }
