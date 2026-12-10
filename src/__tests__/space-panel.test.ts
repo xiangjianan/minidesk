@@ -776,6 +776,12 @@ describe("SpacePanel", () => {
     expect(cards[1].classes()).toContain("is-drop-target");
     await cards[1].trigger("drop", { dataTransfer: todoTransfer });
     expect(wrapper.emitted("dropTodo")?.[0]).toEqual(["morning:todo-1", "b"]);
+    await cards[1].trigger("dragover", { dataTransfer: todoTransfer });
+    expect(cards[1].classes()).toContain("is-drop-target");
+    const child = cards[1].get(".space-card-head");
+    child.element.addEventListener("drop", (event) => event.stopPropagation(), { once: true });
+    await child.trigger("drop", { dataTransfer: todoTransfer });
+    expect(cards[1].classes()).not.toContain("is-drop-target");
     wrapper.unmount();
   });
 

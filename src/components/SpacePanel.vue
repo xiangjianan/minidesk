@@ -1129,6 +1129,7 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
     }"
     :aria-label="uiText.space.panel"
     @dragleave="handlePanelTodoDragLeave"
+    @drop.capture="dragHoverCardId = null"
   >
     <div class="panel-header desk-zone-heading" @contextmenu.stop.prevent="openHeaderMenu($event)">
       <h2><NIcon :component="DocumentTextOutline" /><span>{{ uiText.desk.notes }}</span></h2>
