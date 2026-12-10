@@ -383,6 +383,33 @@ export interface MirrorSegment {
 
 /** 镜像层分段：按全部 mark 边界切文本，聚合每段的行内样式（重叠颜色取 start 更晚者）。 */
 export function buildMirrorSegments(text: string, marks: TextMark[]): MirrorSegment[] {
+  const segments = buildRawMirrorSegments(text, marks);
+  const derived: TextMark[] = [];
+  let lineStart = 0;
+  for (const line of text.split("\n")) {
+    const marker = line.match(/^(?:[ \t]*)(?:\d+\.|[-*])\s+/);
+    if (marker && marker[0].length < line.length) {
+      const contentStart = lineStart + marker[0].length;
+      const end = lineStart + line.length;
+      let offset = 0;
+      const content = segments.filter((segment) => {
+        const start = offset;
+        offset += segment.chunk.length;
+        return start < end && offset > contentStart;
+      });
+      for (const type of ["highlight", "color"] as const) {
+        const color = content[0]?.[type];
+        if (color && content.every((segment) => segment[type] === color)) {
+          derived.push({ type, color, start: lineStart, end: contentStart });
+        }
+      }
+    }
+    lineStart += line.length + 1;
+  }
+  return derived.length ? buildRawMirrorSegments(text, [...marks, ...derived]) : segments;
+}
+
+function buildRawMirrorSegments(text: string, marks: TextMark[]): MirrorSegment[] {
   if (text.length === 0) return [];
   const sanitized = marks
     .map((mark) => ({ ...mark, end: Math.min(mark.end, text.length) }))

@@ -433,7 +433,20 @@ describe("TextPanel", () => {
     await input.trigger("keydown", { key: "Enter" });
     const lines = wrapper.emitted("update")?.at(-1)?.[0] as LineItem[];
     expect(lines[2]).toEqual({ text: "3. 第二", indent: 0, marks: [{ type: "highlight", color: "amber", start: 0, end: 5 }] });
-    expect(wrapper.get(".text-mirror .mark-highlight-amber").text()).toBe("3. 第二");
+    expect(wrapper.get(".text-mirror:not(.text-selection-mirror)").findAll(".mark-highlight-amber").map((el) => el.element.textContent).join("")).toBe("3. 第二");
+  });
+
+  it("renders list markers in the uniform content color and highlight", () => {
+    const wrapper = mount(TextPanel, { props: { titleId: "workspace-title", title: "记事本", lines: [
+      { text: "1. 文字", indent: 0, marks: [
+        { type: "highlight", color: "amber", start: 3, end: 5 },
+        { type: "color", color: "blue", start: 3, end: 5 },
+      ] },
+      { text: "2. 部分文字", indent: 0, marks: [{ type: "highlight", color: "rose", start: 3, end: 5 }] },
+    ] } });
+    const mirror = wrapper.get(".text-mirror");
+    expect(mirror.get(".mark-highlight-amber.mark-text-blue").element.textContent).toBe("1. ");
+    expect(mirror.find(".mark-highlight-rose").text()).toBe("部分");
   });
 
   it("continues unordered root lists when pressing Enter", async () => {
