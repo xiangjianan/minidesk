@@ -769,6 +769,9 @@ describe("SpacePanel", () => {
       types: ["application/x-todo-id"],
       getData: (type: string) => (type === "application/x-todo-id" ? "morning:todo-1" : ""),
     };
+    await wrapper.get(".space-card-column").trigger("dragover", { dataTransfer: todoTransfer });
+    await wrapper.get(".space-card-column").trigger("drop", { dataTransfer: todoTransfer });
+    expect(wrapper.emitted("dropTodo")).toBeUndefined();
     await cards[1].trigger("dragover", { dataTransfer: todoTransfer });
     expect(cards[1].classes()).toContain("is-drop-target");
     await cards[1].trigger("drop", { dataTransfer: todoTransfer });

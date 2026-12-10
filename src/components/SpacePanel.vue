@@ -97,7 +97,6 @@ const renameDialogRef = ref<{
 } | null>(null);
 const renameDialogOpen = ref(false);
 const draggedSpaceId = ref<string | null>(null);
-const todoDropHover = ref(false);
 const dragHoverCardId = ref<string | null>(null);
 const focusedSpaceId = ref<string | null>(null);
 const menu = ref<{ x: number; y: number; spaceId: string; anchor?: HTMLElement; cardMenu?: boolean } | null>(null);
@@ -1058,7 +1057,6 @@ function handleCardDragLeave(event: DragEvent, id: string): void {
 function handleCardDrop(event: DragEvent, id: string): void {
   const dragId = draggedSpaceId.value;
   dragHoverCardId.value = null;
-  todoDropHover.value = false;
   spaceDragScroll.reset();
   if (dragId) {
     if (dragId === id) return;
@@ -1093,7 +1091,7 @@ function handleCardDrop(event: DragEvent, id: string): void {
 function handleColumnDragOver(event: DragEvent): void {
   const column = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
   if (!column) return;
-  if (draggedSpaceId.value || todoDropHover.value || dragHoverCardId.value) {
+  if (draggedSpaceId.value || dragHoverCardId.value) {
     spaceDragScroll.update(column, event.clientY);
   }
 }
@@ -1113,37 +1111,11 @@ function handleColumnDrop(event: DragEvent, column: number): void {
   moveSpaceToColumn(dragId, column, null, false);
 }
 
-/** 提醒事项拖到笔记本空白区域：高亮面板，落点追加到当前便签。 */
-function handlePanelTodoDragOver(event: DragEvent): void {
-  if (draggedSpaceId.value) return;
-  const types = Array.from(event.dataTransfer?.types ?? []);
-  if (!types.includes("application/x-todo-id")) return;
-  event.preventDefault();
-  if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
-  todoDropHover.value = true;
-}
-
 function handlePanelTodoDragLeave(event: DragEvent): void {
   const next = event.relatedTarget;
   const scope = event.currentTarget;
   if (next instanceof Node && scope instanceof Node && scope.contains(next)) return;
-  todoDropHover.value = false;
   spaceDragScroll.stop();
-}
-
-function handlePanelTodoDrop(event: DragEvent): void {
-  todoDropHover.value = false;
-  spaceDragScroll.reset();
-  const payload = event.dataTransfer?.getData("application/x-todo-id");
-  if (!payload) return;
-  event.preventDefault();
-  event.stopPropagation();
-  const targetId = focusedSpaceId.value ?? activeSpace.value?.id;
-  if (targetId) clearCardClosing(targetId);
-  emit("dropTodo", payload, targetId);
-  if (targetId) {
-    void nextTick(() => getTextPanel(targetId)?.scrollToEnd());
-  }
 }
 </script>
 
@@ -1152,15 +1124,11 @@ function handlePanelTodoDrop(event: DragEvent): void {
     ref="panelRef"
     class="panel space-panel"
     :class="{
-      'drag-hover': todoDropHover && !dragHoverCardId,
       'is-focus-mode': Boolean(focusedSpace),
       'is-focus-morphing': isFocusMorphing,
     }"
     :aria-label="uiText.space.panel"
-    @dragover="handlePanelTodoDragOver"
     @dragleave="handlePanelTodoDragLeave"
-    @drop="handlePanelTodoDrop"
-    @drop.capture="todoDropHover = false"
   >
     <div class="panel-header desk-zone-heading" @contextmenu.stop.prevent="openHeaderMenu($event)">
       <h2><NIcon :component="DocumentTextOutline" /><span>{{ uiText.desk.notes }}</span></h2>
