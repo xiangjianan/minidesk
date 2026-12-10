@@ -113,25 +113,181 @@ let columnGutterObserver: ResizeObserver | undefined;
 let measuredPanelWidth = 0;
 let panelResizeObserver: ResizeObserver | undefined;
 let disposePointerSort: (() => void) | undefined;
-let focusMorphGhost: HTMLElement | null = null;
+const isFocusMorphing = ref(false);
+let focusMorphGeneration = 0;
+const focusMorphOverlays = new Set<HTMLElement>();
 const focusMorphAnimations = new Set<Animation>();
+const focusMorphCleanups = new Set<() => void>();
+const savedColumnScrollTops = new Map<number, number>();
+
+interface HeaderMorphMetrics {
+  headRect: DOMRect;
+  titleOffsetX: number | null;
+  dotOffsetX: number | null;
+  actionsOffsetRight: number | null;
+  chevron: HTMLElement | null;
+  chevronRect: DOMRect | null;
+}
 
 function prefersReducedMotion(): boolean {
   return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 }
 
 function cleanupFocusMorph(): void {
+  focusMorphGeneration++;
   for (const animation of focusMorphAnimations) animation.cancel();
   focusMorphAnimations.clear();
-  focusMorphGhost?.remove();
-  focusMorphGhost = null;
+  for (const overlay of focusMorphOverlays) overlay.remove();
+  focusMorphOverlays.clear();
+  for (const restore of focusMorphCleanups) restore();
+  focusMorphCleanups.clear();
+  isFocusMorphing.value = false;
+}
+
+function trackMorphAnimation(animation: Animation): Animation {
+  focusMorphAnimations.add(animation);
+  const remove = () => { focusMorphAnimations.delete(animation); };
+  animation.addEventListener?.("finish", remove, { once: true });
+  animation.addEventListener?.("cancel", remove, { once: true });
+  return animation;
+}
+
+function syncClonedScrollPositions(source: HTMLElement, clone: HTMLElement): void {
+  const scrollSelector = ".space-card-column, .text-mirror, .text-editor-textarea";
+  const originals = source.querySelectorAll<HTMLElement>(scrollSelector);
+  const copies = clone.querySelectorAll<HTMLElement>(scrollSelector);
+  const count = Math.min(originals.length, copies.length);
+  for (let i = 0; i < count; i++) {
+    if (originals[i].scrollTop > 0) copies[i].scrollTop = originals[i].scrollTop;
+  }
+}
+
+function createVisualOverlay(
+  root: HTMLElement,
+  source: HTMLElement,
+  sourceRect: DOMRect,
+  panelRect: DOMRect,
+  zIndex: string,
+): HTMLElement {
+  const overlay = source.cloneNode(true) as HTMLElement;
+  overlay.inert = true;
+  overlay.setAttribute("aria-hidden", "true");
+  overlay.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+  Object.assign(overlay.style, {
+    position: "absolute",
+    left: `${sourceRect.left - panelRect.left}px`,
+    top: `${sourceRect.top - panelRect.top}px`,
+    width: `${sourceRect.width}px`,
+    height: `${sourceRect.height}px`,
+    margin: "0",
+    pointerEvents: "none",
+    zIndex,
+  });
+  root.appendChild(overlay);
+  syncClonedScrollPositions(source, overlay);
+  focusMorphOverlays.add(overlay);
+  return overlay;
+}
+
+function captureHeaderMorphMetrics(container: HTMLElement, containerRect: DOMRect): HeaderMorphMetrics {
+  const head = container.querySelector<HTMLElement>(".space-card-head, .space-focus-head");
+  const measuredHeadRect = head?.getBoundingClientRect();
+  const headRect = measuredHeadRect && measuredHeadRect.width > 0 ? measuredHeadRect : containerRect;
+  const titleRect = container.querySelector<HTMLElement>(".space-card-title-group")?.getBoundingClientRect();
+  const dotRect = container.querySelector<HTMLElement>(".space-card-dot")?.getBoundingClientRect();
+  const actionsRect = container.querySelector<HTMLElement>(".space-card-actions")?.getBoundingClientRect();
+  const chevron = container.querySelector<HTMLElement>(".space-collapse-button");
+  const chevronRect = chevron?.getBoundingClientRect() ?? null;
+  return {
+    headRect,
+    titleOffsetX: titleRect && titleRect.width > 0 ? titleRect.left - headRect.left : null,
+    dotOffsetX: dotRect && dotRect.width > 0 ? dotRect.left - headRect.left : null,
+    actionsOffsetRight: actionsRect && actionsRect.width > 0 ? actionsRect.right - headRect.left : null,
+    chevron,
+    chevronRect: chevronRect && chevronRect.width > 0 ? chevronRect : null,
+  };
+}
+
+function computeCardMorphGeometry(cardRect: DOMRect, focusRect: DOMRect) {
+  const clampedW = Math.min(cardRect.width, focusRect.width);
+  const clampedH = Math.min(cardRect.height, focusRect.height);
+  const clampedLeft = Math.max(focusRect.left, Math.min(cardRect.left, focusRect.right - clampedW));
+  const clampedTop = Math.max(focusRect.top, Math.min(cardRect.top, focusRect.bottom - clampedH));
+  return {
+    dx: clampedLeft - focusRect.left,
+    dy: clampedTop - focusRect.top,
+    rightInset: Math.max(0, focusRect.width - clampedW),
+    bottomInset: Math.max(0, focusRect.height - clampedH),
+  };
+}
+
+function animateHeaderMorph(
+  head: HTMLElement | null,
+  cardMetrics: HeaderMorphMetrics,
+  focusMetrics: HeaderMorphMetrics,
+  direction: "enter" | "exit",
+  options: KeyframeAnimationOptions,
+): void {
+  if (!head) return;
+  const animateShiftX = (selector: string, deltaX: number | null) => {
+    if (deltaX === null || Math.abs(deltaX) <= 0.5) return;
+    const el = head.querySelector<HTMLElement>(selector);
+    if (!el || typeof el.animate !== "function") return;
+    const frames = direction === "enter"
+      ? [{ transform: `translateX(${deltaX}px)` }, { transform: "translateX(0px)" }]
+      : [{ transform: "translateX(0px)" }, { transform: `translateX(${deltaX}px)` }];
+    trackMorphAnimation(el.animate(frames, options));
+  };
+
+  animateShiftX(
+    ".space-card-title-group",
+    cardMetrics.titleOffsetX !== null && focusMetrics.titleOffsetX !== null
+      ? cardMetrics.titleOffsetX - focusMetrics.titleOffsetX
+      : null,
+  );
+  animateShiftX(
+    ".space-card-dot",
+    cardMetrics.dotOffsetX !== null && focusMetrics.dotOffsetX !== null
+      ? cardMetrics.dotOffsetX - focusMetrics.dotOffsetX
+      : null,
+  );
+  animateShiftX(
+    ".space-card-actions",
+    cardMetrics.actionsOffsetRight !== null && focusMetrics.actionsOffsetRight !== null
+      ? cardMetrics.actionsOffsetRight - focusMetrics.actionsOffsetRight
+      : null,
+  );
+
+  if (cardMetrics.chevron && cardMetrics.chevronRect) {
+    const chevronClone = cardMetrics.chevron.cloneNode(true) as HTMLElement;
+    chevronClone.inert = true;
+    chevronClone.setAttribute("aria-hidden", "true");
+    chevronClone.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+    Object.assign(chevronClone.style, {
+      position: "absolute",
+      left: `${cardMetrics.chevronRect.left - cardMetrics.headRect.left}px`,
+      top: `${cardMetrics.chevronRect.top - cardMetrics.headRect.top}px`,
+      width: `${cardMetrics.chevronRect.width}px`,
+      height: `${cardMetrics.chevronRect.height}px`,
+      margin: "0",
+      pointerEvents: "none",
+    });
+    head.appendChild(chevronClone);
+    focusMorphOverlays.add(chevronClone);
+    if (typeof chevronClone.animate === "function") {
+      const chevronFrames = direction === "enter"
+        ? [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(0.85)" }]
+        : [{ opacity: 0, transform: "scale(0.85)" }, { opacity: 1, transform: "scale(1)" }];
+      trackMorphAnimation(chevronClone.animate(chevronFrames, options));
+    }
+  }
 }
 
 function findSpaceCardElement(spaceId: string): HTMLElement | undefined {
   const root = panelRef.value;
   if (!root) return undefined;
   return Array.from(root.querySelectorAll<HTMLElement>(".space-card[data-space-card-id]"))
-    .find((el) => el.dataset.spaceCardId === spaceId);
+    .find((el) => el.dataset.spaceCardId === spaceId && !el.closest('[aria-hidden="true"]'));
 }
 
 function syncColumnGutters(): void {
@@ -454,43 +610,97 @@ async function copySpaceContent(spaceId: string): Promise<void> {
 function enterFocus(id: string): void {
   closeMenu();
   cleanupFocusMorph();
-  const sourceRect = findSpaceCardElement(id)?.getBoundingClientRect();
-  const hasSourceRect = Boolean(sourceRect && sourceRect.width > 0 && sourceRect.height > 0);
+  const root = panelRef.value;
+  const stage = root?.querySelector<HTMLElement>(".space-cards-stage");
+  const sourceCard = findSpaceCardElement(id);
+  const panelRect = root?.getBoundingClientRect();
+  const stageRect = stage?.getBoundingClientRect();
+  const sourceRect = sourceCard?.getBoundingClientRect();
+
+  // Remember each column's scroll position so exiting focus returns to the exact viewport.
+  savedColumnScrollTops.clear();
+  for (const [colIndex, colEl] of columnElements.entries()) {
+    savedColumnScrollTops.set(colIndex, colEl.scrollTop);
+  }
+
+  const canMorph = Boolean(
+    root
+    && sourceCard
+    && panelRect
+    && sourceRect
+    && panelRect.width > 0
+    && sourceRect.width > 0
+    && sourceRect.height > 0
+    && !prefersReducedMotion(),
+  );
+  const cardMetrics = canMorph && sourceCard && sourceRect
+    ? captureHeaderMorphMetrics(sourceCard, sourceRect)
+    : null;
+  let backdropGhost: HTMLElement | null = null;
+  if (canMorph && root && stage && stageRect && panelRect && stageRect.width > 0 && stageRect.height > 0) {
+    backdropGhost = createVisualOverlay(root, stage, stageRect, panelRect, "6");
+    const ghostCard = Array.from(backdropGhost.querySelectorAll<HTMLElement>(".space-card[data-space-card-id]"))
+      .find((el) => el.dataset.spaceCardId === id);
+    if (ghostCard) ghostCard.style.visibility = "hidden";
+  }
+
+  if (canMorph) isFocusMorphing.value = true;
+  const gen = focusMorphGeneration;
   focusedSpaceId.value = id;
   emit("activate", id);
   void nextTick(() => {
     getTextPanel(id)?.focusEditor();
-    if (!hasSourceRect || !sourceRect || prefersReducedMotion()) return;
-    const focusShell = panelRef.value?.querySelector<HTMLElement>(".space-focus-shell");
+    if (!canMorph || gen !== focusMorphGeneration || !sourceRect || !cardMetrics) return;
+    const focusShell = panelRef.value?.querySelector<HTMLElement>('.space-focus-shell:not([aria-hidden="true"])');
     const targetRect = focusShell?.getBoundingClientRect();
-    if (!focusShell || !targetRect || targetRect.width <= 0 || targetRect.height <= 0 || typeof focusShell.animate !== "function") return;
-    const startW = Math.min(sourceRect.width, targetRect.width);
-    const startH = Math.min(sourceRect.height, targetRect.height);
-    const clampedLeft = Math.max(targetRect.left, Math.min(sourceRect.left, targetRect.right - startW));
-    const clampedTop = Math.max(targetRect.top, Math.min(sourceRect.top, targetRect.bottom - startH));
-    const dx = clampedLeft - targetRect.left;
-    const dy = clampedTop - targetRect.top;
-    const rightInset = Math.max(0, targetRect.width - startW);
-    const bottomInset = Math.max(0, targetRect.height - startH);
-    const animation = focusShell.animate(
+    if (!focusShell || !targetRect || targetRect.width <= 0 || targetRect.height <= 0 || typeof focusShell.animate !== "function") {
+      cleanupFocusMorph();
+      return;
+    }
+
+    const prevZIndex = focusShell.style.zIndex;
+    focusShell.style.zIndex = "7";
+    focusMorphCleanups.add(() => { focusShell.style.zIndex = prevZIndex; });
+
+    const options: KeyframeAnimationOptions = { duration: MOTION_DURATION_MEDIUM, easing: MOTION_EASE };
+    const { dx, dy, rightInset, bottomInset } = computeCardMorphGeometry(sourceRect, targetRect);
+    const focusMetrics = captureHeaderMorphMetrics(focusShell, targetRect);
+    animateHeaderMorph(
+      focusShell.querySelector<HTMLElement>(".space-focus-head"),
+      cardMetrics,
+      focusMetrics,
+      "enter",
+      options,
+    );
+
+    if (backdropGhost && typeof backdropGhost.animate === "function") {
+      trackMorphAnimation(backdropGhost.animate(
+        [
+          { opacity: 1, transform: "scale(1)" },
+          { opacity: 0, transform: "scale(0.985)" },
+        ],
+        options,
+      ));
+    }
+
+    const primary = trackMorphAnimation(focusShell.animate(
       [
         {
           transform: `translate(${dx}px, ${dy}px)`,
           clipPath: `inset(0px ${rightInset}px ${bottomInset}px 0px round var(--desk-card-radius, 14px))`,
-          opacity: 0.92,
         },
         {
           transform: "translate(0px, 0px)",
           clipPath: "inset(0px 0px 0px 0px round var(--desk-card-radius, 14px))",
-          opacity: 1,
         },
       ],
-      { duration: MOTION_DURATION_MEDIUM, easing: MOTION_EASE },
-    );
-    focusMorphAnimations.add(animation);
-    const finish = () => { focusMorphAnimations.delete(animation); };
-    animation.onfinish = finish;
-    animation.oncancel = finish;
+      options,
+    ));
+    const finish = () => {
+      if (gen === focusMorphGeneration) cleanupFocusMorph();
+    };
+    primary.onfinish = finish;
+    primary.oncancel = finish;
   });
 }
 
@@ -505,7 +715,7 @@ function exitFocus(): void {
   cleanupFocusMorph();
   const exitingId = focusedSpaceId.value;
   const root = panelRef.value;
-  const focusShell = root?.querySelector<HTMLElement>(".space-focus-shell");
+  const focusShell = root?.querySelector<HTMLElement>('.space-focus-shell:not([aria-hidden="true"])');
   const panelRect = root?.getBoundingClientRect();
   const focusRect = focusShell?.getBoundingClientRect();
   const canMorph = Boolean(
@@ -519,71 +729,77 @@ function exitFocus(): void {
     && focusRect.height > 0
     && !prefersReducedMotion(),
   );
+  const focusMetrics = canMorph && focusShell && focusRect
+    ? captureHeaderMorphMetrics(focusShell, focusRect)
+    : null;
+  let focusGhost: HTMLElement | null = null;
   if (canMorph && root && focusShell && panelRect && focusRect) {
-    const ghost = focusShell.cloneNode(true) as HTMLElement;
-    ghost.inert = true;
-    ghost.setAttribute("aria-hidden", "true");
-    ghost.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
-    Object.assign(ghost.style, {
-      position: "absolute",
-      left: `${focusRect.left - panelRect.left}px`,
-      top: `${focusRect.top - panelRect.top}px`,
-      width: `${focusRect.width}px`,
-      height: `${focusRect.height}px`,
-      margin: "0",
-      pointerEvents: "none",
-      zIndex: "8",
-    });
-    root.appendChild(ghost);
-    focusMorphGhost = ghost;
+    focusGhost = createVisualOverlay(root, focusShell, focusRect, panelRect, "7");
   }
+
+  if (canMorph) isFocusMorphing.value = true;
+  const gen = focusMorphGeneration;
   focusedSpaceId.value = null;
-  if (!canMorph || !exitingId || !focusRect) return;
   void nextTick(() => {
-    const ghost = focusMorphGhost;
-    if (!ghost) return;
-    const cardRect = findSpaceCardElement(exitingId)?.getBoundingClientRect();
-    if (!cardRect || cardRect.width <= 0 || cardRect.height <= 0 || typeof ghost.animate !== "function") {
+    // Restore saved column scroll positions before measuring the landing card.
+    for (const [colIndex, scrollTop] of savedColumnScrollTops.entries()) {
+      const colEl = columnElements.get(colIndex);
+      if (colEl && colEl.scrollTop !== scrollTop) colEl.scrollTop = scrollTop;
+    }
+    savedColumnScrollTops.clear();
+
+    if (!canMorph || gen !== focusMorphGeneration || !exitingId || !focusRect || !focusGhost || !focusMetrics) return;
+    const stage = panelRef.value?.querySelector<HTMLElement>('.space-cards-stage:not([aria-hidden="true"])');
+    const targetCard = findSpaceCardElement(exitingId);
+    const cardRect = targetCard?.getBoundingClientRect();
+    if (!targetCard || !cardRect || cardRect.width <= 0 || cardRect.height <= 0 || typeof focusGhost.animate !== "function") {
       cleanupFocusMorph();
       return;
     }
-    const endW = Math.min(cardRect.width, focusRect.width);
-    const endH = Math.min(cardRect.height, focusRect.height);
-    const clampedLeft = Math.max(focusRect.left, Math.min(cardRect.left, focusRect.right - endW));
-    const clampedTop = Math.max(focusRect.top, Math.min(cardRect.top, focusRect.bottom - endH));
-    const endDx = clampedLeft - focusRect.left;
-    const endDy = clampedTop - focusRect.top;
-    const endRight = Math.max(0, focusRect.width - endW);
-    const endBottom = Math.max(0, focusRect.height - endH);
-    const animation = ghost.animate(
+
+    const prevVisibility = targetCard.style.visibility;
+    targetCard.style.visibility = "hidden";
+    focusMorphCleanups.add(() => { targetCard.style.visibility = prevVisibility; });
+
+    const options: KeyframeAnimationOptions = { duration: MOTION_DURATION_MEDIUM, easing: MOTION_EASE };
+    const { dx, dy, rightInset, bottomInset } = computeCardMorphGeometry(cardRect, focusRect);
+    const cardMetrics = captureHeaderMorphMetrics(targetCard, cardRect);
+    animateHeaderMorph(
+      focusGhost.querySelector<HTMLElement>(".space-focus-head"),
+      cardMetrics,
+      focusMetrics,
+      "exit",
+      options,
+    );
+
+    if (stage && typeof stage.animate === "function") {
+      trackMorphAnimation(stage.animate(
+        [
+          { opacity: 0, transform: "scale(0.985)" },
+          { opacity: 1, transform: "scale(1)" },
+        ],
+        options,
+      ));
+    }
+
+    const primary = trackMorphAnimation(focusGhost.animate(
       [
         {
           transform: "translate(0px, 0px)",
           clipPath: "inset(0px 0px 0px 0px round var(--desk-card-radius, 14px))",
-          opacity: 1,
         },
         {
-          offset: 0.72,
-          opacity: 0.96,
-        },
-        {
-          transform: `translate(${endDx}px, ${endDy}px)`,
-          clipPath: `inset(0px ${endRight}px ${endBottom}px 0px round var(--desk-card-radius, 14px))`,
-          opacity: 0,
+          transform: `translate(${dx}px, ${dy}px)`,
+          clipPath: `inset(0px ${rightInset}px ${bottomInset}px 0px round var(--desk-card-radius, 14px))`,
         },
       ],
-      { duration: MOTION_DURATION_MEDIUM, easing: MOTION_EASE },
-    );
-    focusMorphAnimations.add(animation);
+      options,
+    ));
     const finish = () => {
-      focusMorphAnimations.delete(animation);
-      if (focusMorphGhost === ghost) {
-        ghost.remove();
-        focusMorphGhost = null;
-      }
+      if (gen === focusMorphGeneration) cleanupFocusMorph();
     };
-    animation.onfinish = finish;
-    animation.oncancel = finish;
+    primary.onfinish = finish;
+    primary.oncancel = finish;
   });
 }
 
@@ -935,7 +1151,11 @@ function handlePanelTodoDrop(event: DragEvent): void {
   <section
     ref="panelRef"
     class="panel space-panel"
-    :class="{ 'drag-hover': todoDropHover && !dragHoverCardId, 'is-focus-mode': Boolean(focusedSpace) }"
+    :class="{
+      'drag-hover': todoDropHover && !dragHoverCardId,
+      'is-focus-mode': Boolean(focusedSpace),
+      'is-focus-morphing': isFocusMorphing,
+    }"
     :aria-label="uiText.space.panel"
     @dragover="handlePanelTodoDragOver"
     @dragleave="handlePanelTodoDragLeave"

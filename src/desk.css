@@ -3097,6 +3097,21 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color > .sp
   transform: scale(0.97);
 }
 
+/* When the symmetric WAAPI FLIP morph owns enter/exit focus, suppress the fallback CSS transition so they never conflict. */
+.workbench-shell .space-panel.is-focus-morphing .space-focus-switch-enter-active {
+  transition: none;
+}
+
+.workbench-shell .space-panel.is-focus-morphing .space-focus-switch-enter-from {
+  opacity: 1;
+  transform: none;
+}
+
+.workbench-shell .space-focus-head .space-card-actions {
+  position: relative;
+  z-index: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .workbench-shell .space-focus-switch-enter-active {
     transition: none;

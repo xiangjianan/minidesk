@@ -219,35 +219,30 @@ describe("SpacePanel", () => {
     wrapper.unmount();
   });
 
-  it("animates notebook maximize and minimize with the shared medium duration and easing", async () => {
+  it("animates notebook maximize and minimize symmetrically including title position and chevron transitions", async () => {
     const wrapper = mountSpacePanel([
       { id: "a", title: "卡片 A", lines: [{ text: "内容 A", indent: 0 }], collapsed: false },
       { id: "b", title: "卡片 B", lines: [{ text: "内容 B", indent: 0 }], collapsed: false },
     ]);
     const panelEl = wrapper.get(".space-panel").element as HTMLElement;
-    vi.spyOn(panelEl, "getBoundingClientRect").mockReturnValue({
-      left: 0, top: 0, right: 400, bottom: 700, width: 400, height: 700, x: 0, y: 0, toJSON: () => ({}),
+    const rect = (left: number, top: number, width: number, height: number) => ({
+      left, top, right: left + width, bottom: top + height, width, height, x: left, y: top, toJSON: () => ({}),
     } as DOMRect);
 
-    const cardB = wrapper.findAll(".space-card")[1].element as HTMLElement;
-    vi.spyOn(cardB, "getBoundingClientRect").mockReturnValue({
-      left: 10, top: 240, right: 390, bottom: 420, width: 380, height: 180, x: 10, y: 240, toJSON: () => ({}),
-    } as DOMRect);
-
-    const finishCallbacks: Array<(() => void) | null> = [];
-    const enterCancel = vi.fn();
-    const exitCancel = vi.fn();
-    const animateCalls: Array<{ keyframes: Keyframe[]; options: KeyframeAnimationOptions }> = [];
+    const animateCalls: Array<{
+      el: HTMLElement;
+      keyframes: Keyframe[];
+      options: KeyframeAnimationOptions;
+      onfinish: (() => void) | null;
+    }> = [];
     const origAnimate = HTMLElement.prototype.animate;
     HTMLElement.prototype.animate = vi.fn(function (this: HTMLElement, keyframes: Keyframe[], options?: KeyframeAnimationOptions) {
-      const idx = animateCalls.length;
-      animateCalls.push({ keyframes, options: options ?? {} });
-      finishCallbacks.push(null);
+      const record = { el: this, keyframes, options: options ?? {}, onfinish: null as (() => void) | null };
+      animateCalls.push(record);
       const anim = {
-        cancel: idx === 0 ? enterCancel : exitCancel,
-        set onfinish(fn: (() => void) | null) {
-          finishCallbacks[idx] = fn;
-        },
+        cancel: vi.fn(),
+        addEventListener: vi.fn(),
+        set onfinish(fn: (() => void) | null) { record.onfinish = fn; },
         set oncancel(_fn: (() => void) | null) {},
       };
       return anim as unknown as Animation;
@@ -255,14 +250,20 @@ describe("SpacePanel", () => {
 
     const origGetRect = HTMLElement.prototype.getBoundingClientRect;
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-      if (this.classList.contains("space-focus-shell")) {
-        return { left: 10, top: 48, right: 390, bottom: 684, width: 380, height: 636, x: 10, y: 48, toJSON: () => ({}) } as DOMRect;
+      if (this.classList.contains("space-panel")) return rect(0, 0, 400, 700);
+      if (this.classList.contains("space-cards-stage")) return rect(10, 48, 380, 636);
+      if (this.classList.contains("space-focus-shell")) return rect(10, 48, 380, 636);
+      if (this.classList.contains("space-focus-head")) return rect(10, 48, 380, 42);
+      if (this.classList.contains("space-card") && this.dataset.spaceCardId === "b") return rect(10, 240, 380, 180);
+      if (this.classList.contains("space-card-head") && this.closest('.space-card[data-space-card-id="b"]')) return rect(10, 240, 380, 42);
+      if (this.classList.contains("space-collapse-button") && this.closest('.space-card[data-space-card-id="b"]')) return rect(18, 248, 26, 26);
+      if (this.classList.contains("space-card-title-group")) {
+        if (this.closest(".space-focus-head")) return rect(22, 58, 220, 22); // left offset 12px
+        if (this.closest('.space-card[data-space-card-id="b"]')) return rect(50, 250, 220, 22); // left offset 40px
       }
-      if (this.classList.contains("space-card") && this.dataset.spaceCardId === "b") {
-        return { left: 10, top: 240, right: 390, bottom: 420, width: 380, height: 180, x: 10, y: 240, toJSON: () => ({}) } as DOMRect;
-      }
-      if (this.classList.contains("space-panel")) {
-        return { left: 0, top: 0, right: 400, bottom: 700, width: 400, height: 700, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+      if (this.classList.contains("space-card-actions")) {
+        if (this.closest(".space-focus-head")) return rect(292, 54, 90, 30);
+        if (this.closest('.space-card[data-space-card-id="b"]')) return rect(292, 246, 90, 30);
       }
       return origGetRect.call(this);
     });
@@ -271,21 +272,60 @@ describe("SpacePanel", () => {
       // Maximize card B
       await wrapper.findAll('[data-testid="space-focus-button"]')[1].trigger("click");
       await wrapper.vm.$nextTick();
-      expect(animateCalls).toHaveLength(1);
-      expect(animateCalls[0].options).toEqual({ duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
-      expect(animateCalls[0].keyframes[0]).toMatchObject({
-        transform: "translate(0px, 192px)",
-        clipPath: "inset(0px 0px 456px 0px round var(--desk-card-radius, 14px))",
-      });
-      finishCallbacks[0]?.();
+
+      expect(panelEl.classList.contains("is-focus-morphing")).toBe(true);
+      const enterCard = animateCalls.find((c) => c.el.classList.contains("space-focus-shell"));
+      const enterBackdrop = animateCalls.find((c) => c.el.classList.contains("space-cards-stage"));
+      const enterTitle = animateCalls.find((c) => c.el.classList.contains("space-card-title-group"));
+      const enterChevron = animateCalls.find((c) => c.el.classList.contains("space-collapse-button"));
+
+      expect(enterCard?.options).toEqual({ duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+      expect(enterCard?.keyframes).toEqual([
+        { transform: "translate(0px, 192px)", clipPath: "inset(0px 0px 456px 0px round var(--desk-card-radius, 14px))" },
+        { transform: "translate(0px, 0px)", clipPath: "inset(0px 0px 0px 0px round var(--desk-card-radius, 14px))" },
+      ]);
+      expect(enterBackdrop?.keyframes).toEqual([
+        { opacity: 1, transform: "scale(1)" },
+        { opacity: 0, transform: "scale(0.985)" },
+      ]);
+      expect(enterTitle?.keyframes).toEqual([
+        { transform: "translateX(28px)" },
+        { transform: "translateX(0px)" },
+      ]);
+      expect(enterChevron?.keyframes).toEqual([
+        { opacity: 1, transform: "scale(1)" },
+        { opacity: 0, transform: "scale(0.85)" },
+      ]);
+
+      enterCard?.onfinish?.();
+      await wrapper.vm.$nextTick();
+      expect(panelEl.classList.contains("is-focus-morphing")).toBe(false);
+      expect(panelEl.querySelectorAll('[aria-hidden="true"].space-cards-stage')).toHaveLength(0);
 
       // Minimize back to card stack
+      animateCalls.length = 0;
       await wrapper.get('[data-testid="space-exit-focus"]').trigger("click");
       await wrapper.vm.$nextTick();
-      expect(animateCalls).toHaveLength(2);
-      expect(animateCalls[1].options).toEqual({ duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
-      expect(panelEl.querySelectorAll(".space-focus-shell")).toHaveLength(1);
-      finishCallbacks[1]?.();
+
+      expect(panelEl.classList.contains("is-focus-morphing")).toBe(true);
+      const exitCard = animateCalls.find((c) => c.el.classList.contains("space-focus-shell"));
+      const exitStage = animateCalls.find((c) => c.el.classList.contains("space-cards-stage"));
+      const exitTitle = animateCalls.find((c) => c.el.classList.contains("space-card-title-group"));
+      const exitChevron = animateCalls.find((c) => c.el.classList.contains("space-collapse-button"));
+      const liveCardB = wrapper.findAll(".space-card").find((c) => c.attributes("data-space-card-id") === "b")?.element as HTMLElement;
+
+      expect(liveCardB.style.visibility).toBe("hidden");
+      expect(exitCard?.options).toEqual({ duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+      // Exact mirror of maximize keyframes
+      expect(exitCard?.keyframes).toEqual([...enterCard!.keyframes].reverse());
+      expect(exitStage?.keyframes).toEqual([...enterBackdrop!.keyframes].reverse());
+      expect(exitTitle?.keyframes).toEqual([...enterTitle!.keyframes].reverse());
+      expect(exitChevron?.keyframes).toEqual([...enterChevron!.keyframes].reverse());
+
+      exitCard?.onfinish?.();
+      await wrapper.vm.$nextTick();
+      expect(panelEl.classList.contains("is-focus-morphing")).toBe(false);
+      expect(liveCardB.style.visibility).toBe("");
       expect(panelEl.querySelectorAll(".space-focus-shell")).toHaveLength(0);
     } finally {
       HTMLElement.prototype.animate = origAnimate;
