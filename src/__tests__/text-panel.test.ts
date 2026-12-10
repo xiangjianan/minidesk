@@ -422,6 +422,20 @@ describe("TextPanel", () => {
     expect(textarea.value).toBe("1. 第一项\n2. ");
   });
 
+  it("keeps a fully highlighted numbered line aligned after inserting a line above", async () => {
+    const wrapper = mount(TextPanel, { props: { titleId: "workspace-title", title: "记事本", lines: [
+      { text: "1. 第一", indent: 0 },
+      { text: "2. 第二", indent: 0, marks: [{ type: "highlight", color: "amber", start: 0, end: 5 }] },
+    ] } });
+    const input = wrapper.get("textarea");
+    await input.trigger("dblclick");
+    input.element.setSelectionRange(5, 5);
+    await input.trigger("keydown", { key: "Enter" });
+    const lines = wrapper.emitted("update")?.at(-1)?.[0] as LineItem[];
+    expect(lines[2]).toEqual({ text: "3. 第二", indent: 0, marks: [{ type: "highlight", color: "amber", start: 0, end: 5 }] });
+    expect(wrapper.get(".text-mirror .mark-highlight-amber").text()).toBe("3. 第二");
+  });
+
   it("continues unordered root lists when pressing Enter", async () => {
     const wrapper = mount(TextPanel, {
       props: {

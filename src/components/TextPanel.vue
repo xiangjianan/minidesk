@@ -458,9 +458,10 @@ function handleKeydown(event: KeyboardEvent): void {
   }
   if (event.key === "Enter") {
     event.preventDefault();
+    const insertionHint = textarea.selectionStart === textarea.selectionEnd ? textarea.selectionStart : undefined;
     if (event.shiftKey) insertPlainLineBreak(textarea);
     else insertIndentedLineBreak(textarea);
-    normalizeTextareaText(textarea);
+    normalizeTextareaText(textarea, insertionHint);
     // 两跳 nextTick：update() 的重编号改写 text.value 后再等一帧镜像层渲染完毕，
     // reveal 才能按镜像实测光标行的视觉矩形（折行也准）。
     nextTick(() => {
@@ -1322,7 +1323,7 @@ function applyEditorText(next: string): void {
   commitEditorText(next);
 }
 
-function normalizeTextareaText(textarea: HTMLTextAreaElement): void {
+function normalizeTextareaText(textarea: HTMLTextAreaElement, insertionHint?: number): void {
   const raw = textarea.value;
   const normalized = renumberOrderedListText(raw);
   if (normalized !== raw) {
@@ -1337,7 +1338,7 @@ function normalizeTextareaText(textarea: HTMLTextAreaElement): void {
   }
   // Keep the structural edit separate from cascading renumbering when mapping
   // marks, while recording the whole user action as a single undo snapshot.
-  const rawMarks = translateMarksForEdit(editorMarks.value, committedText.value, raw);
+  const rawMarks = translateMarksForEdit(editorMarks.value, committedText.value, raw, insertionHint);
   commitEditorText(normalized, translateMarksForEdit(rawMarks, raw, normalized));
 }
 

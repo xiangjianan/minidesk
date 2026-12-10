@@ -178,10 +178,13 @@ function regionPairingScore(beforeRegion: string[], afterRegion: string[], delta
  * buildRegionPairing），行内再用前后缀 diff 夹出编辑区。打字、粘贴、IME、AI 润色
  * 替换、撤销、自动重编号全部走这同一个通道。
  */
-export function translateMarksForEdit(marks: TextMark[], previous: string, next: string): TextMark[] {
+export function translateMarksForEdit(marks: TextMark[], previous: string, next: string, insertionHint?: number): TextMark[] {
   if (previous === next || marks.length === 0) return marks;
-  const insertionStart = getCommonPrefixLength(previous, next);
   const addedLength = next.length - previous.length;
+  const insertionStart = insertionHint !== undefined && addedLength > 0
+    && previous.slice(0, insertionHint) === next.slice(0, insertionHint)
+    && previous.slice(insertionHint) === next.slice(insertionHint + addedLength)
+    ? insertionHint : getCommonPrefixLength(previous, next);
   if (addedLength < 0 && previous.slice(insertionStart, insertionStart - addedLength).includes("\n") &&
     previous.slice(insertionStart - addedLength) === next.slice(insertionStart)) {
     // Removing a line boundary joins surviving text rather than deleting a
@@ -244,7 +247,13 @@ export function translateMarksForEdit(marks: TextMark[], previous: string, next:
     const baseAfter = afterStarts[replacedStart + pairedIndex] ?? 0;
     const local: TextMark = { ...mark, start: mark.start - baseBefore, end: mark.end - baseBefore };
     const translated = translateRangeThroughEdit(local, edit);
-    if (translated) result.push({ ...translated, start: translated.start + baseAfter, end: translated.end + baseAfter });
+    if (translated) {
+      const oldNumbered = (before[line] ?? "").match(/^(\s*)\d+(\.\s+)(.*)$/);
+      const newNumbered = (after[head + pairedIndex] ?? "").match(/^(\s*)\d+(\.\s+)(.*)$/);
+      if (local.start === 0 && oldNumbered && newNumbered && oldNumbered[1] === newNumbered[1]
+        && oldNumbered[2] === newNumbered[2] && oldNumbered[3] === newNumbered[3]) translated.start = 0;
+      result.push({ ...translated, start: translated.start + baseAfter, end: translated.end + baseAfter });
+    }
   }
   return result;
 }
