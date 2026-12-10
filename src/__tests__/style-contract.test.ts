@@ -780,6 +780,17 @@ describe("workbench style contract", () => {
     expectSelectorBody(desk, spaceDropHead, "border-color: transparent");
   });
 
+  it("uses each colored group's own tint for drag feedback", () => {
+    const desk = readFileSync(resolve(__dirname, "../desk.css"), "utf8");
+    const styles = readFileSync(resolve(__dirname, "../styles.css"), "utf8");
+    for (const variable of ["--todo-list-color", "--quick-list-color", "--image-group-color", "--space-card-color"]) {
+      expect(desk).toContain(`--drop-tint: var(${variable})`);
+    }
+    expect(desk).toContain("var(--drop-tint, var(--line-focus)) 10%");
+    expect(desk).toContain("var(--drop-tint, var(--primary)) 12%");
+    expect(styles).toContain("var(--drop-tint, var(--line-focus)) 12%");
+  });
+
   it("matches notebook card header action buttons to quick-action and reminder group header buttons", () => {
     const desk = readFileSync(resolve(__dirname, "../desk.css"), "utf8");
 

@@ -3130,10 +3130,16 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color > .sp
   }
 }
 
-/* Unified full-card drop-target frame across all four group card types (collapsed & expanded, light & dark, tinted & untinted). */
+/* Match drag feedback to the group's own color when one is set. */
+.workbench-shell .todo-section[style*="--todo-list-color"] { --drop-tint: var(--todo-list-color); }
+.workbench-shell .quick-tag-group[style*="--quick-list-color"] { --drop-tint: var(--quick-list-color); }
+.workbench-shell .image-group[style*="--image-group-color"] { --drop-tint: var(--image-group-color); }
+.workbench-shell :is(.space-card, .space-focus-shell).has-card-color { --drop-tint: var(--space-card-color); }
+
+/* Unified full-card drop-target frame across all four group card types. */
 html .workbench-shell.workbench-shell :is(.todo-section, .quick-tag-group, .image-group):has(.is-sort-drop-target),
 html[data-theme="dark"] .workbench-shell.workbench-shell :is(.todo-section, .quick-tag-group, .image-group):has(.is-sort-drop-target) {
-  background: color-mix(in srgb, var(--line-focus) 10%, var(--card));
+  background: color-mix(in srgb, var(--drop-tint, var(--line-focus)) 10%, var(--card));
 }
 
 html .workbench-shell.workbench-shell :is(.todo-section, .quick-tag-group, .image-group):has(.is-sort-drop-target) :is(.todo-heading, .quick-tag-heading, .image-group-heading).is-sort-drop-target,
@@ -3145,7 +3151,7 @@ html[data-theme="dark"] .workbench-shell.workbench-shell :is(.todo-section, .qui
 
 html .workbench-shell.workbench-shell :is(.todo-section, .quick-tag-group, .image-group):has(.is-sort-drop-target) :is(.todo-heading, .quick-tag-heading, .image-group-heading).is-sort-drop-target::before,
 html[data-theme="dark"] .workbench-shell.workbench-shell :is(.todo-section, .quick-tag-group, .image-group):has(.is-sort-drop-target) :is(.todo-heading, .quick-tag-heading, .image-group-heading).is-sort-drop-target::before {
-  background: color-mix(in srgb, var(--line-focus) 12%, var(--card));
+  background: color-mix(in srgb, var(--drop-tint, var(--line-focus)) 12%, var(--card));
   border-color: transparent;
   border-radius: var(--desk-card-radius);
   box-shadow: none;
@@ -3168,7 +3174,7 @@ html[data-theme="dark"] .workbench-shell.workbench-shell :is(.todo-section, .qui
 
 html .workbench-shell.workbench-shell :is(.space-card, .space-focus-shell).is-drop-target,
 html[data-theme="dark"] .workbench-shell.workbench-shell :is(.space-card, .space-focus-shell).is-drop-target {
-  background: color-mix(in srgb, var(--primary) 10%, var(--card));
+  background: color-mix(in srgb, var(--drop-tint, var(--primary)) 10%, var(--card));
 }
 
 html .workbench-shell.workbench-shell .space-card.is-drop-target > .space-card-head,
@@ -3180,7 +3186,7 @@ html .workbench-shell.workbench-shell .space-card.is-drop-target > .space-card-h
 html[data-theme="dark"] .workbench-shell.workbench-shell .space-card.is-drop-target > .space-card-head::before,
 html .workbench-shell.workbench-shell .space-focus-shell.is-drop-target > .space-focus-head,
 html[data-theme="dark"] .workbench-shell.workbench-shell .space-focus-shell.is-drop-target > .space-focus-head {
-  background: color-mix(in srgb, var(--primary) 12%, var(--card));
+  background: color-mix(in srgb, var(--drop-tint, var(--primary)) 12%, var(--card));
   border-color: transparent;
   box-shadow: none;
 }

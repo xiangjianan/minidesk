@@ -4516,7 +4516,7 @@ button.mobile-home-btn-danger:focus-visible:where(:not([data-pointer-focus])) {
 :root .todo-section.drag-hover,
 :root .todo-section.drag-hover .todo-heading,
 :root .todo-section.drag-hover .todo-list-shell {
-  background: color-mix(in srgb, var(--line-focus) 12%, var(--card));
+  background: color-mix(in srgb, var(--drop-tint, var(--line-focus)) 12%, var(--card));
 }
 
 .shortcut-help-modal {
