@@ -125,6 +125,7 @@ const draggingGroupId = ref<string | null>(null);
 const dragHoverGroupId = ref<string | null>(null);
 const isDragHover = ref(false);
 const panelRef = ref<HTMLElement | null>(null);
+const focusButtonHoverSuppressedId = ref<string | null>(null);
 const groupDialogRef = ref<InstanceType<typeof ImageGroupDialog> | null>(null);
 const imageCardRefs = new Map<string, HTMLElement>();
 const imageGroupRefs = new Map<string, HTMLElement>();
@@ -1350,11 +1351,13 @@ function handleImageDragWheel(event: WheelEvent): void {
             <button
               type="button"
               class="image-group-focus-button icon-button"
+              :class="{ 'is-hover-suppressed': focusButtonHoverSuppressedId === group.id }"
               :data-testid="isGroupFocused(group.id) ? 'image-group-exit-focus' : 'image-group-focus-button'"
               :aria-label="isGroupFocused(group.id) ? uiText.common.exitFullscreen : uiText.common.fullscreen"
               :title="isGroupFocused(group.id) ? uiText.common.exitFullscreen : uiText.common.fullscreen"
               @mousedown.prevent
-              @click.stop="toggleGroupFocus(group.id)"
+              @click.stop="focusButtonHoverSuppressedId = group.id; toggleGroupFocus(group.id)"
+              @mouseleave="focusButtonHoverSuppressedId = null"
               @dblclick.stop
             >
               <NIcon :component="isGroupFocused(group.id) ? Minimize2 : Maximize2" />

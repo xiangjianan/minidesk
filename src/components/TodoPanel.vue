@@ -834,6 +834,7 @@ function handleListClick(event: MouseEvent, period: TodoPeriod): void {
     filledInput.blur();
     return;
   }
+  if (isListFullscreen(period)) emit("create", period);
 }
 
 /**

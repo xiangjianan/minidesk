@@ -1228,6 +1228,9 @@ describe("image groups interactions", () => {
     const focusBtns = wrapper.findAll('[data-testid="image-group-focus-button"]');
     expect(focusBtns).toHaveLength(2);
     await focusBtns[1].trigger("click");
+    expect(focusBtns[1].classes()).toContain("is-hover-suppressed");
+    await focusBtns[1].trigger("mouseleave");
+    expect(focusBtns[1].classes()).not.toContain("is-hover-suppressed");
     expect(wrapper.get(".image-panel").classes()).toContain("is-group-fullscreen");
     const groups = wrapper.findAll(".image-group");
     expect(groups[1].classes()).toContain("is-group-focused");

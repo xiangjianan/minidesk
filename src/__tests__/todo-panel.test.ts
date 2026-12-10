@@ -5839,6 +5839,23 @@ describe("完成提醒共用两秒倒计时", () => {
     }
   });
 
+  it("creates a reminder when clicking blank space in a fullscreen list", async () => {
+    const wrapper = mount(TodoPanel, {
+      props: {
+        todoLists: [{ id: "first", title: "第一组", collapsed: false, compact: true }],
+        todos: { first: [{ id: "t1", text: "事项一", done: false }] },
+        titles: DEFAULT_TITLES,
+      },
+      global: { stubs: { NDropdown: dropdownStub } },
+    });
+    await wrapper.get('[data-testid="todo-list-focus-button"]').trigger("click");
+    await wrapper.get(".todo-list-scrollbar").trigger("click");
+    expect(wrapper.emitted("create")).toEqual([["first"]]);
+    await wrapper.get(".todo-item").trigger("click");
+    expect(wrapper.emitted("create")).toHaveLength(1);
+    wrapper.unmount();
+  });
+
   it("supports reminder list fullscreen toggle via top-right button, context menu, and Escape key with symmetric morph", async () => {
     const wrapper = mount(TodoPanel, {
       props: {

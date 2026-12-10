@@ -2505,6 +2505,10 @@ html[data-theme="dark"] .default-message .n-alert {
   background: var(--desk-row-hover);
   color: var(--primary);
 }
+.workbench-shell .image-group-heading .image-group-focus-button.is-hover-suppressed:hover:not(:focus-visible) {
+  background: transparent;
+  color: var(--muted);
+}
 
 /* Accessibility fallback: restore clean opaque surfaces when reduced transparency is requested. */
 @media (prefers-reduced-transparency: reduce) {
