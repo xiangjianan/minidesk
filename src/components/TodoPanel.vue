@@ -2541,6 +2541,9 @@ onUnmounted(() => focusRegionAnimation?.cancel());
 
           <div class="todo-heading-actions">
             <span class="todo-count">{{ periodStats[list.id] }}</span>
+            <button type="button" class="icon-button todo-heading-add-button" :aria-label="uiText.desk.addReminder" :title="uiText.common.create"
+              @mousedown.prevent
+              @click.stop="handleHeadingAddClick(list)"><NIcon :component="AddOutline" /></button>
             <button
               type="button"
               class="icon-button todo-heading-focus-button"
@@ -2552,9 +2555,6 @@ onUnmounted(() => focusRegionAnimation?.cancel());
             >
               <NIcon :component="isListFullscreen(list.id) ? Minimize2 : Maximize2" />
             </button>
-            <button type="button" class="icon-button todo-heading-add-button" :aria-label="uiText.desk.addReminder" :title="uiText.common.create"
-              @mousedown.prevent
-              @click.stop="handleHeadingAddClick(list)"><NIcon :component="AddOutline" /></button>
             <button type="button" class="icon-button desk-paste-button"
               :aria-label="uiText.common.paste" :title="uiText.common.paste"
               @mousedown.prevent

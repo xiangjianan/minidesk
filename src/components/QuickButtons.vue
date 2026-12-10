@@ -1161,6 +1161,18 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
 
             <span v-if="editingTagId !== group.id" class="quick-tag-count">{{ group.buttons.length }}</span>
             <button
+              v-if="group.title && editingTagId !== group.id"
+              type="button"
+              class="quick-tag-add-button"
+              :aria-label="uiText.quick.addInTag"
+              :title="uiText.common.create"
+              @mousedown.prevent
+              @click.stop="openAdd($event.currentTarget as HTMLElement, isRealTagGroup(group.id) ? group.title : '', group.id)"
+              @dblclick.stop
+            >
+              <NIcon :component="AddOutline" />
+            </button>
+            <button
               v-if="group.title && editingTagId !== group.id && group.id !== QUICK_BUTTON_EMPTY_GROUP_ID"
               type="button"
               class="quick-tag-focus-button icon-button"
@@ -1172,18 +1184,6 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
               @dblclick.stop
             >
               <NIcon :component="isGroupFocused(group.id) ? Minimize2 : Maximize2" />
-            </button>
-            <button
-              v-if="group.title && editingTagId !== group.id"
-              type="button"
-              class="quick-tag-add-button"
-              :aria-label="uiText.quick.addInTag"
-              :title="uiText.common.create"
-              @mousedown.prevent
-              @click.stop="openAdd($event.currentTarget as HTMLElement, isRealTagGroup(group.id) ? group.title : '', group.id)"
-              @dblclick.stop
-            >
-              <NIcon :component="AddOutline" />
             </button>
             <button
               v-if="group.title && editingTagId !== group.id"
