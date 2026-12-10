@@ -7,6 +7,7 @@ import SpaceRenameDialog from "./SpaceRenameDialog.vue";
 import { installPointerSort } from "../utils/pointerSort";
 import { isGroupDropBefore } from "../utils/groupDrop";
 import { createStickyCollapseController, STICKY_COLLAPSE_CLEANUP_MS } from "../utils/stickyCollapse";
+import { MOTION_DURATION_MEDIUM, MOTION_EASE } from "../state/motion";
 import { computed, nextTick, onMounted, onUnmounted, onUpdated, ref, watch } from "vue";
 import { NIcon } from "naive-ui";
 import { createDragAutoScroll } from "../utils/dragScroll";
@@ -112,6 +113,26 @@ let columnGutterObserver: ResizeObserver | undefined;
 let measuredPanelWidth = 0;
 let panelResizeObserver: ResizeObserver | undefined;
 let disposePointerSort: (() => void) | undefined;
+let focusMorphGhost: HTMLElement | null = null;
+const focusMorphAnimations = new Set<Animation>();
+
+function prefersReducedMotion(): boolean {
+  return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+}
+
+function cleanupFocusMorph(): void {
+  for (const animation of focusMorphAnimations) animation.cancel();
+  focusMorphAnimations.clear();
+  focusMorphGhost?.remove();
+  focusMorphGhost = null;
+}
+
+function findSpaceCardElement(spaceId: string): HTMLElement | undefined {
+  const root = panelRef.value;
+  if (!root) return undefined;
+  return Array.from(root.querySelectorAll<HTMLElement>(".space-card[data-space-card-id]"))
+    .find((el) => el.dataset.spaceCardId === spaceId);
+}
 
 function syncColumnGutters(): void {
   for (const column of columnElements.values()) {
@@ -328,6 +349,7 @@ onUnmounted(() => {
   for (const timer of closingTimers.values()) window.clearTimeout(timer);
   closingTimers.clear();
   stickyCollapse.dispose();
+  cleanupFocusMorph();
 });
 
 function buildSpaceMoveOptions(): DropdownOption[] {
@@ -431,10 +453,44 @@ async function copySpaceContent(spaceId: string): Promise<void> {
 
 function enterFocus(id: string): void {
   closeMenu();
+  cleanupFocusMorph();
+  const sourceRect = findSpaceCardElement(id)?.getBoundingClientRect();
+  const hasSourceRect = Boolean(sourceRect && sourceRect.width > 0 && sourceRect.height > 0);
   focusedSpaceId.value = id;
   emit("activate", id);
   void nextTick(() => {
     getTextPanel(id)?.focusEditor();
+    if (!hasSourceRect || !sourceRect || prefersReducedMotion()) return;
+    const focusShell = panelRef.value?.querySelector<HTMLElement>(".space-focus-shell");
+    const targetRect = focusShell?.getBoundingClientRect();
+    if (!focusShell || !targetRect || targetRect.width <= 0 || targetRect.height <= 0 || typeof focusShell.animate !== "function") return;
+    const startW = Math.min(sourceRect.width, targetRect.width);
+    const startH = Math.min(sourceRect.height, targetRect.height);
+    const clampedLeft = Math.max(targetRect.left, Math.min(sourceRect.left, targetRect.right - startW));
+    const clampedTop = Math.max(targetRect.top, Math.min(sourceRect.top, targetRect.bottom - startH));
+    const dx = clampedLeft - targetRect.left;
+    const dy = clampedTop - targetRect.top;
+    const rightInset = Math.max(0, targetRect.width - startW);
+    const bottomInset = Math.max(0, targetRect.height - startH);
+    const animation = focusShell.animate(
+      [
+        {
+          transform: `translate(${dx}px, ${dy}px)`,
+          clipPath: `inset(0px ${rightInset}px ${bottomInset}px 0px round var(--desk-card-radius, 14px))`,
+          opacity: 0.92,
+        },
+        {
+          transform: "translate(0px, 0px)",
+          clipPath: "inset(0px 0px 0px 0px round var(--desk-card-radius, 14px))",
+          opacity: 1,
+        },
+      ],
+      { duration: MOTION_DURATION_MEDIUM, easing: MOTION_EASE },
+    );
+    focusMorphAnimations.add(animation);
+    const finish = () => { focusMorphAnimations.delete(animation); };
+    animation.onfinish = finish;
+    animation.oncancel = finish;
   });
 }
 
@@ -446,7 +502,89 @@ function handleFocusAfterEnter(): void {
 
 function exitFocus(): void {
   closeMenu();
+  cleanupFocusMorph();
+  const exitingId = focusedSpaceId.value;
+  const root = panelRef.value;
+  const focusShell = root?.querySelector<HTMLElement>(".space-focus-shell");
+  const panelRect = root?.getBoundingClientRect();
+  const focusRect = focusShell?.getBoundingClientRect();
+  const canMorph = Boolean(
+    exitingId
+    && root
+    && focusShell
+    && panelRect
+    && focusRect
+    && panelRect.width > 0
+    && focusRect.width > 0
+    && focusRect.height > 0
+    && !prefersReducedMotion(),
+  );
+  if (canMorph && root && focusShell && panelRect && focusRect) {
+    const ghost = focusShell.cloneNode(true) as HTMLElement;
+    ghost.inert = true;
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+    Object.assign(ghost.style, {
+      position: "absolute",
+      left: `${focusRect.left - panelRect.left}px`,
+      top: `${focusRect.top - panelRect.top}px`,
+      width: `${focusRect.width}px`,
+      height: `${focusRect.height}px`,
+      margin: "0",
+      pointerEvents: "none",
+      zIndex: "8",
+    });
+    root.appendChild(ghost);
+    focusMorphGhost = ghost;
+  }
   focusedSpaceId.value = null;
+  if (!canMorph || !exitingId || !focusRect) return;
+  void nextTick(() => {
+    const ghost = focusMorphGhost;
+    if (!ghost) return;
+    const cardRect = findSpaceCardElement(exitingId)?.getBoundingClientRect();
+    if (!cardRect || cardRect.width <= 0 || cardRect.height <= 0 || typeof ghost.animate !== "function") {
+      cleanupFocusMorph();
+      return;
+    }
+    const endW = Math.min(cardRect.width, focusRect.width);
+    const endH = Math.min(cardRect.height, focusRect.height);
+    const clampedLeft = Math.max(focusRect.left, Math.min(cardRect.left, focusRect.right - endW));
+    const clampedTop = Math.max(focusRect.top, Math.min(cardRect.top, focusRect.bottom - endH));
+    const endDx = clampedLeft - focusRect.left;
+    const endDy = clampedTop - focusRect.top;
+    const endRight = Math.max(0, focusRect.width - endW);
+    const endBottom = Math.max(0, focusRect.height - endH);
+    const animation = ghost.animate(
+      [
+        {
+          transform: "translate(0px, 0px)",
+          clipPath: "inset(0px 0px 0px 0px round var(--desk-card-radius, 14px))",
+          opacity: 1,
+        },
+        {
+          offset: 0.72,
+          opacity: 0.96,
+        },
+        {
+          transform: `translate(${endDx}px, ${endDy}px)`,
+          clipPath: `inset(0px ${endRight}px ${endBottom}px 0px round var(--desk-card-radius, 14px))`,
+          opacity: 0,
+        },
+      ],
+      { duration: MOTION_DURATION_MEDIUM, easing: MOTION_EASE },
+    );
+    focusMorphAnimations.add(animation);
+    const finish = () => {
+      focusMorphAnimations.delete(animation);
+      if (focusMorphGhost === ghost) {
+        ghost.remove();
+        focusMorphGhost = null;
+      }
+    };
+    animation.onfinish = finish;
+    animation.oncancel = finish;
+  });
 }
 
 function keepStickyCardAtTop(spaceId: string): void {

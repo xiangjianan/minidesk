@@ -1071,7 +1071,7 @@ describe("TodoPanel", () => {
       }
       expect(animations[0]).toHaveBeenCalledWith(
         [{ transform: "translate(0px, -200px)" }, { transform: "translate(0, 0)" }],
-        { duration: 220, easing: "cubic-bezier(0.2, 0, 0, 1)" },
+        { duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
       );
       expect(animations[1]).not.toHaveBeenCalled();
       expect(animations[2]).toHaveBeenCalled();
@@ -1106,12 +1106,12 @@ describe("TodoPanel", () => {
       expect(animations[0]).not.toHaveBeenCalled();
       expect(animations[1]).toHaveBeenLastCalledWith(
         [{ transform: "translate(0px, 50px)" }, { transform: "translate(0, 0)" }],
-        { duration: 220, easing: "cubic-bezier(0.2, 0, 0, 1)" },
+        { duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
       );
       await wrapper.setProps({ showCompleted: { morning: true, noon: true, evening: true } });
       expect(animations[1]).toHaveBeenLastCalledWith(
         [{ transform: "translate(0px, -50px)" }, { transform: "translate(0, 0)" }],
-        { duration: 220, easing: "cubic-bezier(0.2, 0, 0, 1)" },
+        { duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
       );
       expect(animations[2]).toHaveBeenCalledTimes(2);
       expect(wrapper.findAll(".todo-section").map((item) => item.element)).toEqual(sections);
@@ -1146,7 +1146,7 @@ describe("TodoPanel", () => {
 
     expect(source).toMatch(/class="todo-sections"/);
     expect(source).toMatch(/<div[\s\S]*?class="todo-column"/);
-    expect(styles).toMatch(/\.todo-section-reorder-move,[\s\S]*?\.todo-section-reorder-enter-active,[\s\S]*?\.todo-section-reorder-leave-active\s*\{[^}]*transform 0\.22s/s);
+    expect(styles).toMatch(/\.todo-section-reorder-move,[\s\S]*?\.todo-section-reorder-enter-active,[\s\S]*?\.todo-section-reorder-leave-active\s*\{[^}]*transform var\(--motion-medium\) var\(--motion-ease\)/s);
 
     await wrapper.get('.todo-section[data-list-id="morning"] .todo-heading').trigger("dragstart", { dataTransfer });
     expect(wrapper.get('.todo-section[data-list-id="morning"]').classes()).toContain("is-list-dragging");
@@ -1524,7 +1524,7 @@ describe("TodoPanel", () => {
     vi.spyOn(region, "getBoundingClientRect").mockImplementation(() => ({ height: wrapper.find(".today-focus-section").exists() ? 80 : 0 } as DOMRect));
     await wrapper.setProps({ todos: { morning: [{ id: "a", text: "事项", done: false, starred: true }] } });
     await nextTick();
-    expect(animate).toHaveBeenCalledWith([{ height: "0px" }, { height: "80px" }], expect.objectContaining({ duration: 220 }));
+    expect(animate).toHaveBeenCalledWith([{ height: "0px" }, { height: "80px" }], expect.objectContaining({ duration: 200 }));
     await wrapper.setProps({ todos: { morning: [{ id: "a", text: "事项", done: false, starred: false }] } });
     await nextTick();
     expect(animate).toHaveBeenLastCalledWith([{ height: "80px" }, { height: "0px" }], expect.anything());

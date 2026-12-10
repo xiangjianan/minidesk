@@ -11,6 +11,7 @@ import ContextMenu from "./ContextMenu.vue";
 import { createExclusiveContextMenu } from "../utils/contextMenu";
 import { renderIcon } from "../utils/dropdownIcons";
 import { installScrollActivity } from "../utils/scrollActivity";
+import { MOTION_DURATION_MEDIUM, MOTION_EASE } from "../state/motion";
 import type { AppLanguage, ZoneVisibility } from "../types";
 import {
   DEFAULT_LANGUAGE,
@@ -867,7 +868,7 @@ watch(
       refreshWorkbenchLayout(true);
       await nextTick();
       if (!animate || generation !== visibilityGeneration) return;
-      const options: KeyframeAnimationOptions = { duration: 280, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
+      const options: KeyframeAnimationOptions = { duration: MOTION_DURATION_MEDIUM, easing: MOTION_EASE };
       indices.forEach((index) => {
         const zone = grid.querySelector<HTMLElement>(`.workbench-zone-${names[index]}`);
         if (!zone) return;
@@ -950,7 +951,7 @@ onUnmounted(() => {
       @select="selectHeaderMenu" @clickoutside="exclusiveHeaderMenu.handleClickOutside"
       @mouseenter="handleHeaderPopupEnter" @mouseleave="handleHeaderPopupLeave" />
     <section class="workbench-main" :class="{ 'is-header-hidden': headerHidden }">
-      <Transition name="workbench-header" :duration="200">
+      <Transition name="workbench-header" :duration="MOTION_DURATION_MEDIUM">
         <header v-if="!headerHidden || headerPeek" ref="headerRef" class="workbench-command-bar" :class="{ 'is-peeking': headerHidden }" data-testid="workbench-command-bar" @mouseenter="startHeaderPeek" @mouseleave="stopHeaderPeek" @contextmenu="openHeaderContextMenu">
           <div class="workbench-title-group">
             <slot name="workspace-trigger">

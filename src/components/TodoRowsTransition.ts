@@ -1,5 +1,6 @@
 import { defineComponent, h, onBeforeUnmount, onUpdated, TransitionGroup, withMemo } from "vue";
 import type { PropType, VNode } from "vue";
+import { MOTION_DURATION_MEDIUM, MOTION_EASE } from "../state/motion";
 
 export function createTodoLeaveHooks() {
   const lists = new Map<HTMLElement, { count: number; minHeight: string; height: string }>();
@@ -12,7 +13,7 @@ export function createTodoLeaveHooks() {
     if (Math.abs(fromHeight - toHeight) < 0.5 || !list.animate || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     const animation = list.animate(
       [{ height: `${fromHeight}px` }, { height: `${toHeight}px` }],
-      { duration: 220, easing: "cubic-bezier(0.2, 0, 0, 1)" },
+      { duration: MOTION_DURATION_MEDIUM, easing: MOTION_EASE },
     );
     animations.set(list, animation);
     void animation.finished.catch(() => {}).then(() => {
@@ -135,7 +136,7 @@ export default defineComponent({
           moveAnimations.get(row)?.cancel();
           const animation = row.animate(
             [{ transform: `translateY(${dy}px)` }, { transform: "translateY(0)" }],
-            { duration: 220, easing: "cubic-bezier(0.2, 0, 0, 1)" },
+            { duration: MOTION_DURATION_MEDIUM, easing: MOTION_EASE },
           );
           moveAnimations.set(row, animation);
           void animation.finished.catch(() => {}).then(() => {

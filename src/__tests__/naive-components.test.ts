@@ -82,7 +82,7 @@ describe("Naive UI component usage", () => {
     expect(companion).toContain("gifTheme");
     expect(companion).toContain("shouldRenderGif");
     expect(companion).toContain("popoverKey");
-    expect(companion).toContain("POPOVER_DELAY_MS = 200");
+    expect(companion).toContain("POPOVER_DELAY_MS = MOTION_DURATION_MEDIUM");
     expect(companion).toContain("delayedPopoverVisible");
     expect(companion).toContain('placement="top-end"');
     expect(companion).toContain(':animated="false"');
@@ -181,7 +181,7 @@ describe("Naive UI component usage", () => {
     expect(ruleBodies(styles, "html[data-theme=\"dark\"] .image-preview").join("\n")).toContain("background:\n    radial-gradient(circle at 50% 18%, rgba(58, 58, 60, 0.55), transparent 42%),\n    rgba(28, 28, 30, 0.76)");
     expect(styles).toContain("-webkit-backdrop-filter");
     expect(styles).toMatch(/\.image-preview\s*\{[^}]*z-index: 4300/s);
-    expect(styles).toMatch(/\.image-preview\s*\{[^}]*animation: image-preview-in 120ms/s);
+    expect(styles).toMatch(/\.image-preview\s*\{[^}]*animation: image-preview-in var\(--motion-medium\) var\(--motion-ease\)/s);
     expect(styles).toContain("@keyframes image-preview-photo-in");
     expect(styles).toContain(".preview-actions");
     expect(styles).toContain(".preview-toolbar-button");
@@ -202,7 +202,7 @@ describe("Naive UI component usage", () => {
     expect(styles).toMatch(/\.preview-stage\s*\{[^}]*border-radius: 0/s);
     expect(ruleBodies(styles, ".preview-stage img").join("\n")).toContain("max-height: 100%");
     expect(styles).toMatch(/\.preview-stage img\s*\{[^}]*border-radius: 0/s);
-    expect(styles).toMatch(/\.preview-stage img\s*\{[^}]*transition: transform 180ms cubic-bezier\(0\.2, 0, 0, 1\)/s);
+    expect(styles).toMatch(/\.preview-stage img\s*\{[^}]*transition: transform var\(--motion-medium\) var\(--motion-ease\)/s);
     expect(styles).toContain(`@keyframes image-preview-photo-out {
   from {
     opacity: 1;
@@ -341,7 +341,7 @@ describe("Naive UI component usage", () => {
     expect(styles).toMatch(/\.save-status\s*\{[^}]*min-width: 34px/s);
     expect(styles).toMatch(/\.save-status::before\s*\{[^}]*border-radius: 999px/s);
     expect(styles).toMatch(/\.save-status::before\s*\{[^}]*background-color: #22c55e/s);
-    expect(styles).toMatch(/\.save-status::before\s*\{[^}]*transition:[^}]*background-color var\(--motion-fast\) ease/s);
+    expect(styles).toMatch(/\.save-status::before\s*\{[^}]*transition:[^}]*background-color var\(--motion-fast\) var\(--motion-ease\)/s);
     expect(styles).toMatch(/\.save-status\[data-state="dirty"\]::before\s*\{[^}]*animation: none/s);
     expect(styles).toMatch(/\.save-status\[data-state="saved"\]::before\s*\{[^}]*animation: none/s);
     expect(styles).toMatch(/\.save-status\[data-state="dirty"\]::before\s*\{[^}]*background-color: #ef4444/s);
@@ -833,16 +833,15 @@ describe("Naive UI component usage", () => {
     expect(desk).toContain(".space-focus-switch-enter-active");
     expect(desk).toContain(".space-focus-switch-leave-active");
     expect(todo).toContain('name="todo-focus-reveal"');
-    expect(todo).toContain(':duration="180"');
+    expect(todo).toContain(':duration="MOTION_DURATION_MEDIUM"');
     expect(todo).toContain('name="today-focus-move"');
     expect(todo).toContain('name="floating-pop"');
-    expect(todo).toContain(':duration="240"');
-    expect(styles).toMatch(/:root\s*\{[^}]*--motion-medium: 240ms/s);
+    expect(styles).toMatch(/:root\s*\{[^}]*--motion-medium: 200ms/s);
     expect(styles).not.toContain(".space-tab-indicator");
     expect(styles).toMatch(/\.todo-list-shell\s*\{[^}]*grid-template-rows var\(--motion-medium\)/s);
     expect(styles).toMatch(/\.todo-list-shell\.is-hidden\s*\{[^}]*grid-template-rows: 0fr/s);
-    expect(styles).toMatch(/\.today-focus-move-move,\s*\.todo-move-move\s*\{[^}]*transform 0\.22s cubic-bezier\(0\.2, 0, 0, 1\)/s);
-    expect(styles).toMatch(/\.todo-focus-reveal-enter-active,\s*\.todo-focus-reveal-leave-active\s*\{[^}]*transition: opacity 0\.18s ease/s);
+    expect(styles).toMatch(/\.today-focus-move-move,\s*\.todo-move-move\s*\{[^}]*transform var\(--motion-medium\) var\(--motion-ease\)/s);
+    expect(styles).toMatch(/\.todo-focus-reveal-enter-active,\s*\.todo-focus-reveal-leave-active\s*\{[^}]*transition: opacity var\(--motion-medium\) var\(--motion-ease\)/s);
     expect(styles).not.toContain(".section-reveal-");
     expect(styles).toMatch(/\.floating-pop-enter-active,[\s\S]*?\.floating-pop-leave-active\s*\{[^}]*transform var\(--motion-medium\)/s);
   });

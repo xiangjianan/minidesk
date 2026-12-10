@@ -23,6 +23,7 @@ import { CopyActionIcon as CopyOutline } from "../utils/dropdownIcons";
 import { createExclusiveContextMenu } from "../utils/contextMenu";
 import { isTextEntryTarget } from "../utils/dom";
 import { renderIcon } from "../utils/dropdownIcons";
+import { MOTION_DURATION_MEDIUM } from "../state/motion";
 import ImageEditor from "./ImageEditor.vue";
 import ImagePreviewToolbar from "./ImagePreviewToolbar.vue";
 
@@ -164,7 +165,7 @@ function requestClose(): void {
   closeTimer = window.setTimeout(() => {
     closeTimer = undefined;
     emit("close");
-  }, 220);
+  }, MOTION_DURATION_MEDIUM);
 }
 
 function navigate(direction: number): boolean {

@@ -22,7 +22,7 @@ describe("reminder row leave layout", () => {
     expect(list.style.minHeight).toBe("");
     expect(animate).toHaveBeenCalledWith(
       [{ height: "0px" }, { height: "50px" }],
-      expect.objectContaining({ duration: 220 }),
+      expect.objectContaining({ duration: 200 }),
     );
     hooks.onAfterLeave(marker);
     expect(animate).toHaveBeenCalledOnce();
@@ -51,7 +51,7 @@ describe("reminder row leave layout", () => {
     expect(list.style.height).toBe("");
     expect(animate).toHaveBeenCalledWith(
       [{ height: "58px" }, { height: "106px" }],
-      expect.objectContaining({ duration: 220 }),
+      expect.objectContaining({ duration: 200 }),
     );
     hooks.dispose();
   });
@@ -69,7 +69,7 @@ describe("reminder row leave layout", () => {
     const animate = vi.fn(() => ({ cancel: vi.fn(), finished: new Promise(() => {}) }) as unknown as Animation);
     list.animate = animate;
     await wrapper.setProps({ memo: [2] });
-    expect(animate).toHaveBeenCalledWith([{ height: "58px" }, { height: "100px" }], expect.objectContaining({ duration: 220 }));
+    expect(animate).toHaveBeenCalledWith([{ height: "58px" }, { height: "100px" }], expect.objectContaining({ duration: 200 }));
     wrapper.unmount();
   });
 
@@ -89,7 +89,7 @@ describe("reminder row leave layout", () => {
     await wrapper.setProps({ memo: [2] });
     expect(animate).toHaveBeenCalledWith(
       [{ transform: "translateY(30px)" }, { transform: "translateY(0)" }],
-      expect.objectContaining({ duration: 220 }),
+      expect.objectContaining({ duration: 200 }),
     );
     animate.mockClear();
     await wrapper.setProps({ memo: [3] });
@@ -110,14 +110,14 @@ describe("reminder row leave layout", () => {
     hooks.afterUpdate(list);
     expect(animate).toHaveBeenLastCalledWith(
       [{ height: "58px" }, { height: "100px" }],
-      { duration: 220, easing: "cubic-bezier(0.2, 0, 0, 1)" },
+      { duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
     );
     height = 80;
     hooks.beforeUpdate(list);
     expect(animation.cancel).toHaveBeenCalledOnce();
     height = 142;
     hooks.afterUpdate(list);
-    expect(animate).toHaveBeenLastCalledWith([{ height: "80px" }, { height: "142px" }], expect.objectContaining({ duration: 220 }));
+    expect(animate).toHaveBeenLastCalledWith([{ height: "80px" }, { height: "142px" }], expect.objectContaining({ duration: 200 }));
     hooks.dispose();
   });
 
@@ -136,7 +136,7 @@ describe("reminder row leave layout", () => {
     hooks.onAfterLeave(row);
     expect(animate).toHaveBeenCalledWith(
       [{ height: "100px" }, { height: "58px" }],
-      { duration: 220, easing: "cubic-bezier(0.2, 0, 0, 1)" },
+      { duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
     );
     vi.spyOn(list, "getBoundingClientRect").mockImplementation(() => ({ height: 80 }) as DOMRect);
     list.appendChild(row);

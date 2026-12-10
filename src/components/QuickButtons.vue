@@ -10,6 +10,7 @@ import { setStickySelection } from "../utils/caret";
 import { installPointerSort } from "../utils/pointerSort";
 import { isGroupDropBefore } from "../utils/groupDrop";
 import { createStickyCollapseController } from "../utils/stickyCollapse";
+import { MOTION_DURATION_FAST, MOTION_DURATION_MEDIUM, MOTION_EASE } from "../state/motion";
 import { computed, h, nextTick, onBeforeUpdate, onMounted, onUnmounted, onUpdated, reactive, ref } from "vue";
 import type { Component, ComponentPublicInstance, VNode } from "vue";
 import { NButton, NIcon, NInput, NModal, NScrollbar, NSelect } from "naive-ui";
@@ -247,7 +248,7 @@ onUpdated(() => {
     if (Math.abs(from - to) < 0.5 || !element.animate) continue;
     const animation = element.animate(
       [{ height: `${from}px` }, { height: `${to}px` }],
-      { duration: 240, easing: "cubic-bezier(0.2, 0, 0, 1)" },
+      { duration: MOTION_DURATION_MEDIUM, easing: MOTION_EASE },
     );
     quickHeightAnimations.set(element, animation);
     void animation.finished.catch(() => {}).then(() => {
@@ -795,7 +796,7 @@ function handleQuickDrop(event: DragEvent): void {
   emit("save", buildQuickDropPayload(text));
 }
 
-const MOVE_DURATION = 220;
+const MOVE_DURATION = MOTION_DURATION_MEDIUM;
 
 function onQuickBeforeEnter(el: Element): void {
   const e = el as HTMLElement;
@@ -806,10 +807,10 @@ function onQuickEnter(el: Element, done: () => void): void {
   const e = el as HTMLElement;
   if (e.closest(".is-sort-committing")) { done(); return; }
   requestAnimationFrame(() => {
-    e.style.transition = `opacity 0.18s ease, transform 0.22s cubic-bezier(0.2, 0, 0, 1)`;
+    e.style.transition = `opacity ${MOTION_DURATION_FAST}ms ${MOTION_EASE}, transform ${MOTION_DURATION_MEDIUM}ms ${MOTION_EASE}`;
     e.style.opacity = e.classList.contains("is-hidden") ? "0.42" : "1";
   });
-  setTimeout(done, 220);
+  setTimeout(done, MOTION_DURATION_MEDIUM);
 }
 
 function onQuickAfterEnter(el: Element): void {
@@ -838,7 +839,7 @@ function onQuickAfterLeave(el: Element): void {
 
 function onQuickBeforeMove(el: Element): void {
   const e = el as HTMLElement;
-  e.style.transition = `transform ${MOVE_DURATION}ms cubic-bezier(0.2, 0, 0, 1)`;
+  e.style.transition = `transform ${MOVE_DURATION}ms ${MOTION_EASE}`;
 }
 
 function onQuickMove(el: Element, done: () => void): void {

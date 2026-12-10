@@ -1829,11 +1829,11 @@ describe("QuickButtons", () => {
     }
     await wrapper.setProps({ buttons: [a, b] });
     for (const animate of animations) expect(animate).toHaveBeenLastCalledWith(
-      [{ height: "50px" }, { height: "92px" }], expect.objectContaining({ duration: 240 }),
+      [{ height: "50px" }, { height: "92px" }], expect.objectContaining({ duration: 200 }),
     );
     await wrapper.setProps({ buttons: [a] });
     for (const animate of animations) expect(animate).toHaveBeenLastCalledWith(
-      [{ height: "92px" }, { height: "50px" }], expect.objectContaining({ duration: 240 }),
+      [{ height: "92px" }, { height: "50px" }], expect.objectContaining({ duration: 200 }),
     );
     for (const cancel of cancels) expect(cancel).toHaveBeenCalledOnce();
     wrapper.unmount();

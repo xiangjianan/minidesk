@@ -40,10 +40,10 @@
   --shadow-soft: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 32px rgba(15, 23, 42, 0.07);
   --shadow-control: 0 1px 1px rgba(15, 23, 42, 0.04), 0 0 0 1px color-mix(in srgb, var(--border) 78%, transparent);
   --focus-ring: 0 0 0 3px color-mix(in srgb, var(--ring) 24%, transparent);
-  --motion-fast: 160ms;
-  --motion-medium: 240ms;
-  --motion-slow: 340ms;
-  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+  --motion-fast: 150ms;
+  --motion-medium: 200ms;
+  --motion-slow: 280ms;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --motion-spring: cubic-bezier(0.34, 1.42, 0.64, 1);
   --shadow-lift: 0 1px 2px rgba(15, 23, 42, 0.05), 0 10px 24px rgba(15, 23, 42, 0.1);
   --shadow-quick-hover: 0 1px 2px rgba(15, 23, 42, 0.05), 0 2px 5px rgba(15, 23, 42, 0.07);
@@ -238,10 +238,10 @@ button:not(.icon-button) {
   padding: 0 10px;
   cursor: pointer;
   transition:
-    background-color var(--motion-fast) ease,
-    border-color var(--motion-fast) ease,
-    color var(--motion-fast) ease,
-    opacity var(--motion-fast) ease,
+    background-color var(--motion-fast) var(--motion-ease),
+    border-color var(--motion-fast) var(--motion-ease),
+    color var(--motion-fast) var(--motion-ease),
+    opacity var(--motion-fast) var(--motion-ease),
     transform var(--motion-medium) var(--motion-ease);
 }
 
@@ -252,10 +252,10 @@ textarea {
   border-radius: var(--radius);
   outline: none;
   transition:
-    background-color var(--motion-fast) ease,
-    border-color var(--motion-fast) ease,
-    color var(--motion-fast) ease,
-    opacity var(--motion-fast) ease;
+    background-color var(--motion-fast) var(--motion-ease),
+    border-color var(--motion-fast) var(--motion-ease),
+    color var(--motion-fast) var(--motion-ease),
+    opacity var(--motion-fast) var(--motion-ease);
 }
 
 textarea:focus,
@@ -457,8 +457,10 @@ html[data-theme="dark"] .n-modal-mask {
    dialogs (the global prefers-reduced-motion query shortens transitions). */
 @media (prefers-reduced-motion: no-preference) {
   .n-modal.fade-in-scale-up-transition-enter-active,
-  .n-modal.fade-in-scale-up-transition-leave-active {
-    transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1) !important;
+  .n-modal.fade-in-scale-up-transition-leave-active,
+  .n-modal-mask.fade-in-transition-enter-active,
+  .n-modal-mask.fade-in-transition-leave-active {
+    transition: opacity var(--motion-medium) var(--motion-ease) !important;
   }
 
   .n-modal.fade-in-scale-up-transition-enter-from,
@@ -620,8 +622,8 @@ html[data-theme="dark"] .n-modal-mask {
   transform: scale(1);
   animation: none;
   transition:
-    background-color var(--motion-fast) ease,
-    box-shadow var(--motion-fast) ease;
+    background-color var(--motion-fast) var(--motion-ease),
+    box-shadow var(--motion-fast) var(--motion-ease);
 }
 
 .save-status-label {
@@ -741,7 +743,7 @@ html[data-theme="dark"] .n-modal-mask {
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
-  transition: border-color var(--motion-fast) ease;
+  transition: border-color var(--motion-fast) var(--motion-ease);
 }
 
 .space-tabs:hover {
@@ -787,11 +789,11 @@ html[data-theme="dark"] .n-modal-mask {
   user-select: none;
   cursor: grab;
   transition:
-    background-color var(--motion-fast) ease,
-    border-color var(--motion-fast) ease,
-    color var(--motion-fast) ease,
-    box-shadow var(--motion-fast) ease,
-    opacity var(--motion-fast) ease,
+    background-color var(--motion-fast) var(--motion-ease),
+    border-color var(--motion-fast) var(--motion-ease),
+    color var(--motion-fast) var(--motion-ease),
+    box-shadow var(--motion-fast) var(--motion-ease),
+    opacity var(--motion-fast) var(--motion-ease),
     transform var(--motion-medium) var(--motion-ease);
 }
 
@@ -808,7 +810,7 @@ html[data-theme="dark"] .n-modal-mask {
 }
 
 .space-unsaved-enter-active, .space-unsaved-leave-active {
-  transition: opacity 160ms ease, transform 160ms ease;
+  transition: opacity var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease);
 }
 .space-unsaved-enter-from, .space-unsaved-leave-to {
   opacity: 0;
@@ -835,8 +837,8 @@ button.space-tab {
 .space-reorder-enter-active,
 .space-reorder-leave-active {
   transition:
-    transform 0.22s cubic-bezier(0.2, 0, 0, 1),
-    opacity 0.18s ease;
+    transform var(--motion-medium) var(--motion-ease),
+    opacity var(--motion-fast) var(--motion-ease);
 }
 
 .space-reorder-enter-from,
@@ -947,8 +949,8 @@ button.space-tab {
 .space-panel-switch-enter-active,
 .space-panel-switch-leave-active {
   transition:
-    opacity 90ms ease,
-    transform 90ms var(--motion-ease);
+    opacity var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease);
 }
 
 .space-panel-switch-enter-from {
@@ -1067,7 +1069,7 @@ button.space-tab {
   flex-direction: column;
   flex-shrink: 0;
   gap: 0;
-  transition: background-color var(--motion-fast) ease;
+  transition: background-color var(--motion-fast) var(--motion-ease);
 }
 
 .image-group-content {
@@ -1078,8 +1080,8 @@ button.space-tab {
   opacity: 1;
   transition:
     grid-template-rows var(--motion-medium) var(--motion-ease),
-    opacity var(--motion-fast) ease,
-    background-color var(--motion-fast) ease;
+    opacity var(--motion-medium) var(--motion-ease),
+    background-color var(--motion-fast) var(--motion-ease);
 }
 
 .image-group-clip {
@@ -1219,8 +1221,8 @@ button.image-card {
 .image-reorder-enter-active,
 .image-reorder-leave-active {
   transition:
-    transform 0.22s cubic-bezier(0.2, 0, 0, 1),
-    opacity 0.18s ease;
+    transform var(--motion-medium) var(--motion-ease),
+    opacity var(--motion-fast) var(--motion-ease);
 }
 
 /* Remove the fading card from the flow so the remaining cards can move. */
@@ -1312,7 +1314,7 @@ button.image-card {
   flex-direction: column;
   flex-shrink: 0;
   gap: 0;
-  transition: background-color var(--motion-fast) ease;
+  transition: background-color var(--motion-fast) var(--motion-ease);
 }
 
 .quick-tag-content {
@@ -1323,8 +1325,8 @@ button.image-card {
   opacity: 1;
   transition:
     grid-template-rows var(--motion-medium) var(--motion-ease),
-    opacity var(--motion-fast) ease,
-    background-color var(--motion-fast) ease;
+    opacity var(--motion-medium) var(--motion-ease),
+    background-color var(--motion-fast) var(--motion-ease);
 }
 
 .quick-tag-clip {
@@ -1372,7 +1374,7 @@ button.image-card {
 :is(.todo-heading, .quick-tag-heading, .image-group-heading) {
   outline: 2px solid transparent;
   outline-offset: -2px;
-  transition: outline-color var(--motion-fast) ease, background-color var(--motion-fast) ease;
+  transition: outline-color var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease);
 }
 
 .quick-tag-heading.is-static {
@@ -1935,7 +1937,7 @@ button.quick-button {
 }
 
 .today-focus-item.is-completing {
-  animation: todo-focus-complete 0.34s ease;
+  animation: todo-focus-complete var(--motion-slow) var(--motion-ease);
 }
 
 .todo-section {
@@ -1953,8 +1955,8 @@ button.quick-button {
     flex-basis var(--motion-medium) var(--motion-ease),
     flex-grow var(--motion-medium) var(--motion-ease),
     min-height var(--motion-medium) var(--motion-ease),
-    opacity var(--motion-fast) ease,
-    background-color var(--motion-fast) ease;
+    opacity var(--motion-fast) var(--motion-ease),
+    background-color var(--motion-fast) var(--motion-ease);
 }
 
 .todo-section.is-collapsed {
@@ -1991,8 +1993,8 @@ button.quick-button {
   overflow: hidden;
   transition:
     grid-template-rows var(--motion-medium) var(--motion-ease),
-    opacity var(--motion-fast) ease,
-    background-color var(--motion-fast) ease;
+    opacity var(--motion-medium) var(--motion-ease),
+    background-color var(--motion-fast) var(--motion-ease);
 }
 
 .todo-list-shell.is-hidden {
@@ -2037,7 +2039,7 @@ button.quick-button {
   border-bottom: 0;
   border-color: var(--border);
   border-radius: var(--radius);
-  transition: background-color 0.18s ease, opacity 0.18s ease, transform 0.22s cubic-bezier(0.2, 0, 0, 1);
+  transition: background-color var(--motion-fast) var(--motion-ease), opacity var(--motion-fast) var(--motion-ease), transform var(--motion-medium) var(--motion-ease);
 }
 
 .todo-item.has-notify {
@@ -2198,7 +2200,7 @@ button.todo-collapse-button {
 }
 
 .todo-collapse-button .n-icon {
-  transition: transform var(--motion-medium) var(--motion-ease), opacity var(--motion-fast) ease;
+  transition: transform var(--motion-medium) var(--motion-ease), opacity var(--motion-fast) var(--motion-ease);
 }
 
 .todo-collapse-button:hover,
@@ -2214,8 +2216,8 @@ button.todo-collapse-button {
 .todo-section-reorder-enter-active,
 .todo-section-reorder-leave-active {
   transition:
-    transform 0.22s cubic-bezier(0.2, 0, 0, 1),
-    opacity 0.18s ease;
+    transform var(--motion-medium) var(--motion-ease),
+    opacity var(--motion-fast) var(--motion-ease);
 }
 
 .todo-section-reorder-enter-from,
@@ -2295,12 +2297,12 @@ button.todo-drag-handle:active {
   overflow: visible;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.18s ease, color 0.18s ease;
+  transition: opacity var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
 }
 
 .todo-link-button {
   opacity: 0.72;
-  transition: color 0.18s ease, opacity 0.18s ease;
+  transition: color var(--motion-fast) var(--motion-ease), opacity var(--motion-fast) var(--motion-ease);
 }
 
 .todo-link-button:hover,
@@ -2549,8 +2551,8 @@ button.notify-panel-preset {
   cursor: pointer;
   box-shadow: none;
   transition:
-    background-color var(--motion-fast) ease,
-    color var(--motion-fast) ease;
+    background-color var(--motion-fast) var(--motion-ease),
+    color var(--motion-fast) var(--motion-ease);
 }
 
 button.notify-panel-preset:hover {
@@ -2772,7 +2774,7 @@ button.notify-panel-preset:focus-visible:where(:not([data-pointer-focus])) {
   line-height: 1;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.18s ease, color 0.18s ease;
+  transition: opacity var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
 }
 
 .todo-section.is-compact .todo-star-button {
@@ -2846,8 +2848,8 @@ button.todo-star-button {
   background: transparent;
   cursor: pointer;
   transition:
-    background-color var(--motion-fast) ease,
-    border-color var(--motion-fast) ease;
+    background-color var(--motion-fast) var(--motion-ease),
+    border-color var(--motion-fast) var(--motion-ease);
 }
 
 .todo-item .todo-checkbox:checked,
@@ -3100,7 +3102,7 @@ button.todo-star-button {
 
 .today-focus-move-move,
 .todo-move-move {
-  transition: transform 0.22s cubic-bezier(0.2, 0, 0, 1);
+  transition: transform var(--motion-medium) var(--motion-ease);
 }
 
 .today-focus-move-enter-active,
@@ -3109,7 +3111,7 @@ button.todo-star-button {
 .todo-move-leave-active,
 .todo-focus-reveal-enter-active,
 .todo-focus-reveal-leave-active {
-  transition: opacity 0.18s ease;
+  transition: opacity var(--motion-medium) var(--motion-ease);
 }
 
 .today-focus-move-enter-from,
@@ -3154,7 +3156,7 @@ button.todo-star-button {
 .floating-pop-leave-active {
   transform-origin: top left;
   transition:
-    opacity var(--motion-fast) ease,
+    opacity var(--motion-medium) var(--motion-ease),
     transform var(--motion-medium) var(--motion-ease);
 }
 
@@ -3245,7 +3247,7 @@ button.todo-section-menu-button {
   opacity: 0;
   pointer-events: none;
   transform: translateY(8px) scale(0.96);
-  transition: opacity 0.18s ease, transform 0.18s ease;
+  transition: opacity var(--motion-medium) var(--motion-ease), transform var(--motion-medium) var(--motion-ease);
 }
 
 body:has(.gif-theme-custom-modal) .focus-companion {
@@ -3260,7 +3262,7 @@ body:has(.gif-theme-custom-modal) .companion-popover-shell.n-popover {
   opacity: 1;
   transform: translateY(0);
   pointer-events: auto;
-  animation: companion-gif-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: companion-gif-in var(--motion-medium) var(--motion-ease);
 }
 
 .focus-companion.is-fading {
@@ -3289,14 +3291,14 @@ body:has(.gif-theme-custom-modal) .companion-popover-shell.n-popover {
   cursor: grab;
   touch-action: none;
   user-select: none;
-  transition: opacity 0.26s ease;
+  transition: opacity var(--motion-medium) var(--motion-ease);
 }
 
 .focus-companion-gif:active { cursor: grabbing; }
 
 .companion-gif-fade-enter-active,
 .companion-gif-fade-leave-active {
-  transition: opacity 0.26s ease;
+  transition: opacity var(--motion-medium) var(--motion-ease);
 }
 
 .companion-gif-fade-enter-from,
@@ -3402,7 +3404,7 @@ html:not([data-theme="dark"]) button.companion-undo-button.is-no-gif:not(:hover)
      不位移，层次感只靠投影。 */
   box-shadow: var(--shadow-companion) !important;
   transform-origin: right bottom;
-  transition: opacity 0.26s ease, transform 0.26s ease;
+  transition: opacity var(--motion-medium) var(--motion-ease), transform var(--motion-medium) var(--motion-ease);
 }
 
 .companion-popover-shell.n-popover.is-confirm-danger,
@@ -3411,7 +3413,7 @@ html:not([data-theme="dark"]) button.companion-undo-button.is-no-gif:not(:hover)
 }
 
 .companion-popover-shell.n-popover.is-replacing {
-  transition-duration: 0.18s;
+  transition-duration: var(--motion-fast);
 }
 
 .companion-popover-shell.n-popover.is-popover-fading {
@@ -3692,7 +3694,7 @@ button.quick-empty-hint {
   color: var(--text);
   -webkit-user-select: none;
   user-select: none;
-  animation: image-preview-in 120ms ease-out;
+  animation: image-preview-in var(--motion-medium) var(--motion-ease);
 }
 
 body:has(.image-preview) .n-modal-mask {
@@ -3863,11 +3865,11 @@ body:has(.image-preview) .image-panel .n-scrollbar {
 .preview-stage img {
   grid-area: 1 / 1;
   transform-origin: center;
-  transition: transform 180ms cubic-bezier(0.2, 0, 0, 1);
+  transition: transform var(--motion-medium) var(--motion-ease);
 }
 
 .preview-photo-enter-active {
-  animation: image-preview-photo-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: image-preview-photo-in var(--motion-medium) var(--motion-ease);
 }
 
 .preview-photo-enter-from {
@@ -3875,7 +3877,7 @@ body:has(.image-preview) .image-panel .n-scrollbar {
 }
 
 .preview-photo-leave-active {
-  animation: image-preview-photo-out 180ms ease-in forwards;
+  animation: image-preview-photo-out var(--motion-medium) var(--motion-ease) forwards;
 }
 
 .preview-actions {
@@ -4499,7 +4501,7 @@ button.mobile-home-btn-danger:focus-visible:where(:not([data-pointer-focus])) {
 .split-block.drag-hover:not(.quick-block):not(.text-panel) {
   outline: 2px dashed var(--line-focus);
   outline-offset: -2px;
-  transition: outline 0.15s ease;
+  transition: outline var(--motion-fast) var(--motion-ease);
 }
 
 /* Tint the content surfaces too: desktop groups have their own opaque backgrounds. */
@@ -4826,9 +4828,9 @@ button.mobile-home-btn-danger:focus-visible:where(:not([data-pointer-focus])) {
 .workbench-header-leave-active {
   overflow: hidden;
   transition:
-    max-height 200ms var(--motion-ease),
-    opacity var(--motion-fast) ease,
-    transform 200ms var(--motion-ease);
+    max-height var(--motion-medium) var(--motion-ease),
+    opacity var(--motion-medium) var(--motion-ease),
+    transform var(--motion-medium) var(--motion-ease);
 }
 
 .workbench-header-enter-from,
@@ -4928,8 +4930,8 @@ body:has(.image-preview) .workbench-command-bar {
 .workbench-header-reveal-enter-active,
 .workbench-header-reveal-leave-active {
   transition:
-    opacity 80ms ease,
-    transform 100ms var(--motion-ease);
+    opacity var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease);
 }
 
 .workbench-header-reveal-enter-from {
@@ -5055,7 +5057,7 @@ button.workbench-resizer {
   border-radius: 999px;
   background: transparent;
   transform: translateX(-50%);
-  transition: background-color var(--motion-fast) ease;
+  transition: background-color var(--motion-fast) var(--motion-ease);
 }
 
 .workbench-resizer:hover,
@@ -5455,8 +5457,8 @@ textarea:focus,
   background: color-mix(in srgb, var(--card) 88%, var(--button));
   box-shadow: none;
   transition:
-    background-color var(--motion-fast) ease,
-    box-shadow var(--motion-fast) ease,
+    background-color var(--motion-fast) var(--motion-ease),
+    box-shadow var(--motion-fast) var(--motion-ease),
     transform var(--motion-medium) var(--motion-ease);
 }
 
@@ -5771,8 +5773,8 @@ button.space-add-button,
   border-radius: var(--radius-control) !important;
   color: var(--text) !important;
   transition:
-    background-color var(--motion-fast) ease,
-    color var(--motion-fast) ease,
+    background-color var(--motion-fast) var(--motion-ease),
+    color var(--motion-fast) var(--motion-ease),
     transform var(--motion-fast) var(--motion-ease);
 }
 
@@ -5884,7 +5886,7 @@ button.space-add-button,
 
 .image-preview.is-closing {
   pointer-events: none;
-  animation: image-preview-out 220ms ease-in forwards;
+  animation: image-preview-out var(--motion-medium) var(--motion-ease) forwards;
 }
 
 html[data-theme="dark"] .image-preview {
@@ -5917,7 +5919,7 @@ html[data-theme="dark"] .image-preview {
 }
 
 .image-preview.is-closing .preview-stage img {
-  animation: image-preview-photo-out 220ms ease-in forwards;
+  animation: image-preview-photo-out var(--motion-medium) var(--motion-ease) forwards;
 }
 
 .preview-toolbar-button {
@@ -5935,10 +5937,10 @@ html[data-theme="dark"] .image-preview {
   cursor: pointer;
   opacity: 0.76;
   transition:
-    background-color 120ms ease,
-    color 120ms ease,
-    opacity 120ms ease,
-    transform 120ms ease;
+    background-color var(--motion-fast) var(--motion-ease),
+    color var(--motion-fast) var(--motion-ease),
+    opacity var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease);
 }
 
 .preview-toolbar-button:hover,
@@ -6131,9 +6133,9 @@ html:not([data-theme="dark"]) .preview-toolbar-group {
   color: var(--text);
   cursor: pointer;
   transition:
-    background-color 120ms ease,
-    border-color 120ms ease,
-    transform 120ms ease;
+    background-color var(--motion-fast) var(--motion-ease),
+    border-color var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease);
 }
 
 .image-editor-tool[data-tooltip]::after {
@@ -6154,8 +6156,8 @@ html:not([data-theme="dark"]) .preview-toolbar-group {
   opacity: 0;
   transform: translate(-50%, -2px);
   transition:
-    opacity 120ms ease,
-    transform 120ms ease;
+    opacity var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease);
   content: attr(data-tooltip);
 }
 
@@ -6492,8 +6494,8 @@ button.todo-collapse-button {
   box-shadow: none;
   transform: translate(-50%, -50%);
   transition:
-    color var(--motion-fast) ease,
-    opacity var(--motion-fast) ease;
+    color var(--motion-fast) var(--motion-ease),
+    opacity var(--motion-fast) var(--motion-ease);
 }
 
 .todo-collapse-button .n-icon,
@@ -6501,7 +6503,7 @@ button.todo-collapse-button {
   color: var(--muted);
   opacity: 1;
   transition:
-    color var(--motion-fast) ease,
+    color var(--motion-fast) var(--motion-ease),
     transform var(--motion-medium) var(--motion-ease);
 }
 
@@ -6740,24 +6742,24 @@ body,
 .todo-heading,
 .today-focus-heading {
   transition:
-    background-color var(--motion-slow) ease,
-    border-color var(--motion-slow) ease,
-    box-shadow var(--motion-slow) ease;
+    background-color var(--motion-medium) var(--motion-ease),
+    border-color var(--motion-medium) var(--motion-ease),
+    box-shadow var(--motion-medium) var(--motion-ease);
 }
 
 /* Keep the header collapse transition intact while cross-fading colors. */
 .workbench-main {
   transition:
-    grid-template-rows 200ms var(--motion-ease),
-    background-color var(--motion-slow) ease,
-    box-shadow var(--motion-slow) ease;
+    grid-template-rows var(--motion-medium) var(--motion-ease),
+    background-color var(--motion-medium) var(--motion-ease),
+    box-shadow var(--motion-medium) var(--motion-ease);
 }
 
 .workbench-command-bar:not(.workbench-header-enter-active):not(.workbench-header-leave-active) {
   transition:
-    background-color var(--motion-slow) ease,
-    border-color var(--motion-slow) ease,
-    box-shadow var(--motion-slow) ease;
+    background-color var(--motion-medium) var(--motion-ease),
+    border-color var(--motion-medium) var(--motion-ease),
+    box-shadow var(--motion-medium) var(--motion-ease);
 }
 
 /* Entrance choreography: the bar settles first, zones rise in a stagger. */
@@ -6839,11 +6841,11 @@ body,
 /* Quick actions float on hover and press with a spring. */
 .quick-button {
   transition:
-    background-color var(--motion-fast) ease,
-    box-shadow var(--motion-fast) ease,
-    color var(--motion-fast) ease,
-    opacity var(--motion-fast) ease,
-    transform var(--motion-medium) var(--motion-spring);
+    background-color var(--motion-fast) var(--motion-ease),
+    box-shadow var(--motion-fast) var(--motion-ease),
+    color var(--motion-fast) var(--motion-ease),
+    opacity var(--motion-fast) var(--motion-ease),
+    transform var(--motion-medium) var(--motion-ease);
 }
 
 .quick-button:hover,
@@ -6871,9 +6873,9 @@ body,
 .todo-item .n-checkbox .n-checkbox-box,
 .today-focus-item .n-checkbox .n-checkbox-box {
   transition:
-    background-color var(--motion-fast) ease,
-    border-color var(--motion-fast) ease,
-    box-shadow var(--motion-fast) ease;
+    background-color var(--motion-fast) var(--motion-ease),
+    border-color var(--motion-fast) var(--motion-ease),
+    box-shadow var(--motion-fast) var(--motion-ease);
 }
 
 /* Filled primary buttons carry an accent-tinted elevation. */
@@ -6962,7 +6964,7 @@ body,
 
 .workspace-switcher-list { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow: auto; }
 .workspace-sort-move {
-  transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
+  transition: transform var(--motion-medium) var(--motion-ease);
 }
 .workspace-switcher-item {
   display: flex; align-items: center; justify-content: space-between;
@@ -7720,7 +7722,7 @@ html[data-theme="dark"] .text-selection-mirror .mark-highlight-violet { --select
 
 .companion-message-enter-active,
 .companion-message-leave-active {
-  transition: opacity 0.22s ease, transform 0.22s ease;
+  transition: opacity var(--motion-medium) var(--motion-ease), transform var(--motion-medium) var(--motion-ease);
 }
 
 .companion-message-enter-from,
@@ -7730,7 +7732,7 @@ html[data-theme="dark"] .text-selection-mirror .mark-highlight-violet { --select
 
 .companion-surface-leave-active {
   animation: none !important;
-  transition: opacity 0.26s ease, transform 0.26s ease;
+  transition: opacity var(--motion-medium) var(--motion-ease), transform var(--motion-medium) var(--motion-ease);
   pointer-events: none;
 }
 
@@ -8005,7 +8007,7 @@ button.preview-toolbar-button:focus-visible:not(:disabled),
 .notify-preset-time-editor { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .notify-preset-day-field, .notify-preset-time-field { display: grid; gap: 6px; text-align: center; }
 .notify-preset-day-options { display: flex; flex-direction: column; justify-content: center; gap: 8px; min-width: 82px; height: 160px; }
-.notify-preset-day-option { min-width: 76px; height: 40px; padding: 0 12px; border: 1px solid var(--line-subtle); border-radius: var(--radius); background: var(--button); color: var(--text); font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
+.notify-preset-day-option { min-width: 76px; height: 40px; padding: 0 12px; border: 1px solid var(--line-subtle); border-radius: var(--radius); background: var(--button); color: var(--text); font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease); }
 .notify-preset-day-option:hover { background: var(--button-hover); }
 .notify-preset-day-option.is-active { background: var(--button-hover); border-color: color-mix(in srgb, var(--primary) 38%, transparent); color: var(--primary); font-weight: 600; }
 .notify-preset-day-option:focus-visible:where(:not([data-pointer-focus])) { outline: 2px solid var(--primary); outline-offset: 2px; }
@@ -8129,7 +8131,7 @@ html[data-theme="dark"] .default-message button.default-message-action:focus-vis
 
 .default-message-motion-enter-active,
 .default-message-motion-leave-active,
-.default-message-motion-move { transition: opacity 220ms ease, transform 220ms ease; }
+.default-message-motion-move { transition: opacity var(--motion-medium) var(--motion-ease), transform var(--motion-medium) var(--motion-ease); }
 .default-message-motion-leave-active { position: absolute; }
 .default-message-motion-enter-from,
 .default-message-motion-leave-to { opacity: 0; transform: translateY(-16px); }
@@ -8169,7 +8171,7 @@ html[data-theme="dark"] .default-message button.default-message-action:focus-vis
   font-size: 12px;
   font-weight: 500;
   transform: translate(-50%, calc(100% - 10px));
-  transition: transform 200ms var(--motion-ease);
+  transition: transform var(--motion-medium) var(--motion-ease);
 }
 .drag-delete-zone::before {
   content: "";
@@ -8180,7 +8182,7 @@ html[data-theme="dark"] .default-message button.default-message-action:focus-vis
   height: 10px;
   border-radius: 100% 100% 0 0;
   background: radial-gradient(ellipse 50% 140% at 50% 100%, color-mix(in srgb, var(--danger) 45%, transparent), transparent);
-  transition: opacity 160ms ease;
+  transition: opacity var(--motion-fast) var(--motion-ease);
 }
 .drag-delete-zone.is-expanded { transform: translate(-50%, 0); }
 .drag-delete-zone.is-expanded::before { opacity: 0; }
@@ -8190,7 +8192,7 @@ html[data-theme="dark"] .default-message button.default-message-action:focus-vis
   width: 36px;
   height: 36px;
   opacity: 0;
-  transition: opacity 160ms ease;
+  transition: opacity var(--motion-fast) var(--motion-ease);
 }
 .drag-delete-zone.is-expanded .drag-delete-icon { opacity: 1; }
 .drag-delete-zone.is-over {
@@ -8200,7 +8202,7 @@ html[data-theme="dark"] .default-message button.default-message-action:focus-vis
     color-mix(in srgb, var(--danger) 10%, transparent) 70%,
     transparent 100%);
 }
-.drag-delete-enter-active, .drag-delete-leave-active { transition: opacity 160ms ease, transform 160ms ease; }
+.drag-delete-enter-active, .drag-delete-leave-active { transition: opacity var(--motion-medium) var(--motion-ease), transform var(--motion-medium) var(--motion-ease); }
 .drag-delete-enter-from, .drag-delete-leave-to { opacity: 0; transform: translate(-50%, 100%); }
 @media (prefers-reduced-motion: reduce) {
   .drag-delete-zone, .drag-delete-enter-active, .drag-delete-leave-active { transition: none; }

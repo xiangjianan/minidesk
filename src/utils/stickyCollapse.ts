@@ -1,6 +1,7 @@
 import { nextTick } from "vue";
+import { MOTION_CLEANUP_BUFFER_MS, MOTION_DURATION_MEDIUM } from "../state/motion";
 
-export const STICKY_COLLAPSE_CLEANUP_MS = 260;
+export const STICKY_COLLAPSE_CLEANUP_MS = MOTION_DURATION_MEDIUM + MOTION_CLEANUP_BUFFER_MS;
 
 export interface StickyCollapseParams {
   scrollContainer: HTMLElement | null | undefined;

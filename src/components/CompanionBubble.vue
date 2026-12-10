@@ -11,6 +11,7 @@ import { getUiText } from "../state/i18n";
 import { ensureBubbleKaomoji } from "../state/messages";
 import { clampCompanionOffset, readCompanionOffset, saveCompanionOffset, type CompanionOffset } from "../state/companionPosition";
 import { organizeContextMenu, CONTEXT_MENU_Z_INDEX, createExclusiveContextMenu } from "../utils/contextMenu";
+import { MOTION_CLEANUP_BUFFER_MS, MOTION_DURATION_FAST, MOTION_DURATION_MEDIUM } from "../state/motion";
 
 const props = withDefaults(defineProps<{
   visible: boolean;
@@ -54,10 +55,10 @@ const emit = defineEmits<{
   gifClick: [];
 }>();
 
-const POPOVER_DELAY_MS = 200;
-const POPOVER_HIDE_CONTENT_MS = 260;
+const POPOVER_DELAY_MS = MOTION_DURATION_MEDIUM;
+const POPOVER_HIDE_CONTENT_MS = MOTION_DURATION_MEDIUM + MOTION_CLEANUP_BUFFER_MS;
 const GIF_MAX_VISIBLE_MS = 10000;
-const GIF_FADE_MS = 260;
+const GIF_FADE_MS = MOTION_DURATION_MEDIUM;
 const delayedPopoverVisible = ref(false);
 const retainingPopoverContent = ref(false);
 const gifVisible = ref(false);
@@ -364,7 +365,7 @@ watch(
       syncRenderedContent();
       replacingPopover.value = false;
       replacementTimer.value = undefined;
-    }, 180);
+    }, MOTION_DURATION_FAST);
   },
 );
 

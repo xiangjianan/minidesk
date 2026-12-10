@@ -1,3 +1,5 @@
+import { MOTION_DURATION_MEDIUM, MOTION_EASE } from "../state/motion";
+
 /** Temporary layout only: restore before Vue commits the actual order. */
 export function createSortGap(source: HTMLElement, selector: string) {
   const parent = source.parentElement!;
@@ -76,13 +78,13 @@ export function createSortGap(source: HTMLElement, selector: string) {
       const animation = el.animate([
         { transform: `translate(${from.visual.left - to.left}px, ${from.visual.top - to.top}px)` },
         { transform: 'translate(0, 0)' },
-      ], { duration: 180, easing: 'ease-out' });
+      ], { duration: MOTION_DURATION_MEDIUM, easing: MOTION_EASE });
       animations.set(el, animation);
       const finish = () => { if (animations.get(el) === animation) animations.delete(el); };
       void animation.finished?.then(finish, finish);
     });
     if (animateRows && gap.style.display !== 'none' && (!wasVisible || oldParent !== gap.parentElement) && gap.animate && !reducedMotion) {
-      gap.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+      gap.animate([{ opacity: 0 }, { opacity: 1 }], { duration: MOTION_DURATION_MEDIUM, easing: MOTION_EASE });
     }
     groups.forEach((group, index) => {
       const height = group.getBoundingClientRect().height;
@@ -90,7 +92,7 @@ export function createSortGap(source: HTMLElement, selector: string) {
       const animation = group.animate([
         { height: `${heights[index]}px`, boxSizing: 'border-box' },
         { height: `${height}px`, boxSizing: 'border-box' },
-      ], { duration: 180, easing: 'ease-out' });
+      ], { duration: MOTION_DURATION_MEDIUM, easing: MOTION_EASE });
       heightAnimations.set(group, animation);
       const finish = () => { if (heightAnimations.get(group) === animation) heightAnimations.delete(group); };
       void animation.finished?.then(finish, finish);
@@ -224,7 +226,7 @@ export function createSortGap(source: HTMLElement, selector: string) {
         if (!el.animate || reducedMotion) return;
         const animation = el.animate([
           { transform: `translate(${from.visual.left - to.left}px, ${from.visual.top - to.top}px)` }, { transform: 'translate(0, 0)' },
-        ], { duration: 180, easing: 'ease-out' });
+        ], { duration: MOTION_DURATION_MEDIUM, easing: MOTION_EASE });
         animations.set(el, animation);
         const finish = () => { if (animations.get(el) === animation) animations.delete(el); };
         void animation.finished?.then(finish, finish);

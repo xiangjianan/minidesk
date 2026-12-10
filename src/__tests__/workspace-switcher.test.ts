@@ -103,7 +103,7 @@ describe("WorkspaceSwitcher", () => {
     expect(group.props("tag")).toBe("ul");
     expect(group.props("name")).toBe("workspace-sort");
     const styles = readFileSync(resolve(__dirname, "../styles.css"), "utf8");
-    expect(styles).toMatch(/\.workspace-sort-move\s*\{\s*transition: transform 220ms cubic-bezier\(0\.2, 0, 0, 1\);/);
+    expect(styles).toMatch(/\.workspace-sort-move\s*\{\s*transition: transform var\(--motion-medium\) var\(--motion-ease\);/);
     wrapper.unmount();
   });
 

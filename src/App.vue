@@ -124,6 +124,7 @@ import {
 } from "./state/storage";
 import type { ImagePlacementHint, ImageReplacementHint, SaveScope } from "./state/storage";
 import { appendContinuingListFormat } from "./utils/textEditor";
+import { MOTION_DURATION_MEDIUM } from "./state/motion";
 import type { AppLanguage, BoardState, CompanionGifTheme, DraggedTodo, GuideKey, ImagePasteFeedback, ImagePasteRequest, LineItem, QuickApiBodyType, QuickApiHeader, QuickApiMethod, QuickButton, QuickButtonType, StoredImage, TodoItem, TodoListConfig, TodoListId, TodoPeriod, TodoStarChange, WorkspaceData, WorkspaceInbox, WorkspaceMoveTarget, WorkspaceSpace, ZoneKey } from "./types";
 
 const ShortcutHelp = defineAsyncComponent(() => import("./components/ShortcutHelp.vue"));
@@ -135,7 +136,7 @@ const WorkspaceInboxDialog = defineAsyncComponent(() => import("./components/Wor
 // （cover 前是去刘海的 ~814pt），不抬高断点会让横屏从速记壳翻成桌面看板。
 const MOBILE_BREAKPOINT_QUERY = "(max-width: 940px)";
 const IMAGE_DELETE_GRACE_MS = 5000;
-const IMAGE_PREVIEW_CLOSE_MS = 220;
+const IMAGE_PREVIEW_CLOSE_MS = MOTION_DURATION_MEDIUM;
 const IMAGE_DENSITY_THRESHOLD = 10;
 const WORKSPACE_DENSITY_GROUP_TIP_CHANCE = 0.5;
 const STATE_SYNC_CHANNEL = "mini-desk-state-sync";
@@ -3549,7 +3550,7 @@ async function updateCustomCompanionGif(files: { light?: File; dark?: File }, an
 }
 
 // 主题切换过渡窗口时长，与 styles.css 里 .theme-switching 的 motion-medium 对齐。
-const THEME_SWITCH_TRANSITION_MS = 240;
+const THEME_SWITCH_TRANSITION_MS = MOTION_DURATION_MEDIUM;
 let themeSwitchTransitionTimer: number | undefined;
 
 function applyTheme(): void {

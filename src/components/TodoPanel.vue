@@ -81,6 +81,7 @@ import SparklesOutlineIcon from "./SparklesOutlineIcon.vue";
 import EditableTitle from "./EditableTitle.vue";
 import TodoRowsTransition from "./TodoRowsTransition";
 import { computePanelColumnCount, normalizeTodoMaxColumns, TODO_COLUMN_LIMIT_OPTIONS } from "../state/columns";
+import { MOTION_DURATION_MEDIUM, MOTION_EASE } from "../state/motion";
 
 const props = withDefaults(defineProps<{
   todoLists?: TodoListConfig[];
@@ -406,7 +407,7 @@ onUpdated(() => {
     if (!dx && !dy) continue;
     const animation = section.animate(
       [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }],
-      { duration: 220, easing: "cubic-bezier(0.2, 0, 0, 1)" },
+      { duration: MOTION_DURATION_MEDIUM, easing: MOTION_EASE },
     );
     listReorderAnimations.set(id, animation);
     animation.onfinish = () => {
@@ -2235,7 +2236,7 @@ function animateFocusRegionHeight(fromHeight: number): void {
   focusRegionAnimation?.cancel();
   focusRegionAnimation = region.animate(
     [{ height: `${fromHeight}px` }, { height: `${toHeight}px` }],
-    { duration: 220, easing: "cubic-bezier(0.2, 0, 0, 1)" },
+    { duration: MOTION_DURATION_MEDIUM, easing: MOTION_EASE },
   );
 }
 
@@ -2262,7 +2263,7 @@ onUnmounted(() => focusRegionAnimation?.cancel());
     </div>
     <div class="todo-content-scroll" :class="{ 'is-multi-column': columnCount > 1 }">
     <div ref="focusRegionRef" class="todo-focus-region">
-      <Transition name="todo-focus-reveal" :duration="180"
+      <Transition name="todo-focus-reveal" :duration="MOTION_DURATION_MEDIUM"
         @before-leave="positionLeavingFocusElement" @leave-cancelled="clearLeavingFocusPosition">
       <section v-if="todayFocus.length" class="today-focus-section" :aria-label="uiText.todo.todayFocus">
         <div class="today-focus-heading" @contextmenu.stop.prevent>
@@ -2617,7 +2618,7 @@ onUnmounted(() => focusRegionAnimation?.cancel());
     </div>
 
     <Teleport to="body">
-      <Transition name="floating-pop" :duration="240">
+      <Transition name="floating-pop" :duration="MOTION_DURATION_MEDIUM">
         <div
           v-if="notifyPicker"
           ref="notifyPickerRef"

@@ -219,6 +219,81 @@ describe("SpacePanel", () => {
     wrapper.unmount();
   });
 
+  it("animates notebook maximize and minimize with the shared medium duration and easing", async () => {
+    const wrapper = mountSpacePanel([
+      { id: "a", title: "卡片 A", lines: [{ text: "内容 A", indent: 0 }], collapsed: false },
+      { id: "b", title: "卡片 B", lines: [{ text: "内容 B", indent: 0 }], collapsed: false },
+    ]);
+    const panelEl = wrapper.get(".space-panel").element as HTMLElement;
+    vi.spyOn(panelEl, "getBoundingClientRect").mockReturnValue({
+      left: 0, top: 0, right: 400, bottom: 700, width: 400, height: 700, x: 0, y: 0, toJSON: () => ({}),
+    } as DOMRect);
+
+    const cardB = wrapper.findAll(".space-card")[1].element as HTMLElement;
+    vi.spyOn(cardB, "getBoundingClientRect").mockReturnValue({
+      left: 10, top: 240, right: 390, bottom: 420, width: 380, height: 180, x: 10, y: 240, toJSON: () => ({}),
+    } as DOMRect);
+
+    const finishCallbacks: Array<(() => void) | null> = [];
+    const enterCancel = vi.fn();
+    const exitCancel = vi.fn();
+    const animateCalls: Array<{ keyframes: Keyframe[]; options: KeyframeAnimationOptions }> = [];
+    const origAnimate = HTMLElement.prototype.animate;
+    HTMLElement.prototype.animate = vi.fn(function (this: HTMLElement, keyframes: Keyframe[], options?: KeyframeAnimationOptions) {
+      const idx = animateCalls.length;
+      animateCalls.push({ keyframes, options: options ?? {} });
+      finishCallbacks.push(null);
+      const anim = {
+        cancel: idx === 0 ? enterCancel : exitCancel,
+        set onfinish(fn: (() => void) | null) {
+          finishCallbacks[idx] = fn;
+        },
+        set oncancel(_fn: (() => void) | null) {},
+      };
+      return anim as unknown as Animation;
+    }) as unknown as typeof HTMLElement.prototype.animate;
+
+    const origGetRect = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains("space-focus-shell")) {
+        return { left: 10, top: 48, right: 390, bottom: 684, width: 380, height: 636, x: 10, y: 48, toJSON: () => ({}) } as DOMRect;
+      }
+      if (this.classList.contains("space-card") && this.dataset.spaceCardId === "b") {
+        return { left: 10, top: 240, right: 390, bottom: 420, width: 380, height: 180, x: 10, y: 240, toJSON: () => ({}) } as DOMRect;
+      }
+      if (this.classList.contains("space-panel")) {
+        return { left: 0, top: 0, right: 400, bottom: 700, width: 400, height: 700, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+      }
+      return origGetRect.call(this);
+    });
+
+    try {
+      // Maximize card B
+      await wrapper.findAll('[data-testid="space-focus-button"]')[1].trigger("click");
+      await wrapper.vm.$nextTick();
+      expect(animateCalls).toHaveLength(1);
+      expect(animateCalls[0].options).toEqual({ duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+      expect(animateCalls[0].keyframes[0]).toMatchObject({
+        transform: "translate(0px, 192px)",
+        clipPath: "inset(0px 0px 456px 0px round var(--desk-card-radius, 14px))",
+      });
+      finishCallbacks[0]?.();
+
+      // Minimize back to card stack
+      await wrapper.get('[data-testid="space-exit-focus"]').trigger("click");
+      await wrapper.vm.$nextTick();
+      expect(animateCalls).toHaveLength(2);
+      expect(animateCalls[1].options).toEqual({ duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+      expect(panelEl.querySelectorAll(".space-focus-shell")).toHaveLength(1);
+      finishCallbacks[1]?.();
+      expect(panelEl.querySelectorAll(".space-focus-shell")).toHaveLength(0);
+    } finally {
+      HTMLElement.prototype.animate = origAnimate;
+      vi.restoreAllMocks();
+      wrapper.unmount();
+    }
+  });
+
   it("places a quick-paste button immediately left of the card three-dot menu button", async () => {
     Object.assign(navigator, { clipboard: { readText: vi.fn().mockResolvedValue("卡片粘贴内容"), writeText: vi.fn() } });
     const wrapper = mountSpacePanel([

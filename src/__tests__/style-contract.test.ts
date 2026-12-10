@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ruleBodies } from "./helpers/css-rules";
+import { MOTION_DURATION_FAST, MOTION_DURATION_MEDIUM, MOTION_DURATION_SLOW, MOTION_EASE } from "../state/motion";
 
 function expectSelectorBody(styles: string, selector: string, text: string): void {
   expect(ruleBodies(styles, selector).some((body) => body.includes(text))).toBe(true);
@@ -21,7 +22,7 @@ describe("workbench style contract", () => {
   it("keeps image sorting motion above the workbench hover transition", () => {
     const desk = readFileSync(resolve(__dirname, "../desk.css"), "utf8");
     for (const phase of ["move", "enter-active", "leave-active"]) {
-      expectSelectorBody(desk, `.workbench-shell .image-card.image-reorder-${phase}`, "transform 0.22s");
+      expectSelectorBody(desk, `.workbench-shell .image-card.image-reorder-${phase}`, "transform var(--motion-medium) var(--motion-ease)");
     }
   });
 
@@ -33,7 +34,7 @@ describe("workbench style contract", () => {
     expectSelectorBody(styles, ".today-focus-item.today-focus-move-leave-to", "opacity: 0");
     expect(styles.indexOf(".today-focus-item.today-focus-move-leave-to")).toBeGreaterThan(styles.indexOf(".today-focus-item.is-done"));
     const panel = readFileSync(resolve(__dirname, "../components/TodoPanel.vue"), "utf8");
-    expect(panel).toContain('<Transition name="todo-focus-reveal" :duration="180"');
+    expect(panel).toContain('<Transition name="todo-focus-reveal" :duration="MOTION_DURATION_MEDIUM"');
     expect(panel).toContain('@before-leave="positionLeavingFocusElement"');
     expect(panel).toContain('@leave-cancelled="clearLeavingFocusPosition"');
   });
@@ -56,7 +57,7 @@ describe("workbench style contract", () => {
     expectSelectorBody(styles, ".workbench-shell", "padding: env(safe-area-inset-top, 0px)");
     expectSelectorBody(styles, ".workbench-main", "border-radius: 0");
     expectSelectorBody(styles, ".workbench-main", "grid-template-rows: 52px minmax(0, 1fr)");
-    expectSelectorBody(styles, ".workbench-main", "transition:\n    grid-template-rows 200ms var(--motion-ease),\n    background-color var(--motion-slow) ease,\n    box-shadow var(--motion-slow) ease");
+    expectSelectorBody(styles, ".workbench-main", "transition:\n    grid-template-rows var(--motion-medium) var(--motion-ease),\n    background-color var(--motion-medium) var(--motion-ease),\n    box-shadow var(--motion-medium) var(--motion-ease)");
     expectSelectorBody(styles, ".workbench-main.is-header-hidden", "grid-template-rows: 0px minmax(0, 1fr)");
     expectSelectorBody(styles, ".workbench-command-bar", "padding: 0 16px");
     expectSelectorBody(styles, ".workbench-grid", "background: transparent");
@@ -231,7 +232,7 @@ describe("workbench style contract", () => {
     expectSelectorBody(styles, ".workbench-header-reveal:hover", "background: transparent");
     expectSelectorBody(styles, ".workbench-header-reveal:hover", "cursor: pointer");
     expectSelectorBody(styles, ".workbench-header-reveal:hover", "transform: translateY(0)");
-    expectSelectorBody(styles, ".workbench-header-reveal-enter-active", "transform 100ms var(--motion-ease)");
+    expectSelectorBody(styles, ".workbench-header-reveal-enter-active", "transform var(--motion-fast) var(--motion-ease)");
     expectSelectorBody(styles, ".workbench-header-reveal-enter-from", "transform: translateY(-32px)");
     expectSelectorBody(styles, ".workbench-header-reveal-leave-to", "transform: translateY(-16px)");
     expectSelectorBody(styles, ".workbench-header-reveal-enter-from:hover", "transform: translateY(-32px)");
@@ -734,5 +735,61 @@ describe("workbench style contract", () => {
       ".workbench-shell .space-card-column",
       "min-height: 0",
     );
+  });
+
+  it("unifies motion duration and easing tokens across CSS and TypeScript for group collapse and notebook focus", () => {
+    const styles = readFileSync(resolve(__dirname, "../styles.css"), "utf8");
+    const desk = readFileSync(resolve(__dirname, "../desk.css"), "utf8");
+
+    expectSelectorBody(styles, ":root", `--motion-fast: ${MOTION_DURATION_FAST}ms`);
+    expectSelectorBody(styles, ":root", `--motion-medium: ${MOTION_DURATION_MEDIUM}ms`);
+    expectSelectorBody(styles, ":root", `--motion-slow: ${MOTION_DURATION_SLOW}ms`);
+    expectSelectorBody(styles, ":root", `--motion-ease: ${MOTION_EASE}`);
+
+    // All four group collapse transitions and notebook maximize/minimize share --motion-medium + --motion-ease.
+    expectSelectorBody(styles, ".todo-list-shell", "grid-template-rows var(--motion-medium) var(--motion-ease)");
+    expectSelectorBody(styles, ".quick-tag-content", "grid-template-rows var(--motion-medium) var(--motion-ease)");
+    expectSelectorBody(styles, ".image-group-content", "grid-template-rows var(--motion-medium) var(--motion-ease)");
+    expectSelectorBody(desk, ".workbench-shell .space-card-body-shell", "grid-template-rows var(--motion-medium) var(--motion-ease)");
+    expectSelectorBody(desk, ".workbench-shell .space-card-preview-shell", "grid-template-rows var(--motion-medium) var(--motion-ease)");
+    expectSelectorBody(desk, ".workbench-shell .space-focus-switch-enter-active", "opacity var(--motion-medium) var(--motion-ease)");
+    expectSelectorBody(desk, ".workbench-shell .space-focus-switch-enter-active", "transform var(--motion-medium) var(--motion-ease)");
+  });
+
+  it("draws a complete uninterrupted outer drop frame on collapsed reminder, quick, image, and notebook groups", () => {
+    const desk = readFileSync(resolve(__dirname, "../desk.css"), "utf8");
+    const collapsedGroupAfter = "html .workbench-shell.workbench-shell :is(.todo-section, .quick-tag-group, .image-group):has(.is-sort-drop-target)::after";
+    const collapsedGroupBefore = "html .workbench-shell.workbench-shell :is(.todo-section, .quick-tag-group, .image-group):has(.is-sort-drop-target)::before";
+    const collapsedHeading = "html .workbench-shell.workbench-shell :is(.todo-section, .quick-tag-group, .image-group):has(.is-sort-drop-target) :is(.todo-heading, .quick-tag-heading, .image-group-heading).is-sort-drop-target";
+    const spaceDropAfter = "html .workbench-shell.workbench-shell :is(.space-card, .space-focus-shell).is-drop-target::after";
+    const spaceDropBefore = "html .workbench-shell.workbench-shell .space-card.is-drop-target::before";
+    const spaceDropHead = "html .workbench-shell.workbench-shell .space-card.is-drop-target > .space-card-head::before";
+
+    expectSelectorBody(desk, collapsedGroupAfter, "z-index: 6");
+    expectSelectorBody(desk, collapsedGroupAfter, "bottom: 0");
+    expectSelectorBody(desk, collapsedGroupAfter, "border: 2px solid var(--line-focus)");
+    expectSelectorBody(desk, collapsedGroupAfter, "border-radius: var(--desk-card-radius)");
+    expectSelectorBody(desk, collapsedGroupBefore, "border-color: transparent");
+    expectSelectorBody(desk, collapsedHeading, "outline: none");
+
+    expectSelectorBody(desk, spaceDropAfter, "z-index: 6");
+    expectSelectorBody(desk, spaceDropAfter, "bottom: 0");
+    expectSelectorBody(desk, spaceDropAfter, "border: 2px solid var(--primary)");
+    expectSelectorBody(desk, spaceDropAfter, "border-radius: var(--desk-card-radius)");
+    expectSelectorBody(desk, spaceDropBefore, "border-color: transparent");
+    expectSelectorBody(desk, spaceDropHead, "border-color: transparent");
+  });
+
+  it("matches notebook card header action buttons to quick-action and reminder group header buttons", () => {
+    const desk = readFileSync(resolve(__dirname, "../desk.css"), "utf8");
+
+    expectSelectorBody(desk, ".workbench-shell .space-card-actions", "gap: 0");
+    expectSelectorBody(desk, ".workbench-shell .space-card-action-btn", "width: 30px");
+    expectSelectorBody(desk, ".workbench-shell .space-card-action-btn", "height: 30px");
+    expectSelectorBody(desk, ".workbench-shell .space-card-action-btn", "border-radius: 8px");
+    expectSelectorBody(desk, ".workbench-shell .space-card-action-btn:hover", "background: var(--desk-row-hover)");
+    expectSelectorBody(desk, ".workbench-shell .space-card-action-btn:hover", "color: var(--primary)");
+    expectSelectorBody(desk, ".workbench-shell .space-card-action-btn:focus-visible", "background: var(--desk-row-hover)");
+    expectSelectorBody(desk, ".workbench-shell .space-card-action-btn:focus-visible", "color: var(--primary)");
   });
 });

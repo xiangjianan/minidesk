@@ -756,7 +756,7 @@ describe("ImagePanel", () => {
     expect(source).toContain('@pointerdown="handleImagePointerDown($event, image, group.id)"');
     expect(source).toContain('draggable="true"');
     expect(source).toContain('@dragstart.stop="handleImageNativeDragStart($event, image, index, group.id)"');
-    expect(styles).toMatch(/\.image-reorder-move,[\s\S]*?\.image-reorder-enter-active,[\s\S]*?\.image-reorder-leave-active\s*\{[^}]*transform 0\.22s/s);
+    expect(styles).toMatch(/\.image-reorder-move,[\s\S]*?\.image-reorder-enter-active,[\s\S]*?\.image-reorder-leave-active\s*\{[^}]*transform var\(--motion-medium\) var\(--motion-ease\)/s);
     expect(styles).toMatch(/\.image-card\.is-dragging\s*\{[^}]*opacity: 0\.45/s);
 
     const cards = wrapper.findAll(".image-card");

@@ -28,6 +28,7 @@ import { getUiText, normalizeLanguage } from "../state/i18n";
 import type { AppLanguage, CompanionCustomGif, CompanionGifTheme, GuideKey, ThemeMode, ZoneKey, ZoneVisibility } from "../types";
 import { CONTEXT_MENU_Z_INDEX } from "../utils/contextMenu";
 import { renderIcon } from "../utils/dropdownIcons";
+import { MOTION_DURATION_MEDIUM, MOTION_EASE } from "../state/motion";
 import { ImagesAreaIcon, QuickAreaIcon, RemindersAreaIcon, NotesAreaIcon } from "../utils/areaIcons";
 import { createMenuAim, menuAimProps } from "../utils/menuAim";
 
@@ -261,7 +262,7 @@ function handleSelect(key: string): void {
       if (!menu?.isConnected || !previousWidth || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
       const nextWidth = menu.getBoundingClientRect().width;
       if (nextWidth && nextWidth !== previousWidth && typeof menu.animate === "function") {
-        menu.animate([{ width: `${previousWidth}px` }, { width: `${nextWidth}px` }], { duration: 180, easing: "ease-out" });
+        menu.animate([{ width: `${previousWidth}px` }, { width: `${nextWidth}px` }], { duration: MOTION_DURATION_MEDIUM, easing: MOTION_EASE });
       }
     });
     return;
