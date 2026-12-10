@@ -113,6 +113,25 @@ describe("AI privacy consent", () => {
 });
 
 describe("storage cleanup indicator", () => {
+  it("checks again when storage usage opens and shows a dot only when cleanup is available", async () => {
+    localStorage.clear();
+    const scan = vi.spyOn(imageState, "orphanedImagePayloads").mockResolvedValue({ count: 0, bytes: 0 });
+    const wrapper = mountApp();
+    try {
+      await flushPromises();
+      const settings = wrapper.getComponent(SettingsMenu);
+      scan.mockResolvedValueOnce({ count: 2, bytes: 100 });
+      settings.vm.$emit("storageUsage");
+      await flushPromises();
+      expect(settings.props("orphanCount")).toBe(2);
+      expect(wrapper.find('[data-testid="storage-cleanup-dot"]').exists()).toBe(true);
+      settings.vm.$emit("storageUsage");
+      await flushPromises();
+      expect(settings.props("orphanCount")).toBe(0);
+      expect(wrapper.find('[data-testid="storage-cleanup-dot"]').exists()).toBe(false);
+    } finally { wrapper.unmount(); scan.mockRestore(); }
+  });
+
   it("refreshes stale counts and ignores an older scan that finishes later", async () => {
     localStorage.clear();
     let finishOldScan!: (usage: { count: number; bytes: number }) => void;
