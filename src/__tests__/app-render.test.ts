@@ -5900,7 +5900,7 @@ describe("App shell", () => {
     wrapper.unmount();
   });
 
-  it("appends a todo dropped on the note panel as the last line of the active space", async () => {
+  it("ignores a todo dropped on blank space and appends it to the targeted notebook", async () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       ...defaultState(),
       workspaces: [{
@@ -5919,6 +5919,10 @@ describe("App shell", () => {
 
     await wrapper.get(".space-panel").trigger("dragover", { dataTransfer: todoDrag });
     await wrapper.get(".space-panel").trigger("drop", { dataTransfer: todoDrag });
+
+    expect((wrapper.getComponent(SpacePanel).props("spaces") as Array<{ lines: unknown[] }>)[0].lines).toHaveLength(1);
+    await wrapper.get(".space-card").trigger("dragover", { dataTransfer: todoDrag });
+    await wrapper.get(".space-card").trigger("drop", { dataTransfer: todoDrag });
 
     const spaces = wrapper.getComponent(SpacePanel).props("spaces") as Array<{ id: string; lines: Array<{ text: string; indent: number }> }>;
     // 最后一行是数字编号 → 拖入行延续编号。
