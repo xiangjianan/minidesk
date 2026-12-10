@@ -8,6 +8,8 @@ import { createSortGap } from "../utils/sortGap";
 import { installPointerSort } from "../utils/pointerSort";
 import { isGroupDropBefore } from "../utils/groupDrop";
 import { createStickyCollapseController } from "../utils/stickyCollapse";
+import { createGroupFocusMorph } from "../utils/groupFocusMorph";
+import { isImeComposing } from "../utils/ime";
 import { buildCardColorMenuOption, parseCardColorMenuKey } from "../utils/cardColorMenu";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import type { Component, ComponentPublicInstance } from "vue";
@@ -26,6 +28,8 @@ import {
   Eye as EyeOutline,
   CircleHelp as HelpCircleOutline,
   ImagePlus,
+  Maximize2,
+  Minimize2,
   Trash2 as TrashOutline,
 } from "lucide-vue-next";
 import type { DropdownOption } from "naive-ui";
@@ -223,9 +227,61 @@ function getImageMenuIcon(key: ImageContextMenuKey): Component {
   return HelpCircleOutline;
 }
 
+const focusedGroupId = ref<string | null>(null);
+const groupFocusMorph = createGroupFocusMorph({
+  getPanel: () => panelRef.value,
+  getStage: () => panelRef.value?.querySelector<HTMLElement>('.image-list-scrollbar:not([aria-hidden="true"])') ?? null,
+  findCard: (id) => Array.from(panelRef.value?.querySelectorAll<HTMLElement>(".image-group[data-group-id]") ?? [])
+    .find((el) => el.dataset.groupId === id && !el.closest('[aria-hidden="true"]')) ?? null,
+  cardAttr: "data-group-id",
+  getScrollContainers: () => {
+    const container = panelRef.value?.querySelector<HTMLElement>('.image-list-scrollbar:not([aria-hidden="true"]) > .n-scrollbar-container');
+    return container ? [container] : [];
+  },
+  headSelector: ".image-group-heading",
+  titleSelector: ".image-group-title",
+  dotSelector: ".image-group-color-dot",
+  chevronSelector: ".image-group-collapse-button",
+  actionsSelectors: [".image-group-count", ".image-group-focus-button", ".image-group-paste-button", ".image-group-menu-button"],
+});
+
+function isGroupFocused(groupId: string): boolean {
+  return focusedGroupId.value === groupId;
+}
+
+function enterGroupFocus(groupId: string): void {
+  closeMenu();
+  if (focusedGroupId.value === groupId) return;
+  groupFocusMorph.enter(groupId, () => {
+    focusedGroupId.value = groupId;
+  });
+}
+
+function exitGroupFocus(): void {
+  closeMenu();
+  const exitingId = focusedGroupId.value;
+  if (!exitingId) return;
+  groupFocusMorph.exit(exitingId, () => {
+    focusedGroupId.value = null;
+  });
+}
+
+function toggleGroupFocus(groupId: string): void {
+  if (focusedGroupId.value === groupId) exitGroupFocus();
+  else enterGroupFocus(groupId);
+}
+
+function handleFocusEscape(event: KeyboardEvent): void {
+  if (event.key !== "Escape" || event.defaultPrevented) return;
+  if (!focusedGroupId.value || props.activePreviewId || menu.value || isImeComposing(event)) return;
+  event.preventDefault();
+  exitGroupFocus();
+}
+
 onMounted(() => {
   exclusiveMenu.mount();
   window.addEventListener("wheel", handleImageDragWheel, { capture: true, passive: false });
+  window.addEventListener("keydown", handleFocusEscape);
   if (panelRef.value) {
     disposePointerSort = installPointerSort(panelRef.value, ".image-group-heading", dragAutoScroll.pauseForWheel);
   }
@@ -234,14 +290,23 @@ onMounted(() => {
 onUnmounted(() => {
   exclusiveMenu.unmount();
   window.removeEventListener("wheel", handleImageDragWheel, { capture: true });
+  window.removeEventListener("keydown", handleFocusEscape);
   disposePointerSort?.();
   disposePointerSort = undefined;
   stickyCollapse.dispose();
+  groupFocusMorph.cleanup();
   finishImageNativeDrag();
   cleanupImagePointerDrag();
   if (pasteHighlightTimer !== undefined) window.clearTimeout(pasteHighlightTimer);
   missingImageTimers.forEach((timer) => window.clearTimeout(timer));
   missingImageTimers.clear();
+});
+
+watch(groupedImages, (groups) => {
+  if (focusedGroupId.value && !groups.some((group) => group.id === focusedGroupId.value)) {
+    groupFocusMorph.cleanup();
+    focusedGroupId.value = null;
+  }
 });
 
 watch(
@@ -308,9 +373,15 @@ const moveGroupMenuChildren = computed<DropdownOption[]>(() =>
 const menuOptions = computed<DropdownOption[]>(() => {
   if (menu.value?.groupId && !menu.value.id) {
     const group = groupedImages.value.find((item) => item.id === menu.value?.groupId);
+    const isFocusedTarget = Boolean(group && focusedGroupId.value === group.id);
     return [
       { label: uiText.value.common.rename, key: "rename-group", icon: renderIcon(CreateOutline) },
       buildCardColorMenuOption(group?.backgroundColor, uiText.value),
+      {
+        label: isFocusedTarget ? uiText.value.common.exitFullscreen : uiText.value.common.fullscreen,
+        key: isFocusedTarget ? "exit-focus-group" : "focus-group",
+        icon: renderIcon(isFocusedTarget ? Minimize2 : Maximize2),
+      },
       { label: uiText.value.images.pasteImage, key: "paste", icon: renderIcon(ClipboardOutline) },
       { label: uiText.value.images.uploadImage, key: "upload", icon: renderIcon(ImagePlus) },
       ...(moveGroupMenuChildren.value.length > 0
@@ -514,6 +585,14 @@ function handleMenuSelect(key: string): void {
   if (key === "rename-group" && groupId) {
     const group = effectiveGroups.value.find((item) => item.id === groupId);
     if (group) void groupDialogRef.value?.open(anchor, group);
+    return;
+  }
+  if (key === "focus-group" && groupId) {
+    enterGroupFocus(groupId);
+    return;
+  }
+  if (key === "exit-focus-group") {
+    exitGroupFocus();
     return;
   }
   if (key === "delete-group" && groupId) {
@@ -1175,7 +1254,11 @@ function handleImageDragWheel(event: WheelEvent): void {
   <section
     ref="panelRef"
     class="panel image-panel"
-    :class="{ 'drag-hover': isDragHover }"
+    :class="{
+      'drag-hover': isDragHover,
+      'is-group-fullscreen': Boolean(focusedGroupId),
+      'is-focus-morphing': groupFocusMorph.isMorphing.value,
+    }"
     :aria-labelledby="hideHeader ? undefined : headerId"
     tabindex="-1"
     @click="handleGuideClick"
@@ -1222,10 +1305,11 @@ function handleImageDragWheel(event: WheelEvent): void {
           :ref="(element) => setImageGroupRef(group.id, element)"
           class="image-group"
           :class="{
-            'is-collapsed': group.collapsed,
+            'is-collapsed': group.collapsed && !isGroupFocused(group.id),
             'is-empty': group.images.length === 0,
             'drag-hover': dragHoverGroupId === group.id,
             'is-menu-selected': Boolean(menu && menu.groupId === group.id && !menu.id),
+            'is-group-focused': isGroupFocused(group.id),
           }"
           :style="group.backgroundColor ? { '--image-group-color': group.backgroundColor } : undefined"
           :data-group-id="group.id"
@@ -1237,10 +1321,10 @@ function handleImageDragWheel(event: WheelEvent): void {
             class="image-group-heading"
             :class="{
               'is-dragging': draggingGroupId === group.id,
-              'is-static': groupedImages.length <= 1,
-              'is-sort-drop-target': group.collapsed && dragHoverGroupId === group.id,
+              'is-static': groupedImages.length <= 1 || isGroupFocused(group.id),
+              'is-sort-drop-target': group.collapsed && !isGroupFocused(group.id) && dragHoverGroupId === group.id,
             }"
-            :draggable="groupedImages.length > 1"
+            :draggable="groupedImages.length > 1 && !isGroupFocused(group.id)"
             @contextmenu.stop="openGroupMenu($event, group.id)"
             @dragstart="handleGroupDragStart($event, group.id)"
             @dragover="handleGroupDragOver($event, group.id)"
@@ -1248,6 +1332,7 @@ function handleImageDragWheel(event: WheelEvent): void {
             @dragend="handleGroupDragEnd"
           >
             <button
+              v-if="!isGroupFocused(group.id)"
               type="button"
               class="image-group-collapse-button"
               :class="{ 'is-collapsed': group.collapsed }"
@@ -1262,6 +1347,18 @@ function handleImageDragWheel(event: WheelEvent): void {
             <span v-if="group.backgroundColor" class="group-color-dot image-group-color-dot" aria-hidden="true" />
             <span class="image-group-title" :title="group.title">{{ group.title }}</span>
             <span class="image-group-count">{{ group.images.length }}</span>
+            <button
+              type="button"
+              class="image-group-focus-button icon-button"
+              :data-testid="isGroupFocused(group.id) ? 'image-group-exit-focus' : 'image-group-focus-button'"
+              :aria-label="isGroupFocused(group.id) ? uiText.common.exitFullscreen : uiText.common.fullscreen"
+              :title="isGroupFocused(group.id) ? uiText.common.exitFullscreen : uiText.common.fullscreen"
+              @mousedown.prevent
+              @click.stop="toggleGroupFocus(group.id)"
+              @dblclick.stop
+            >
+              <NIcon :component="isGroupFocused(group.id) ? Minimize2 : Maximize2" />
+            </button>
             <button
               type="button"
               class="image-group-paste-button icon-button desk-paste-button"
@@ -1287,9 +1384,9 @@ function handleImageDragWheel(event: WheelEvent): void {
           </div>
           <div
             class="image-group-content"
-            :class="{ 'is-collapsed': group.collapsed }"
-            :aria-hidden="group.collapsed"
-            :inert="group.collapsed"
+            :class="{ 'is-collapsed': group.collapsed && !isGroupFocused(group.id) }"
+            :aria-hidden="group.collapsed && !isGroupFocused(group.id)"
+            :inert="group.collapsed && !isGroupFocused(group.id)"
           >
             <div class="image-group-clip">
               <button

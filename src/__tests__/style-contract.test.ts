@@ -792,4 +792,16 @@ describe("workbench style contract", () => {
     expectSelectorBody(desk, ".workbench-shell .space-card-action-btn:focus-visible", "background: var(--desk-row-hover)");
     expectSelectorBody(desk, ".workbench-shell .space-card-action-btn:focus-visible", "color: var(--primary)");
   });
+
+  it("provides full-height scrollable group fullscreen rules for images, quick buttons, and reminders", () => {
+    const desk = readFileSync(resolve(__dirname, "../desk.css"), "utf8");
+
+    expectSelectorBody(desk, ".workbench-shell .image-panel.is-group-fullscreen .image-group.is-group-focused", "height: 100%");
+    expectSelectorBody(desk, ".workbench-shell .image-panel.is-group-fullscreen .image-group.is-group-focused > .image-group-content > .image-group-clip", "overflow-y: auto");
+    expectSelectorBody(desk, ".workbench-shell .quick-block.is-group-fullscreen .quick-tag-group.is-group-focused", "height: 100%");
+    expectSelectorBody(desk, ".workbench-shell .quick-block.is-group-fullscreen .quick-tag-group.is-group-focused > .quick-tag-content > .quick-tag-clip", "overflow-y: auto");
+    expectSelectorBody(desk, ".workbench-shell .todo-panel.is-group-fullscreen .todo-section.is-group-focused", "height: 100%");
+    expectSelectorBody(desk, ".workbench-shell .todo-panel.is-group-fullscreen .todo-section.is-group-focused > .todo-list-shell > .todo-list-scrollbar", "overflow-y: auto");
+    expectSelectorBody(desk, ".workbench-shell .todo-panel.is-group-fullscreen .todo-focus-region", "display: none");
+  });
 });

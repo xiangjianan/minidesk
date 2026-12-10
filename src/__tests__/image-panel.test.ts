@@ -1209,4 +1209,53 @@ describe("image groups interactions", () => {
     Object.defineProperty(document, "elementFromPoint", { configurable: true, value: previousHitTest });
     wrapper.unmount();
   });
+
+  it("supports group fullscreen toggle via top-right button, context menu, and Escape key", async () => {
+    const wrapper = mountImagePanel(
+      [
+        { id: "a", src: "data:image/png;base64,a", createdAt: 1, groupId: "g1" },
+        { id: "b", src: "data:image/png;base64,b", createdAt: 2, groupId: "g2" },
+      ],
+      {
+        groups: [
+          { id: "g1", title: "参考图", collapsed: false },
+          { id: "g2", title: "已收起", collapsed: true },
+        ],
+      },
+    );
+
+    // Clicking top-right fullscreen button on a collapsed group expands it in-place without mutating collapsed state.
+    const focusBtns = wrapper.findAll('[data-testid="image-group-focus-button"]');
+    expect(focusBtns).toHaveLength(2);
+    await focusBtns[1].trigger("click");
+    expect(wrapper.get(".image-panel").classes()).toContain("is-group-fullscreen");
+    const groups = wrapper.findAll(".image-group");
+    expect(groups[1].classes()).toContain("is-group-focused");
+    expect(groups[1].classes()).not.toContain("is-collapsed");
+    expect(groups[1].find(".image-group-collapse-button").exists()).toBe(false);
+    expect(groups[1].get(".image-group-heading").attributes("draggable")).toBe("false");
+    expect(groups[1].find('[data-testid="image-group-exit-focus"]').exists()).toBe(true);
+
+    // Escape exits fullscreen when no image preview is open.
+    await wrapper.setProps({ activePreviewId: "b" });
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    await nextTick();
+    expect(wrapper.get(".image-panel").classes()).toContain("is-group-fullscreen");
+
+    await wrapper.setProps({ activePreviewId: undefined });
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    await nextTick();
+    expect(wrapper.get(".image-panel").classes()).not.toContain("is-group-fullscreen");
+    expect(wrapper.findAll(".image-group")[1].classes()).toContain("is-collapsed");
+
+    // Context menu can also toggle fullscreen, and deleting the focused group auto-exits fullscreen.
+    await wrapper.findAll(".image-group-menu-button")[0].trigger("click");
+    await wrapper.get('[data-key="focus-group"]').trigger("click");
+    expect(wrapper.findAll(".image-group")[0].classes()).toContain("is-group-focused");
+    await wrapper.setProps({ groups: [{ id: "g2", title: "已收起", collapsed: true }] });
+    await nextTick();
+    expect(wrapper.get(".image-panel").classes()).not.toContain("is-group-fullscreen");
+
+    wrapper.unmount();
+  });
 });

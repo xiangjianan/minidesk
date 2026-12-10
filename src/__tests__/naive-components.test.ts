@@ -308,7 +308,7 @@ describe("Naive UI component usage", () => {
     expect(todo).toContain("TodoListCreateDialog");
     expect(createDialog).toContain("todo-list-create-dialog");
     expect(todo).toContain('class="todo-list-shell"');
-    expect(todo).toContain(":class=\"{ 'is-hidden': list.collapsed }\"");
+    expect(todo).toContain(":class=\"{ 'is-hidden': list.collapsed && !isListFullscreen(list.id) }\"");
     expect(todo).toContain("is-collapsed");
     expect(todo).toContain("is-compact");
     expect(styles).toMatch(/\.todo-collapse-button\s*\{[^}]*height: 34px/s);

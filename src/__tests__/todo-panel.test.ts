@@ -658,7 +658,7 @@ describe("TodoPanel", () => {
     expect(wrapper.find(".todo-add-list-button").exists()).toBe(false);
 
     await wrapper.get('.todo-section[data-list-id="morning"]').trigger("contextmenu");
-    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual(["新建", "粘贴", "重命名", "卡片颜色", "隐藏已完成", "清理已完成", "删除分组"]);
+    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual(["新建", "粘贴", "重命名", "卡片颜色", "全屏显示", "隐藏已完成", "清理已完成", "删除分组"]);
 
     await wrapper.get(".todo-panel").trigger("contextmenu");
     await wrapper.findAll(".dropdown-option").find((option) => option.text() === "新建分组")?.trigger("click");
@@ -858,7 +858,7 @@ describe("TodoPanel", () => {
 
     await wrapper.get('.todo-section[data-list-id="morning"] .todo-heading').trigger("contextmenu");
 
-    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual(["新建", "粘贴", "重命名", "卡片颜色", "隐藏已完成", "清理已完成", "删除分组"]);
+    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual(["新建", "粘贴", "重命名", "卡片颜色", "全屏显示", "隐藏已完成", "清理已完成", "删除分组"]);
 
     await wrapper.findAll(".dropdown-option").find((option) => option.text() === "重命名")?.trigger("click");
     await nextTick();
@@ -1462,7 +1462,7 @@ describe("TodoPanel", () => {
 
     await wrapper.get('.todo-section[data-period="morning"] .todo-section-menu-button').trigger("click");
 
-    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual(["新建", "粘贴", "重命名", "卡片颜色", "显示已完成", "清理已完成", "删除分组"]);
+    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual(["新建", "粘贴", "重命名", "卡片颜色", "全屏显示", "显示已完成", "清理已完成", "删除分组"]);
 
     await wrapper.findAll(".dropdown-option").find((option) => option.text() === "显示已完成")?.trigger("click");
     expect(wrapper.emitted("toggleCompletedVisibility")?.[0]).toEqual(["morning", true]);
@@ -1507,7 +1507,7 @@ describe("TodoPanel", () => {
     expect(values(wrapper)).toEqual(["早上未完成", "早上已完成", "中午未完成"]);
 
     await wrapper.get('.todo-section[data-period="noon"] .todo-section-menu-button').trigger("click");
-    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual(["新建", "粘贴", "重命名", "卡片颜色", "显示已完成", "清理已完成", "删除分组"]);
+    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual(["新建", "粘贴", "重命名", "卡片颜色", "全屏显示", "显示已完成", "清理已完成", "删除分组"]);
 
     wrapper.unmount();
   });
@@ -4378,7 +4378,7 @@ describe("TodoPanel", () => {
     await wrapper.get('.todo-section[data-period="morning"]').trigger("contextmenu");
     const optionTexts = wrapper.findAll(".dropdown-option").map((option) => option.text());
 
-    expect(optionTexts).toEqual(["新建", "粘贴", "重命名", "卡片颜色", "显示已完成", "清理已完成", "删除分组"]);
+    expect(optionTexts).toEqual(["新建", "粘贴", "重命名", "卡片颜色", "全屏显示", "显示已完成", "清理已完成", "删除分组"]);
     expect(optionTexts).not.toContain("新建分组");
 
     await wrapper.findAll(".dropdown-option").find((option) => option.text() === "粘贴")?.trigger("click");
@@ -5362,7 +5362,7 @@ describe("TodoPanel 编辑快捷键", () => {
 
     await wrapper.get('.todo-section[data-list-id="morning"] .todo-heading').trigger("contextmenu");
 
-    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual(["新建", "粘贴", "智能粘贴", "重命名", "卡片颜色", "隐藏已完成", "清理已完成", "删除分组"]);
+    expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual(["新建", "粘贴", "智能粘贴", "重命名", "卡片颜色", "全屏显示", "隐藏已完成", "清理已完成", "删除分组"]);
     wrapper.unmount();
   });
 
@@ -5836,6 +5836,126 @@ describe("完成提醒共用两秒倒计时", () => {
     } finally {
       wrapper.unmount();
       vi.useRealTimers();
+    }
+  });
+
+  it("supports reminder list fullscreen toggle via top-right button, context menu, and Escape key with symmetric morph", async () => {
+    const wrapper = mount(TodoPanel, {
+      props: {
+        todoLists: [
+          { id: "first", title: "第一组", collapsed: false, compact: true },
+          { id: "second", title: "第二组", collapsed: true, compact: true },
+        ],
+        todos: {
+          first: [{ id: "t1", text: "事项一", done: false }],
+          second: [{ id: "t2", text: "事项二", done: false }],
+        },
+        showCompleted: { first: false, second: false },
+        titles: DEFAULT_TITLES,
+      },
+      global: { stubs: { Dropdown: dropdownStub, NDropdown: dropdownStub } },
+    });
+
+    const rect = (left: number, top: number, width: number, height: number) => ({
+      left, top, right: left + width, bottom: top + height, width, height, x: left, y: top, toJSON: () => ({}),
+    } as DOMRect);
+    const animateCalls: Array<{
+      el: HTMLElement;
+      keyframes: Keyframe[];
+      options: KeyframeAnimationOptions;
+      onfinish: (() => void) | null;
+    }> = [];
+    const origAnimate = HTMLElement.prototype.animate;
+    HTMLElement.prototype.animate = vi.fn(function (this: HTMLElement, keyframes: Keyframe[], options?: KeyframeAnimationOptions) {
+      const record = { el: this, keyframes, options: options ?? {}, onfinish: null as (() => void) | null };
+      animateCalls.push(record);
+      const anim = {
+        cancel: vi.fn(),
+        addEventListener: vi.fn(),
+        set onfinish(fn: (() => void) | null) { record.onfinish = fn; },
+        set oncancel(_fn: (() => void) | null) {},
+      };
+      return anim as unknown as Animation;
+    }) as unknown as typeof HTMLElement.prototype.animate;
+
+    const origGetRect = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains("todo-panel")) return rect(0, 0, 400, 700);
+      if (this.classList.contains("todo-content-scroll")) return rect(10, 48, 380, 636);
+      if (this.classList.contains("todo-section") && this.dataset.listId === "second") {
+        return this.classList.contains("is-group-focused") ? rect(10, 48, 380, 636) : rect(10, 240, 380, 42);
+      }
+      if (this.classList.contains("todo-heading") && this.closest('.todo-section[data-list-id="second"]')) {
+        const focused = this.closest(".todo-section")?.classList.contains("is-group-focused");
+        return focused ? rect(10, 48, 380, 42) : rect(10, 240, 380, 42);
+      }
+      if (this.classList.contains("todo-collapse-button") && this.closest('.todo-section[data-list-id="second"]')) {
+        return rect(18, 248, 26, 26);
+      }
+      if (this.tagName === "H3" && this.closest('.todo-section[data-list-id="second"]')) {
+        const focused = this.closest(".todo-section")?.classList.contains("is-group-focused");
+        return focused ? rect(22, 58, 180, 22) : rect(50, 250, 180, 22);
+      }
+      if (this.classList.contains("todo-heading-actions") && this.closest('.todo-section[data-list-id="second"]')) {
+        const focused = this.closest(".todo-section")?.classList.contains("is-group-focused");
+        return focused ? rect(240, 54, 142, 30) : rect(240, 246, 142, 30);
+      }
+      return origGetRect.call(this);
+    });
+
+    try {
+      await nextTick();
+      const focusBtns = wrapper.findAll('[data-testid="todo-list-focus-button"]');
+      expect(focusBtns).toHaveLength(2);
+
+      // Maximize collapsed second list
+      await focusBtns[1].trigger("click");
+      await nextTick();
+      expect(wrapper.get(".todo-panel").classes()).toContain("is-group-fullscreen");
+      const second = wrapper.get('.todo-section[data-list-id="second"]');
+      expect(second.classes()).toContain("is-group-focused");
+      expect(second.classes()).not.toContain("is-collapsed");
+      expect(second.find('.todo-collapse-button:not([aria-hidden="true"])').exists()).toBe(false);
+      expect(second.get(".todo-heading").attributes("draggable")).toBe("false");
+      expect(second.find('[data-testid="todo-list-exit-focus"]').exists()).toBe(true);
+
+      const enterCard = animateCalls.find((c) => c.el.classList.contains("todo-section"));
+      const enterBackdrop = animateCalls.find((c) => c.el.classList.contains("todo-content-scroll"));
+      const enterTitle = animateCalls.find((c) => c.el.tagName === "H3");
+      const enterChevron = animateCalls.find((c) => c.el.classList.contains("todo-collapse-button"));
+      expect(enterCard?.options).toEqual({ duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+      expect(enterTitle?.keyframes).toEqual([{ transform: "translateX(28px)" }, { transform: "translateX(0px)" }]);
+      enterCard?.onfinish?.();
+      await nextTick();
+      expect(second.find(".todo-collapse-button").exists()).toBe(false);
+
+      // Minimize via Escape key and verify symmetric reverse keyframes
+      animateCalls.length = 0;
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      await nextTick();
+      expect(wrapper.get(".todo-panel").classes()).not.toContain("is-group-fullscreen");
+      expect(second.classes()).toContain("is-collapsed");
+
+      const exitCard = animateCalls.find((c) => c.el.classList.contains("todo-section"));
+      const exitStage = animateCalls.find((c) => c.el.classList.contains("todo-content-scroll"));
+      const exitTitle = animateCalls.find((c) => c.el.tagName === "H3");
+      const exitChevron = animateCalls.find((c) => c.el.classList.contains("todo-collapse-button"));
+      expect(exitCard?.keyframes).toEqual([...enterCard!.keyframes].reverse());
+      expect(exitStage?.keyframes).toEqual([...enterBackdrop!.keyframes].reverse());
+      expect(exitTitle?.keyframes).toEqual([...enterTitle!.keyframes].reverse());
+      expect(exitChevron?.keyframes).toEqual([...enterChevron!.keyframes].reverse());
+      exitCard?.onfinish?.();
+      await nextTick();
+
+      // Context menu can also enter fullscreen
+      await wrapper.get('.todo-section[data-list-id="first"] .todo-section-menu-button').trigger("click");
+      await wrapper.get('[data-key="focus-list"]').trigger("click");
+      await nextTick();
+      expect(wrapper.get('.todo-section[data-list-id="first"]').classes()).toContain("is-group-focused");
+    } finally {
+      HTMLElement.prototype.animate = origAnimate;
+      vi.restoreAllMocks();
+      wrapper.unmount();
     }
   });
 });

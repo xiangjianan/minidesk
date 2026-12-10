@@ -10,8 +10,10 @@ import { setStickySelection } from "../utils/caret";
 import { installPointerSort } from "../utils/pointerSort";
 import { isGroupDropBefore } from "../utils/groupDrop";
 import { createStickyCollapseController } from "../utils/stickyCollapse";
+import { createGroupFocusMorph } from "../utils/groupFocusMorph";
+import { isImeComposing } from "../utils/ime";
 import { MOTION_DURATION_FAST, MOTION_DURATION_MEDIUM, MOTION_EASE } from "../state/motion";
-import { computed, h, nextTick, onBeforeUpdate, onMounted, onUnmounted, onUpdated, reactive, ref } from "vue";
+import { computed, h, nextTick, onBeforeUpdate, onMounted, onUnmounted, onUpdated, reactive, ref, watch } from "vue";
 import type { Component, ComponentPublicInstance, VNode } from "vue";
 import { NButton, NIcon, NInput, NModal, NScrollbar, NSelect } from "naive-ui";
 import {
@@ -27,6 +29,8 @@ import {
   Eye as EyeOutline,
   CircleHelp as HelpCircleOutline,
   Link as LinkOutline,
+  Maximize2,
+  Minimize2,
   Maximize2 as ResizeOutline,
   ArrowLeftRight as SwapHorizontalOutline,
   Trash2 as TrashOutline,
@@ -187,13 +191,74 @@ const groupedButtons = computed(() => {
 // Quick actions always use one column, including legacy pinned tag layouts.
 const panelRef = ref<HTMLElement | null>(null);
 const stickyCollapse = createStickyCollapseController();
+const focusedGroupId = ref<string | null>(null);
+const groupFocusMorph = createGroupFocusMorph({
+  getPanel: () => panelRef.value,
+  getStage: () => panelRef.value?.querySelector<HTMLElement>('.quick-buttons-scrollbar:not([aria-hidden="true"])') ?? null,
+  findCard: (id) => Array.from(panelRef.value?.querySelectorAll<HTMLElement>(".quick-tag-group[data-tag-id]") ?? [])
+    .find((el) => el.dataset.tagId === id && !el.closest('[aria-hidden="true"]')) ?? null,
+  cardAttr: "data-tag-id",
+  getScrollContainers: () => {
+    const container = panelRef.value?.querySelector<HTMLElement>('.quick-buttons-scrollbar:not([aria-hidden="true"]) > .n-scrollbar-container');
+    return container ? [container] : [];
+  },
+  headSelector: ".quick-tag-heading",
+  titleSelector: ".quick-tag-title",
+  dotSelector: ".quick-tag-color-dot",
+  chevronSelector: ".quick-tag-collapse-button",
+  actionsSelectors: [".quick-tag-count", ".quick-tag-focus-button", ".quick-tag-add-button", ".desk-paste-button", ".quick-tag-menu-button"],
+});
+
+function isGroupFocused(groupId: string): boolean {
+  return focusedGroupId.value === groupId;
+}
+
+function enterGroupFocus(groupId: string): void {
+  closeMenu();
+  if (focusedGroupId.value === groupId) return;
+  groupFocusMorph.enter(groupId, () => {
+    focusedGroupId.value = groupId;
+  });
+}
+
+function exitGroupFocus(): void {
+  closeMenu();
+  const exitingId = focusedGroupId.value;
+  if (!exitingId) return;
+  groupFocusMorph.exit(exitingId, () => {
+    focusedGroupId.value = null;
+  });
+}
+
+function toggleGroupFocus(groupId: string): void {
+  if (focusedGroupId.value === groupId) exitGroupFocus();
+  else enterGroupFocus(groupId);
+}
+
+function handleFocusEscape(event: KeyboardEvent): void {
+  if (event.key !== "Escape" || event.defaultPrevented) return;
+  if (!focusedGroupId.value || dialogOpen.value || menu.value || editingTagId.value || isImeComposing(event)) return;
+  event.preventDefault();
+  exitGroupFocus();
+}
+
 let disposePointerSort: (() => void) | undefined;
 onMounted(() => {
+  window.addEventListener("keydown", handleFocusEscape);
   if (panelRef.value) disposePointerSort = installPointerSort(panelRef.value, ".quick-button, .quick-tag-heading", dragScroll.pauseForWheel);
 });
 onUnmounted(() => {
+  window.removeEventListener("keydown", handleFocusEscape);
   disposePointerSort?.();
   stickyCollapse.dispose();
+  groupFocusMorph.cleanup();
+});
+
+watch(groupedButtons, (groups) => {
+  if (focusedGroupId.value && !groups.some((group) => group.id === focusedGroupId.value)) {
+    groupFocusMorph.cleanup();
+    focusedGroupId.value = null;
+  }
 });
 
 const columnCount = 1;
@@ -217,6 +282,10 @@ const quickHeights = new Map<HTMLElement, number>();
 const quickHeightAnimations = new Map<HTMLElement, Animation>();
 
 onBeforeUpdate(() => {
+  if (groupFocusMorph.isMorphing.value) {
+    quickHeights.clear();
+    return;
+  }
   if (renderedButtonLayout === buttonLayoutSignature.value) return;
   renderedButtonLayout = buttonLayoutSignature.value;
   const collapseChanged = renderedCollapseLayout !== collapseSignature();
@@ -317,9 +386,15 @@ const menuOptions = computed<DropdownOption[]>(() => {
   if (menu.value?.tagId && !menu.value.id) {
     const tag = props.tags.find(item => item.id === menu.value?.tagId);
     const showHidden = tag?.showHidden ?? props.showHidden;
+    const isFocusedTarget = Boolean(tag && focusedGroupId.value === tag.id);
     return [
       { label: uiText.value.common.rename, key: "edit-tag", icon: renderIcon(CreateOutline) },
       buildCardColorMenuOption(tag?.backgroundColor, uiText.value),
+      {
+        label: isFocusedTarget ? uiText.value.common.exitFullscreen : uiText.value.common.fullscreen,
+        key: isFocusedTarget ? "exit-focus-tag" : "focus-tag",
+        icon: renderIcon(isFocusedTarget ? Minimize2 : Maximize2),
+      },
       { label: showHidden ? uiText.value.quick.hideHidden : uiText.value.quick.showHidden, key: "toggle-show-hidden", icon: renderIcon(showHidden ? EyeOffOutline : EyeOutline) },
       ...areaMenuOptions.value.filter((option) => ["add", "paste", "smart-paste"].includes(String(option.key))),
       ...(moveMenuChildren.value.length > 0
@@ -590,6 +665,14 @@ function handleMenuSelect(key: string): void {
   }
   if (key === "edit-tag" && tagId) {
     void listCreateDialog.value?.open(anchor, props.tags.find(tag => tag.id === tagId));
+    return;
+  }
+  if (key === "focus-tag" && tagId) {
+    enterGroupFocus(tagId);
+    return;
+  }
+  if (key === "exit-focus-tag") {
+    exitGroupFocus();
     return;
   }
   if (key === "delete-tag") {
@@ -972,7 +1055,11 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
   <section
     ref="panelRef"
     class="split-block quick-block"
-    :class="{ 'is-compact': compact }"
+    :class="{
+      'is-compact': compact,
+      'is-group-fullscreen': Boolean(focusedGroupId),
+      'is-focus-morphing': groupFocusMorph.isMorphing.value,
+    }"
     @click="handleAreaClick"
     @pointerdown.capture="menu && exclusiveMenu.handleClickOutside($event)"
     @contextmenu="openAreaMenu"
@@ -1018,7 +1105,11 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
           v-for="group in bucket"
           :key="group.id"
           class="quick-tag-group"
-          :class="{ 'is-empty': group.id === QUICK_BUTTON_EMPTY_GROUP_ID, 'drag-hover': dragHoverGroupId === group.id }"
+          :class="{
+            'is-empty': group.id === QUICK_BUTTON_EMPTY_GROUP_ID,
+            'drag-hover': dragHoverGroupId === group.id,
+            'is-group-focused': isGroupFocused(group.id),
+          }"
           :style="getGroupColor(group.id) ? { '--quick-list-color': getGroupColor(group.id) } : undefined"
           :data-tag-id="group.id"
           @dragover="handleTagDragOver($event, group.id)"
@@ -1027,16 +1118,21 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
           <div
             v-if="group.title"
             class="quick-tag-heading"
-            :class="{ 'is-dragging': draggingTagId === group.id, 'is-static': !group.reorderable || groupedButtons.length <= 1, 'is-editing': editingTagId === group.id, 'is-sort-drop-target': group.collapsed && dragHoverGroupId === group.id }"
-            :draggable="group.reorderable && groupedButtons.length > 1 && editingTagId !== group.id"
+            :class="{
+              'is-dragging': draggingTagId === group.id,
+              'is-static': !group.reorderable || groupedButtons.length <= 1 || isGroupFocused(group.id),
+              'is-editing': editingTagId === group.id,
+              'is-sort-drop-target': group.collapsed && !isGroupFocused(group.id) && dragHoverGroupId === group.id,
+            }"
+            :draggable="group.reorderable && groupedButtons.length > 1 && editingTagId !== group.id && !isGroupFocused(group.id)"
             @contextmenu="openTagMenu($event, group.id)"
-            @dragstart="group.reorderable && handleTagDragStart($event, group.id)"
+            @dragstart="group.reorderable && !isGroupFocused(group.id) && handleTagDragStart($event, group.id)"
             @dragover="handleTagDragOver($event, group.id)"
             @drop.stop.prevent="onTagDrop($event, group.id)"
             @dragend="draggingTagId = null"
           >
             <button
-              v-if="group.id !== QUICK_BUTTON_EMPTY_GROUP_ID"
+              v-if="group.id !== QUICK_BUTTON_EMPTY_GROUP_ID && !isGroupFocused(group.id)"
               type="button"
               class="quick-tag-collapse-button"
               :class="{ 'is-collapsed': group.collapsed }"
@@ -1064,6 +1160,19 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
             <span v-else class="quick-tag-title">{{ group.title }}</span>
 
             <span v-if="editingTagId !== group.id" class="quick-tag-count">{{ group.buttons.length }}</span>
+            <button
+              v-if="group.title && editingTagId !== group.id && group.id !== QUICK_BUTTON_EMPTY_GROUP_ID"
+              type="button"
+              class="quick-tag-focus-button icon-button"
+              :data-testid="isGroupFocused(group.id) ? 'quick-tag-exit-focus' : 'quick-tag-focus-button'"
+              :aria-label="isGroupFocused(group.id) ? uiText.common.exitFullscreen : uiText.common.fullscreen"
+              :title="isGroupFocused(group.id) ? uiText.common.exitFullscreen : uiText.common.fullscreen"
+              @mousedown.prevent
+              @click.stop="toggleGroupFocus(group.id)"
+              @dblclick.stop
+            >
+              <NIcon :component="isGroupFocused(group.id) ? Minimize2 : Maximize2" />
+            </button>
             <button
               v-if="group.title && editingTagId !== group.id"
               type="button"
@@ -1103,9 +1212,9 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
           </div>
           <div
             class="quick-tag-content"
-            :class="{ 'is-collapsed': group.collapsed }"
-            :aria-hidden="group.collapsed"
-            :inert="group.collapsed"
+            :class="{ 'is-collapsed': group.collapsed && !isGroupFocused(group.id) }"
+            :aria-hidden="group.collapsed && !isGroupFocused(group.id)"
+            :inert="group.collapsed && !isGroupFocused(group.id)"
           >
             <div class="quick-tag-clip">
             <MemoTransitionGroup

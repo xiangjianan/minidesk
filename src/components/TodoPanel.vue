@@ -7,6 +7,7 @@ import { TITLE_MAX_LENGTH } from "../state/titleLimits";
 import { installPointerSort } from "../utils/pointerSort";
 import { isGroupDropBefore } from "../utils/groupDrop";
 import { createStickyCollapseController } from "../utils/stickyCollapse";
+import { createGroupFocusMorph } from "../utils/groupFocusMorph";
 import TodoListCreateDialog from "./TodoListCreateDialog.vue";
 import { computed, h, nextTick, onMounted, onUnmounted, onUpdated, ref, shallowReactive, watch } from "vue";
 import type { Component, VNode } from "vue";
@@ -24,6 +25,8 @@ import {
   CircleHelp as HelpCircleOutline,
   Link as LinkOutline,
   LayoutGrid as GridOutline,
+  Maximize2,
+  Minimize2,
   Bell as NotificationsOutline,
   Scissors as CutOutline,
   Star,
@@ -432,9 +435,15 @@ const menuOptions = computed<DropdownOption[]>(() => {
   if (menu.value?.sectionActions) {
     const list = getListById(menu.value.period);
     if (!list) return [guideMenuOption.value];
+    const isFocusedTarget = fullscreenListId.value === list.id;
     return [
       { label: uiText.value.common.rename, key: "edit-list", icon: renderIcon(CreateOutline) },
       buildCardColorMenuOption(list.backgroundColor, uiText.value),
+      {
+        label: isFocusedTarget ? uiText.value.common.exitFullscreen : uiText.value.common.fullscreen,
+        key: isFocusedTarget ? "exit-focus-list" : "focus-list",
+        icon: renderIcon(isFocusedTarget ? Minimize2 : Maximize2),
+      },
       { label: isCompletedVisible(list.id) ? uiText.value.todo.hideCompleted : uiText.value.todo.showCompleted, key: "toggle-completed", icon: renderIcon(isCompletedVisible(list.id) ? EyeOffOutline : EyeOutline) },
       { label: uiText.value.common.create, key: "create", icon: renderIcon(AddOutline) },
       { label: uiText.value.common.paste, key: "paste", icon: renderIcon(ClipboardOutline) },
@@ -671,12 +680,72 @@ function computeColumnCount(width: number, listCount: number): number {
 }
 
 let isUnmounted = false;
+const fullscreenListId = ref<TodoListId | null>(null);
+const fullscreenColumnIndex = computed<number>(() => {
+  if (!fullscreenListId.value) return 0;
+  const list = effectiveTodoLists.value.find((item) => item.id === fullscreenListId.value);
+  return clampColumn(list?.column ?? 0);
+});
+const listFocusMorph = createGroupFocusMorph({
+  getPanel: () => panelRef.value,
+  getStage: () => panelRef.value?.querySelector<HTMLElement>('.todo-content-scroll:not([aria-hidden="true"])') ?? null,
+  findCard: (id) => Array.from(panelRef.value?.querySelectorAll<HTMLElement>(".todo-section[data-list-id]") ?? [])
+    .find((el) => el.dataset.listId === id && !el.closest('[aria-hidden="true"]')) ?? null,
+  cardAttr: "data-list-id",
+  getScrollContainers: () => Object.values(columnElements).filter((el): el is HTMLElement => Boolean(el)),
+  headSelector: ".todo-heading",
+  titleSelector: "h3",
+  dotSelector: ".todo-color-dot",
+  chevronSelector: ".todo-collapse-button",
+  actionsSelectors: [".todo-heading-actions"],
+});
+
+function isListFullscreen(listId: TodoListId): boolean {
+  return fullscreenListId.value === listId;
+}
+
+function enterListFocus(listId: TodoListId): void {
+  closeMenu();
+  if (fullscreenListId.value === listId) return;
+  listFocusMorph.enter(listId, () => {
+    fullscreenListId.value = listId;
+  });
+}
+
+function exitListFocus(): void {
+  closeMenu();
+  const exitingId = fullscreenListId.value;
+  if (!exitingId) return;
+  listFocusMorph.exit(exitingId, () => {
+    fullscreenListId.value = null;
+  });
+}
+
+function toggleListFocus(listId: TodoListId): void {
+  if (fullscreenListId.value === listId) exitListFocus();
+  else enterListFocus(listId);
+}
+
+function handleFocusEscape(event: KeyboardEvent): void {
+  if (event.key !== "Escape" || event.defaultPrevented) return;
+  if (!fullscreenListId.value || menu.value || notifyPicker.value || editingTodoKey.value || editingListTitleIds.value.size > 0 || isImeComposing(event)) return;
+  event.preventDefault();
+  exitListFocus();
+}
+
+watch(effectiveTodoLists, (lists) => {
+  if (fullscreenListId.value && !lists.some((list) => list.id === fullscreenListId.value)) {
+    listFocusMorph.cleanup();
+    fullscreenListId.value = null;
+  }
+});
 
 onMounted(() => {
   exclusiveMenu.mount();
   refreshNotifyNow();
   document.addEventListener("pointerdown", handleFloatingEditorOutsidePointerDown, true);
   window.addEventListener("focus", refreshNotifyNow);
+  window.addEventListener("keydown", handleFocusEscape);
   document.addEventListener("visibilitychange", handleVisibilityChange);
   deadlineClockTimer.value = window.setInterval(refreshNotifyNow, DEADLINE_CLOCK_INTERVAL_MS);
   if (typeof ResizeObserver !== "undefined") {
@@ -709,8 +778,10 @@ onUnmounted(() => {
   window.cancelAnimationFrame(initialLayoutFrame);
   exclusiveMenu.unmount();
   stopReorderTimer();
+  listFocusMorph.cleanup();
   document.removeEventListener("pointerdown", handleFloatingEditorOutsidePointerDown, true);
   window.removeEventListener("focus", refreshNotifyNow);
+  window.removeEventListener("keydown", handleFocusEscape);
   document.removeEventListener("visibilitychange", handleVisibilityChange);
   window.clearInterval(deadlineClockTimer.value);
   columnGutterObserver?.disconnect();
@@ -1685,6 +1756,14 @@ async function handleMenuSelect(key: string): Promise<void> {
     if (list) await listCreateDialogRef.value?.open(anchor, list);
     return;
   }
+  if (key === "focus-list") {
+    enterListFocus(period);
+    return;
+  }
+  if (key === "exit-focus-list") {
+    exitListFocus();
+    return;
+  }
   if (key === "create") {
     closeMenu();
     const list = getListById(period);
@@ -2253,7 +2332,20 @@ onUnmounted(() => focusRegionAnimation?.cancel());
 </script>
 
 <template>
-  <section ref="panelRef" class="panel todo-panel" aria-labelledby="todo-title" @pointerdown.capture="handlePanelPointerDown" @contextmenu="openPanelMenu" @dragleave="handleTodoDragLeave" @drop="handleTodoDragLeave" @dragend="handleTodoDragEnd">
+  <section
+    ref="panelRef"
+    class="panel todo-panel"
+    :class="{
+      'is-group-fullscreen': Boolean(fullscreenListId),
+      'is-focus-morphing': listFocusMorph.isMorphing.value,
+    }"
+    aria-labelledby="todo-title"
+    @pointerdown.capture="handlePanelPointerDown"
+    @contextmenu="openPanelMenu"
+    @dragleave="handleTodoDragLeave"
+    @drop="handleTodoDragLeave"
+    @dragend="handleTodoDragEnd"
+  >
     <div class="panel-header desk-zone-heading">
       <h2 id="todo-title"><NIcon :component="CheckboxOutline" /><span>{{ uiText.desk.reminders }}</span></h2>
       <div class="header-actions">
@@ -2364,8 +2456,8 @@ onUnmounted(() => focusRegionAnimation?.cancel());
     </div>
     <div
       class="todo-sections"
-      :class="{ 'is-multi-column': columnCount > 1 }"
-      :style="columnCount > 1 ? { gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))` } : undefined"
+      :class="{ 'is-multi-column': columnCount > 1 && !fullscreenListId }"
+      :style="columnCount > 1 && !fullscreenListId ? { gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))` } : undefined"
     >
       <div
         v-for="columnIndex in allocatedColumnCount"
@@ -2373,8 +2465,8 @@ onUnmounted(() => focusRegionAnimation?.cancel());
         :ref="(element) => setColumnElement(columnIndex - 1, element as Element | null)"
         class="todo-column"
         @click.self="handleColumnBlankClick($event, columnIndex - 1)"
-        v-show="columnIndex <= columnCount"
-        :class="{ 'is-inactive': columnIndex > columnCount }"
+        v-show="fullscreenListId ? columnIndex - 1 === fullscreenColumnIndex : columnIndex <= columnCount"
+        :class="{ 'is-inactive': fullscreenListId ? columnIndex - 1 !== fullscreenColumnIndex : columnIndex > columnCount }"
         @dragover.prevent
         @drop="handleColumnDrop($event, columnIndex - 1)"
       />
@@ -2387,7 +2479,15 @@ onUnmounted(() => focusRegionAnimation?.cancel());
       <section
         :ref="(element) => setTodoSectionRef(list.id, element as Element | null)"
         class="todo-section"
-        :class="{ 'is-initial-layout': initialLayoutPending, 'is-focused': focusedListId === list.id, 'is-collapsed': list.collapsed, 'is-compact': true, 'is-list-dragging': draggedListId === list.id, 'drag-hover': dragHoverListId === list.id }"
+        :class="{
+          'is-initial-layout': initialLayoutPending,
+          'is-focused': focusedListId === list.id,
+          'is-collapsed': list.collapsed && !isListFullscreen(list.id),
+          'is-compact': true,
+          'is-list-dragging': draggedListId === list.id,
+          'drag-hover': dragHoverListId === list.id,
+          'is-group-focused': isListFullscreen(list.id),
+        }"
         :style="list.backgroundColor ? { '--todo-list-color': list.backgroundColor } : undefined"
         :data-list-id="list.id"
         :data-period="list.id"
@@ -2399,10 +2499,10 @@ onUnmounted(() => focusRegionAnimation?.cancel());
         <div class="todo-heading-sticky">
         <div
           class="todo-heading"
-          :class="{ 'is-sort-drop-target': list.collapsed && dragHoverListId === list.id, 'is-notify-flashing': isListTitleNotificationFlashing(list) }"
-          :draggable="effectiveTodoLists.length > 1 && !isListTitleEditing(list.id)"
+          :class="{ 'is-sort-drop-target': list.collapsed && !isListFullscreen(list.id) && dragHoverListId === list.id, 'is-notify-flashing': isListTitleNotificationFlashing(list) }"
+          :draggable="effectiveTodoLists.length > 1 && !isListTitleEditing(list.id) && !isListFullscreen(list.id)"
           @contextmenu="openHeadingActions($event, list.id)"
-          @dragstart="handleListDragStart($event, list.id)"
+          @dragstart="!isListFullscreen(list.id) && handleListDragStart($event, list.id)"
           @dragend="draggedListId = null"
           @dragover.prevent
           @drop="handleListSectionDrop($event, list)"
@@ -2412,6 +2512,7 @@ onUnmounted(() => focusRegionAnimation?.cancel());
             :aria-label="uiText.todo.dragList"
           />
           <button
+            v-if="!isListFullscreen(list.id)"
             type="button"
             class="todo-collapse-button icon-button"
             :class="{ 'is-collapsed': list.collapsed }"
@@ -2439,6 +2540,17 @@ onUnmounted(() => focusRegionAnimation?.cancel());
 
           <div class="todo-heading-actions">
             <span class="todo-count">{{ periodStats[list.id] }}</span>
+            <button
+              type="button"
+              class="icon-button todo-heading-focus-button"
+              :data-testid="isListFullscreen(list.id) ? 'todo-list-exit-focus' : 'todo-list-focus-button'"
+              :aria-label="isListFullscreen(list.id) ? uiText.common.exitFullscreen : uiText.common.fullscreen"
+              :title="isListFullscreen(list.id) ? uiText.common.exitFullscreen : uiText.common.fullscreen"
+              @mousedown.prevent
+              @click.stop="toggleListFocus(list.id)"
+            >
+              <NIcon :component="isListFullscreen(list.id) ? Minimize2 : Maximize2" />
+            </button>
             <button type="button" class="icon-button todo-heading-add-button" :aria-label="uiText.desk.addReminder" :title="uiText.common.create"
               @mousedown.prevent
               @click.stop="handleHeadingAddClick(list)"><NIcon :component="AddOutline" /></button>
@@ -2468,9 +2580,9 @@ onUnmounted(() => focusRegionAnimation?.cancel());
 
         <div
           class="todo-list-shell"
-          :class="{ 'is-hidden': list.collapsed }"
-          :aria-hidden="list.collapsed"
-          :inert="list.collapsed"
+          :class="{ 'is-hidden': list.collapsed && !isListFullscreen(list.id) }"
+          :aria-hidden="list.collapsed && !isListFullscreen(list.id)"
+          :inert="list.collapsed && !isListFullscreen(list.id)"
           @click="handleListClick($event, list.id)"
         >
           <div class="todo-list-scrollbar">

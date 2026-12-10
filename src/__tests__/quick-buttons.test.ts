@@ -539,7 +539,7 @@ describe("QuickButtons", () => {
     const topLevelLabels = wrapper.findAll(".dropdown-option")
       .filter((option) => !String(option.attributes("data-key") ?? "").startsWith("color:") && option.attributes("data-key") !== "color-divider")
       .map((option) => option.text());
-    expect(topLevelLabels).toEqual(["新建", "粘贴", "重命名", "卡片颜色", "查看隐藏", "移动到空间", "生活", "删除分组"]);
+    expect(topLevelLabels).toEqual(["新建", "粘贴", "重命名", "卡片颜色", "全屏显示", "查看隐藏", "移动到空间", "生活", "删除分组"]);
 
     expect(wrapper.find('[data-key="create-list"]').exists()).toBe(false);
     wrapper.unmount();
@@ -605,7 +605,7 @@ describe("QuickButtons", () => {
       .filter((option) => !String(option.attributes("data-key") ?? "").startsWith("color:") && option.attributes("data-key") !== "color-divider")
       .map(option => option.text());
     expect(topLevelLabels).toEqual([
-      "新建", "粘贴", "重命名", "卡片颜色", "查看隐藏", "删除分组",
+      "新建", "粘贴", "重命名", "卡片颜色", "全屏显示", "查看隐藏", "删除分组",
     ]);
     expect(wrapper.find('[data-key="toggle-tag-collapsed"]').exists()).toBe(false);
     await wrapper.get('[data-key="toggle-show-hidden"]').trigger("click");
@@ -2130,7 +2130,7 @@ describe("QuickButtons 跨空间移动", () => {
     const topLevelLabels = wrapper.findAll(".dropdown-option")
       .filter((option) => !String(option.attributes("data-key") ?? "").startsWith("color:") && option.attributes("data-key") !== "color-divider")
       .map((option) => option.text());
-    expect(topLevelLabels).toEqual(["新建", "粘贴", "重命名", "卡片颜色", "查看隐藏", "删除分组"]);
+    expect(topLevelLabels).toEqual(["新建", "粘贴", "重命名", "卡片颜色", "全屏显示", "查看隐藏", "删除分组"]);
     expect(wrapper.find('[data-key="create-list"]').exists()).toBe(false);
     expect(wrapper.get('[data-key="delete-tag"]').text()).toBe("删除分组");
     wrapper.unmount();
@@ -2226,5 +2226,45 @@ describe("QuickButtons 跨空间移动", () => {
       wrapper.unmount();
       vi.useRealTimers();
     }
+  });
+
+  it("supports quick tag group fullscreen toggle via top-right button, context menu, and Escape key", async () => {
+    const wrapper = mountQuickButtons({
+      tags: [
+        { id: "g1", title: "常用", collapsed: false },
+        { id: "g2", title: "开发", collapsed: true },
+      ],
+      buttons: [
+        { id: "b1", title: "文档", value: "https://example.com", type: "link", tagId: "g1", hidden: false },
+        { id: "b2", title: "命令", value: "npm test", type: "text", tagId: "g2", hidden: false },
+      ],
+    });
+
+    const focusBtns = wrapper.findAll('[data-testid="quick-tag-focus-button"]');
+    expect(focusBtns).toHaveLength(2);
+    await focusBtns[1].trigger("click");
+
+    expect(wrapper.get(".quick-block").classes()).toContain("is-group-fullscreen");
+    const g2 = wrapper.get('.quick-tag-group[data-tag-id="g2"]');
+    expect(g2.classes()).toContain("is-group-focused");
+    expect(g2.find(".quick-tag-collapse-button").exists()).toBe(false);
+    expect(g2.get(".quick-tag-content").classes()).not.toContain("is-collapsed");
+    expect(g2.get(".quick-tag-heading").attributes("draggable")).toBe("false");
+    expect(g2.find('[data-testid="quick-tag-exit-focus"]').exists()).toBe(true);
+
+    // Click exit fullscreen button restores collapsed state.
+    await g2.get('[data-testid="quick-tag-exit-focus"]').trigger("click");
+    expect(wrapper.get(".quick-block").classes()).not.toContain("is-group-fullscreen");
+    expect(g2.get(".quick-tag-content").classes()).toContain("is-collapsed");
+
+    // Context menu enters fullscreen and Escape exits it.
+    await wrapper.get('.quick-tag-group[data-tag-id="g1"] .quick-tag-menu-button').trigger("click");
+    await wrapper.get('[data-key="focus-tag"]').trigger("click");
+    expect(wrapper.get('.quick-tag-group[data-tag-id="g1"]').classes()).toContain("is-group-focused");
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    await wrapper.vm.$nextTick();
+    expect(wrapper.get(".quick-block").classes()).not.toContain("is-group-fullscreen");
+
+    wrapper.unmount();
   });
 });
