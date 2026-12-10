@@ -3810,10 +3810,11 @@ async function restoreFullImport(): Promise<void> {
     Object.assign(state, backup);
     for (const workspace of state.workspaces) restoreWorkbenchWidthRatios(workspace.id, workspace.zoneWidthRatios);
     resetUndoHistory();
+    lastUndoSnapshot.value = createUndoSnapshot();
     resetTextGenerationBaseline();
     boardEpoch.value++;
     applyTheme();
-    persistNow("all", { force: true });
+    if (persistNow("all", { force: true })) void refreshOrphanUsage();
     refreshTodoNotifications();
     showBubble("dataImported", importFeedbackAnchor.value, { hideCompanionAfter: true });
   } catch { showBubble("imageReadFailed", importFeedbackAnchor.value, { explicit: true, hideCompanionAfter: true }); }

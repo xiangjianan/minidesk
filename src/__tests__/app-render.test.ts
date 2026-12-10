@@ -113,6 +113,27 @@ describe("AI privacy consent", () => {
 });
 
 describe("storage cleanup indicator", () => {
+  it("rescans after a full restore without retaining the replaced undo snapshot", async () => {
+    const old = defaultState();
+    old.workspaces[0].images = [{ id: "old-image", src: "data:image/png;base64,YQ==", createdAt: 1 }];
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(old));
+    const scan = vi.spyOn(imageState, "orphanedImagePayloads").mockResolvedValue({ count: 0, bytes: 0 });
+    const wrapper = mountApp();
+    try {
+      await flushPromises();
+      scan.mockImplementation(async (retained) => ({ count: Array.from(retained).includes("old-image") ? 0 : 1, bytes: 1 }));
+      const input = wrapper.get('input[type="file"]');
+      Object.defineProperty(input.element, "files", { value: [new File([JSON.stringify(defaultState())], "backup.json", { type: "application/json" })], configurable: true });
+      await input.trigger("change");
+      await flushPromises();
+      const modal = wrapper.findAllComponents(modalStub).find((item) => item.props("show") && item.props("title") === "恢复全部数据");
+      expect(modal).toBeDefined();
+      modal!.vm.$emit("positive-click");
+      await flushPromises();
+      expect(wrapper.getComponent(SettingsMenu).props("orphanCount")).toBe(1);
+    } finally { wrapper.unmount(); scan.mockRestore(); localStorage.clear(); }
+  });
+
   it("checks again when storage usage opens and shows a dot only when cleanup is available", async () => {
     localStorage.clear();
     const scan = vi.spyOn(imageState, "orphanedImagePayloads").mockResolvedValue({ count: 0, bytes: 0 });
