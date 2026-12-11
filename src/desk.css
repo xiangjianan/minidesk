@@ -3370,50 +3370,73 @@ html[data-theme="dark"] .workbench-shell.workbench-shell :is(.space-card, .space
   position: relative;
 }
 
-.workbench-shell .is-focus-morphing :is(.image-group-content, .quick-tag-content, .todo-list-shell, .todo-section) {
+.workbench-shell .is-focus-morphing :is(
+  .image-group,
+  .image-group-move,
+  .image-group-content,
+  .image-group-heading,
+  .quick-tag-group,
+  .quick-tag-group-move,
+  .quick-tag-content,
+  .quick-tag-heading,
+  .todo-section,
+  .todo-list-shell,
+  .todo-heading
+) {
   transition: none !important;
 }
 
+.workbench-shell .image-panel.is-focus-morphing > .image-list-scrollbar:not([data-focus-morph-overlay]),
+.workbench-shell .image-panel.is-focus-morphing > .image-list-scrollbar:not([data-focus-morph-overlay]) > .n-scrollbar-container,
+.workbench-shell .quick-block.is-focus-morphing > .quick-buttons-scrollbar:not([data-focus-morph-overlay]),
+.workbench-shell .quick-block.is-focus-morphing > .quick-buttons-scrollbar:not([data-focus-morph-overlay]) > .n-scrollbar-container {
+  overflow: visible;
+}
+
 /* Images group fullscreen */
-.workbench-shell .image-panel.is-group-fullscreen .image-list-scrollbar > .n-scrollbar-container {
+.workbench-shell .image-panel.is-group-fullscreen > .image-list-scrollbar:not([data-focus-morph-overlay]) > .n-scrollbar-container {
   height: 100%;
   overflow: hidden;
 }
-.workbench-shell .image-panel.is-group-fullscreen .image-list-scrollbar > .n-scrollbar-container > .n-scrollbar-content {
+.workbench-shell .image-panel.is-group-fullscreen > .image-list-scrollbar:not([data-focus-morph-overlay]) > .n-scrollbar-container > .n-scrollbar-content {
   height: 100%;
   display: flex;
   flex-direction: column;
 }
-.workbench-shell .image-panel.is-group-fullscreen .image-groups {
+.workbench-shell .image-panel.is-group-fullscreen > .image-list-scrollbar:not([data-focus-morph-overlay]) .image-groups {
   flex: 1 1 auto;
   min-height: 0;
   height: 100%;
   padding-bottom: 0;
 }
-.workbench-shell .image-panel.is-group-fullscreen .image-group:not(.is-group-focused) {
+.workbench-shell .image-panel.is-group-fullscreen > .image-list-scrollbar:not([data-focus-morph-overlay]) .image-group:not(.is-group-focused) {
   display: none;
 }
-.workbench-shell .image-panel.is-group-fullscreen .image-group.is-group-focused {
+.workbench-shell .image-panel.is-group-fullscreen .image-group.is-group-focused,
+.workbench-shell .image-panel > .image-group[data-focus-morph-overlay="focus"] {
   flex: 1 1 auto;
   min-height: 0;
   height: 100%;
   display: flex;
   flex-direction: column;
 }
-.workbench-shell .image-panel.is-group-fullscreen .image-group.is-group-focused > .image-group-heading {
+.workbench-shell .image-panel.is-group-fullscreen .image-group.is-group-focused > .image-group-heading,
+.workbench-shell .image-panel > .image-group[data-focus-morph-overlay="focus"] > .image-group-heading {
   position: relative;
   top: auto;
   padding-inline-start: 12px;
   cursor: default;
 }
-.workbench-shell .image-panel.is-group-fullscreen .image-group.is-group-focused > .image-group-content {
+.workbench-shell .image-panel.is-group-fullscreen .image-group.is-group-focused > .image-group-content,
+.workbench-shell .image-panel > .image-group[data-focus-morph-overlay="focus"] > .image-group-content {
   flex: 1 1 auto;
   min-height: 0;
   grid-template-rows: 1fr;
   opacity: 1;
   pointer-events: auto;
 }
-.workbench-shell .image-panel.is-group-fullscreen .image-group.is-group-focused > .image-group-content > .image-group-clip {
+.workbench-shell .image-panel.is-group-fullscreen .image-group.is-group-focused > .image-group-content > .image-group-clip,
+.workbench-shell .image-panel > .image-group[data-focus-morph-overlay="focus"] > .image-group-content > .image-group-clip {
   height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -3423,53 +3446,57 @@ html[data-theme="dark"] .workbench-shell.workbench-shell :is(.space-card, .space
 }
 
 /* Quick buttons group fullscreen */
-.workbench-shell .quick-block.is-group-fullscreen .quick-buttons-scrollbar > .n-scrollbar-container {
+.workbench-shell .quick-block.is-group-fullscreen > .quick-buttons-scrollbar:not([data-focus-morph-overlay]) > .n-scrollbar-container {
   height: 100%;
   overflow: hidden;
 }
-.workbench-shell .quick-block.is-group-fullscreen .quick-buttons-scrollbar > .n-scrollbar-container > .n-scrollbar-content {
+.workbench-shell .quick-block.is-group-fullscreen > .quick-buttons-scrollbar:not([data-focus-morph-overlay]) > .n-scrollbar-container > .n-scrollbar-content {
   height: 100%;
   display: flex;
   flex-direction: column;
 }
-.workbench-shell .quick-block.is-group-fullscreen .quick-tag-groups {
+.workbench-shell .quick-block.is-group-fullscreen > .quick-buttons-scrollbar:not([data-focus-morph-overlay]) .quick-tag-groups {
   flex: 1 1 auto;
   min-height: 0;
   height: 100%;
   padding-bottom: 0;
 }
-.workbench-shell .quick-block.is-group-fullscreen .quick-tag-column:not(:has(.quick-tag-group.is-group-focused)) {
+.workbench-shell .quick-block.is-group-fullscreen > .quick-buttons-scrollbar:not([data-focus-morph-overlay]) .quick-tag-column:not(:has(.quick-tag-group.is-group-focused)) {
   display: none;
 }
-.workbench-shell .quick-block.is-group-fullscreen .quick-tag-column:has(.quick-tag-group.is-group-focused) {
+.workbench-shell .quick-block.is-group-fullscreen > .quick-buttons-scrollbar:not([data-focus-morph-overlay]) .quick-tag-column:has(.quick-tag-group.is-group-focused) {
   flex: 1 1 auto;
   min-height: 0;
   height: 100%;
 }
-.workbench-shell .quick-block.is-group-fullscreen .quick-tag-group:not(.is-group-focused) {
+.workbench-shell .quick-block.is-group-fullscreen > .quick-buttons-scrollbar:not([data-focus-morph-overlay]) .quick-tag-group:not(.is-group-focused) {
   display: none;
 }
-.workbench-shell .quick-block.is-group-fullscreen .quick-tag-group.is-group-focused {
+.workbench-shell .quick-block.is-group-fullscreen .quick-tag-group.is-group-focused,
+.workbench-shell .quick-block > .quick-tag-group[data-focus-morph-overlay="focus"] {
   flex: 1 1 auto;
   min-height: 0;
   height: 100%;
   display: flex;
   flex-direction: column;
 }
-.workbench-shell .quick-block.is-group-fullscreen .quick-tag-group.is-group-focused > .quick-tag-heading {
+.workbench-shell .quick-block.is-group-fullscreen .quick-tag-group.is-group-focused > .quick-tag-heading,
+.workbench-shell .quick-block > .quick-tag-group[data-focus-morph-overlay="focus"] > .quick-tag-heading {
   position: relative;
   top: auto;
   padding-inline-start: 12px;
   cursor: default;
 }
-.workbench-shell .quick-block.is-group-fullscreen .quick-tag-group.is-group-focused > .quick-tag-content {
+.workbench-shell .quick-block.is-group-fullscreen .quick-tag-group.is-group-focused > .quick-tag-content,
+.workbench-shell .quick-block > .quick-tag-group[data-focus-morph-overlay="focus"] > .quick-tag-content {
   flex: 1 1 auto;
   min-height: 0;
   grid-template-rows: 1fr;
   opacity: 1;
   pointer-events: auto;
 }
-.workbench-shell .quick-block.is-group-fullscreen .quick-tag-group.is-group-focused > .quick-tag-content > .quick-tag-clip {
+.workbench-shell .quick-block.is-group-fullscreen .quick-tag-group.is-group-focused > .quick-tag-content > .quick-tag-clip,
+.workbench-shell .quick-block > .quick-tag-group[data-focus-morph-overlay="focus"] > .quick-tag-content > .quick-tag-clip {
   height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -3479,49 +3506,55 @@ html[data-theme="dark"] .workbench-shell.workbench-shell :is(.space-card, .space
 }
 
 /* Reminder list group fullscreen */
-.workbench-shell .todo-panel.is-group-fullscreen .todo-focus-region {
+.workbench-shell .todo-panel.is-group-fullscreen > .todo-content-scroll:not([data-focus-morph-overlay]) .todo-focus-region {
   display: none;
 }
-.workbench-shell .todo-panel.is-group-fullscreen .todo-sections {
+.workbench-shell .todo-panel.is-group-fullscreen > .todo-content-scroll:not([data-focus-morph-overlay]) .todo-sections {
   grid-template-columns: minmax(0, 1fr);
   margin-block-start: 0;
 }
-.workbench-shell .todo-panel.is-group-fullscreen .todo-column {
+.workbench-shell .todo-panel.is-group-fullscreen > .todo-content-scroll:not([data-focus-morph-overlay]) .todo-column {
   overflow: hidden;
   padding-block: 0;
 }
-.workbench-shell .todo-panel.is-group-fullscreen .todo-column::before {
+.workbench-shell .todo-panel.is-group-fullscreen > .todo-content-scroll:not([data-focus-morph-overlay]) .todo-column::before {
   display: none;
 }
-.workbench-shell .todo-panel.is-group-fullscreen .todo-section:not(.is-group-focused) {
+.workbench-shell .todo-panel.is-group-fullscreen > .todo-content-scroll:not([data-focus-morph-overlay]) .todo-section:not(.is-group-focused) {
   display: none;
 }
-.workbench-shell .todo-panel.is-group-fullscreen .todo-section.is-group-focused {
+.workbench-shell .todo-panel.is-group-fullscreen .todo-section.is-group-focused,
+.workbench-shell .todo-panel > .todo-section[data-focus-morph-overlay="focus"] {
   flex: 1 1 auto;
   min-height: 0;
   height: 100%;
   display: flex;
   flex-direction: column;
 }
-.workbench-shell .todo-panel.is-group-fullscreen .todo-section.is-group-focused > .todo-heading-sticky {
+.workbench-shell .todo-panel.is-group-fullscreen .todo-section.is-group-focused > .todo-heading-sticky,
+.workbench-shell .todo-panel > .todo-section[data-focus-morph-overlay="focus"] > .todo-heading-sticky {
   position: relative;
   top: auto;
 }
-.workbench-shell .todo-panel.is-group-fullscreen .todo-section.is-group-focused > .todo-heading-sticky::before {
+.workbench-shell .todo-panel.is-group-fullscreen .todo-section.is-group-focused > .todo-heading-sticky::before,
+.workbench-shell .todo-panel > .todo-section[data-focus-morph-overlay="focus"] > .todo-heading-sticky::before {
   display: none;
 }
-.workbench-shell .todo-panel.is-group-fullscreen .todo-section.is-group-focused > .todo-heading-sticky > .todo-heading {
+.workbench-shell .todo-panel.is-group-fullscreen .todo-section.is-group-focused > .todo-heading-sticky > .todo-heading,
+.workbench-shell .todo-panel > .todo-section[data-focus-morph-overlay="focus"] > .todo-heading-sticky > .todo-heading {
   padding-inline-start: 12px;
   cursor: default;
 }
-.workbench-shell .todo-panel.is-group-fullscreen .todo-section.is-group-focused > .todo-list-shell {
+.workbench-shell .todo-panel.is-group-fullscreen .todo-section.is-group-focused > .todo-list-shell,
+.workbench-shell .todo-panel > .todo-section[data-focus-morph-overlay="focus"] > .todo-list-shell {
   flex: 1 1 auto;
   min-height: 0;
   grid-template-rows: 1fr;
   opacity: 1;
   pointer-events: auto;
 }
-.workbench-shell .todo-panel.is-group-fullscreen .todo-section.is-group-focused > .todo-list-shell > .todo-list-scrollbar {
+.workbench-shell .todo-panel.is-group-fullscreen .todo-section.is-group-focused > .todo-list-shell > .todo-list-scrollbar,
+.workbench-shell .todo-panel > .todo-section[data-focus-morph-overlay="focus"] > .todo-list-shell > .todo-list-scrollbar {
   height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;

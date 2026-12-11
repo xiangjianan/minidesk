@@ -4,7 +4,7 @@ import { NDropdown } from "naive-ui";
 import type { DropdownOption } from "naive-ui";
 import { createMenuAim, menuAimProps } from "../utils/menuAim";
 import { CONTEXT_MENU_Z_INDEX, organizeContextMenu, renderPolishMenuLabel } from "../utils/contextMenu";
-const props = defineProps<{ x: number; y: number; options: DropdownOption[]; polishLabels?: boolean; to?: string | HTMLElement | false }>();
+const props = defineProps<{ x: number; y: number; options: DropdownOption[]; polishLabels?: boolean; to?: string | HTMLElement }>();
 const emit = defineEmits<{ select: [key: string]; clickoutside: [event?: Event]; mouseenter: []; mouseleave: [] }>();
 const aim = createMenuAim();
 const { menuProps, nodeProps } = menuAimProps(aim);

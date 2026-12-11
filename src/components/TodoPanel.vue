@@ -2545,15 +2545,16 @@ onUnmounted(() => focusRegionAnimation?.cancel());
               @mousedown.prevent
               @click.stop="handleHeadingAddClick(list)"><NIcon :component="AddOutline" /></button>
             <button
+              v-if="isListFullscreen(list.id)"
               type="button"
               class="icon-button todo-heading-focus-button"
-              :data-testid="isListFullscreen(list.id) ? 'todo-list-exit-focus' : 'todo-list-focus-button'"
-              :aria-label="isListFullscreen(list.id) ? uiText.common.exitFullscreen : uiText.common.fullscreen"
-              :title="isListFullscreen(list.id) ? uiText.common.exitFullscreen : uiText.common.fullscreen"
+              data-testid="todo-list-exit-focus"
+              :aria-label="uiText.common.exitFullscreen"
+              :title="uiText.common.exitFullscreen"
               @mousedown.prevent
-              @click.stop="toggleListFocus(list.id)"
+              @click.stop="exitListFocus()"
             >
-              <NIcon :component="isListFullscreen(list.id) ? Minimize2 : Maximize2" />
+              <NIcon :component="Minimize2" />
             </button>
             <button type="button" class="icon-button desk-paste-button"
               :aria-label="uiText.common.paste" :title="uiText.common.paste"

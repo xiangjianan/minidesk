@@ -85,11 +85,14 @@ export function createGroupFocusMorph(config: GroupFocusMorphConfig) {
     sourceRect: DOMRect,
     panelRect: DOMRect,
     zIndex: string,
+    role: "backdrop" | "focus",
   ): HTMLElement {
     const overlay = source.cloneNode(true) as HTMLElement;
     overlay.inert = true;
     overlay.setAttribute("aria-hidden", "true");
+    overlay.dataset.focusMorphOverlay = role;
     overlay.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+    overlay.querySelectorAll<HTMLElement>(".n-scrollbar-rail").forEach((el) => el.remove());
     Object.assign(overlay.style, {
       position: "absolute",
       left: `${sourceRect.left - panelRect.left}px`,
@@ -220,7 +223,7 @@ export function createGroupFocusMorph(config: GroupFocusMorphConfig) {
       : null;
     let backdropGhost: HTMLElement | null = null;
     if (canMorph && root && stage && stageRect && panelRect && stageRect.width > 0 && stageRect.height > 0) {
-      backdropGhost = createVisualOverlay(root, stage, stageRect, panelRect, "6");
+      backdropGhost = createVisualOverlay(root, stage, stageRect, panelRect, "6", "backdrop");
       const ghostCard = Array.from(backdropGhost.querySelectorAll<HTMLElement>(`[${config.cardAttr}]`))
         .find((el) => el.getAttribute(config.cardAttr) === id);
       if (ghostCard) ghostCard.style.visibility = "hidden";
@@ -233,6 +236,10 @@ export function createGroupFocusMorph(config: GroupFocusMorphConfig) {
     if (!canMorph || !sourceRect || !cardMetrics) return;
     void nextTick(() => {
       if (gen !== generation) return;
+      for (const container of config.getScrollContainers()) {
+        if (container.scrollTop !== 0) container.scrollTop = 0;
+      }
+      const liveStage = config.getStage();
       const focusCard = config.findCard(id);
       const targetRect = focusCard?.getBoundingClientRect();
       if (!focusCard || !targetRect || targetRect.width <= 0 || targetRect.height <= 0 || typeof focusCard.animate !== "function") {
@@ -240,6 +247,11 @@ export function createGroupFocusMorph(config: GroupFocusMorphConfig) {
         return;
       }
 
+      if (liveStage) {
+        const prevStageZIndex = liveStage.style.zIndex;
+        liveStage.style.zIndex = "7";
+        cleanups.add(() => { liveStage.style.zIndex = prevStageZIndex; });
+      }
       const prevZIndex = focusCard.style.zIndex;
       focusCard.style.zIndex = "7";
       cleanups.add(() => { focusCard.style.zIndex = prevZIndex; });
@@ -308,7 +320,7 @@ export function createGroupFocusMorph(config: GroupFocusMorphConfig) {
       : null;
     let focusGhost: HTMLElement | null = null;
     if (canMorph && root && focusCard && panelRect && focusRect) {
-      focusGhost = createVisualOverlay(root, focusCard, focusRect, panelRect, "7");
+      focusGhost = createVisualOverlay(root, focusCard, focusRect, panelRect, "7", "focus");
     }
 
     if (canMorph) isMorphing.value = true;

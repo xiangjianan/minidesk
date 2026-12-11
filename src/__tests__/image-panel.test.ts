@@ -1210,7 +1210,7 @@ describe("image groups interactions", () => {
     wrapper.unmount();
   });
 
-  it("supports group fullscreen toggle via top-right button, context menu, and Escape key", async () => {
+  it("supports group fullscreen toggle via context menu, top-right exit button, and Escape key", async () => {
     const wrapper = mountImagePanel(
       [
         { id: "a", src: "data:image/png;base64,a", createdAt: 1, groupId: "g1" },
@@ -1224,18 +1224,10 @@ describe("image groups interactions", () => {
       },
     );
 
-    // Clicking top-right fullscreen button on a collapsed group expands it in-place without mutating collapsed state.
-    const focusBtns = wrapper.findAll('[data-testid="image-group-focus-button"]');
-    expect(focusBtns).toHaveLength(2);
-    await focusBtns[1].trigger("click");
-    expect(focusBtns[1].classes()).toContain("is-hover-suppressed");
-    await focusBtns[1].trigger("mouseleave");
-    expect(focusBtns[1].classes()).toContain("is-hover-suppressed");
-    const pointerMove = new Event("pointermove", { bubbles: true });
-    Object.defineProperty(pointerMove, "movementX", { value: 1 });
-    focusBtns[1].element.dispatchEvent(pointerMove);
-    await nextTick();
-    expect(focusBtns[1].classes()).not.toContain("is-hover-suppressed");
+    // Fullscreen trigger lives in the three-dot menu rather than the list card header.
+    expect(wrapper.find('[data-testid="image-group-focus-button"]').exists()).toBe(false);
+    await wrapper.findAll(".image-group-menu-button")[1].trigger("click");
+    await wrapper.get('[data-key="focus-group"]').trigger("click");
     expect(wrapper.get(".image-panel").classes()).toContain("is-group-fullscreen");
     const groups = wrapper.findAll(".image-group");
     expect(groups[1].classes()).toContain("is-group-focused");
@@ -1256,14 +1248,102 @@ describe("image groups interactions", () => {
     expect(wrapper.get(".image-panel").classes()).not.toContain("is-group-fullscreen");
     expect(wrapper.findAll(".image-group")[1].classes()).toContain("is-collapsed");
 
-    // Context menu can also toggle fullscreen, and deleting the focused group auto-exits fullscreen.
+    // Re-enter via menu and exit via top-right exit button, then verify deleting focused group auto-exits.
     await wrapper.findAll(".image-group-menu-button")[0].trigger("click");
     await wrapper.get('[data-key="focus-group"]').trigger("click");
     expect(wrapper.findAll(".image-group")[0].classes()).toContain("is-group-focused");
+    await wrapper.get('[data-testid="image-group-exit-focus"]').trigger("click");
+    expect(wrapper.get(".image-panel").classes()).not.toContain("is-group-fullscreen");
+
+    await wrapper.findAll(".image-group-menu-button")[0].trigger("click");
+    await wrapper.get('[data-key="focus-group"]').trigger("click");
     await wrapper.setProps({ groups: [{ id: "g2", title: "已收起", collapsed: true }] });
     await nextTick();
     expect(wrapper.get(".image-panel").classes()).not.toContain("is-group-fullscreen");
 
     wrapper.unmount();
+  });
+
+  it("animates image group fullscreen enter and exit symmetrically with isolated overlays and no TransitionGroup move conflict", async () => {
+    const wrapper = mountImagePanel(
+      [
+        { id: "a", src: "data:image/png;base64,a", createdAt: 1, groupId: "g1" },
+        { id: "b", src: "data:image/png;base64,b", createdAt: 2, groupId: "g2" },
+      ],
+      {
+        groups: [
+          { id: "g1", title: "参考图", collapsed: false },
+          { id: "g2", title: "素材", collapsed: false },
+        ],
+      },
+    );
+    const rect = (left: number, top: number, width: number, height: number) => ({
+      left, top, right: left + width, bottom: top + height, width, height, x: left, y: top, toJSON: () => ({}),
+    } as DOMRect);
+    const animateCalls: Array<{
+      el: HTMLElement;
+      keyframes: Keyframe[];
+      options: KeyframeAnimationOptions;
+      onfinish: (() => void) | null;
+    }> = [];
+    const origAnimate = HTMLElement.prototype.animate;
+    HTMLElement.prototype.animate = vi.fn(function (this: HTMLElement, keyframes: Keyframe[], options?: KeyframeAnimationOptions) {
+      const record = { el: this, keyframes, options: options ?? {}, onfinish: null as (() => void) | null };
+      animateCalls.push(record);
+      const anim = {
+        cancel: vi.fn(),
+        addEventListener: vi.fn(),
+        set onfinish(fn: (() => void) | null) { record.onfinish = fn; },
+        set oncancel(_fn: (() => void) | null) {},
+      };
+      return anim as unknown as Animation;
+    }) as unknown as typeof HTMLElement.prototype.animate;
+
+    const origGetRect = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains("image-panel")) return rect(0, 0, 400, 700);
+      if (this.classList.contains("image-list-scrollbar")) return rect(10, 48, 380, 636);
+      if (this.classList.contains("image-group") && this.dataset.groupId === "g2") {
+        return this.classList.contains("is-group-focused") ? rect(10, 48, 380, 636) : rect(10, 260, 380, 160);
+      }
+      if (this.classList.contains("image-group-heading") && this.closest('.image-group[data-group-id="g2"]')) {
+        const focused = this.closest(".image-group")?.classList.contains("is-group-focused");
+        return focused ? rect(10, 48, 380, 42) : rect(10, 260, 380, 42);
+      }
+      return origGetRect.call(this);
+    });
+
+    try {
+      await wrapper.findAll(".image-group-menu-button")[1].trigger("click");
+      await wrapper.get('[data-key="focus-group"]').trigger("click");
+      await nextTick();
+
+      const enterCard = animateCalls.find((c) => c.el.classList.contains("image-group"));
+      const enterBackdrop = animateCalls.find((c) => c.el.classList.contains("image-list-scrollbar"));
+      expect(enterBackdrop?.el.dataset.focusMorphOverlay).toBe("backdrop");
+      expect(enterCard?.options).toEqual({ duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+      expect(enterCard?.keyframes).toEqual([
+        { transform: "translate(0px, 212px)", clipPath: "inset(0px 0px 476px 0px round var(--desk-card-radius, 14px))" },
+        { transform: "translate(0px, 0px)", clipPath: "inset(0px 0px 0px 0px round var(--desk-card-radius, 14px))" },
+      ]);
+      expect(enterCard?.el.classList.contains("image-group-move")).toBe(false);
+      enterCard?.onfinish?.();
+      await nextTick();
+
+      animateCalls.length = 0;
+      await wrapper.get('[data-testid="image-group-exit-focus"]').trigger("click");
+      await nextTick();
+
+      const exitCard = animateCalls.find((c) => c.el.classList.contains("image-group"));
+      const exitStage = animateCalls.find((c) => c.el.classList.contains("image-list-scrollbar"));
+      expect(exitCard?.el.dataset.focusMorphOverlay).toBe("focus");
+      expect(exitCard?.keyframes).toEqual([...enterCard!.keyframes].reverse());
+      expect(exitStage?.keyframes).toEqual([...enterBackdrop!.keyframes].reverse());
+      exitCard?.onfinish?.();
+    } finally {
+      HTMLElement.prototype.animate = origAnimate;
+      vi.restoreAllMocks();
+      wrapper.unmount();
+    }
   });
 });

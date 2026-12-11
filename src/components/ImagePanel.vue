@@ -1299,7 +1299,7 @@ function handleImageDragWheel(event: WheelEvent): void {
       @drop.prevent.stop="handleImageListDrop"
       @contextmenu.prevent.stop="openAreaMenu($event)"
     >
-      <TransitionGroup name="image-group" tag="div" class="image-groups" @dragover.prevent @drop.stop.prevent="handleGroupsContainerDrop">
+      <TransitionGroup :name="groupFocusMorph.isMorphing.value ? undefined : 'image-group'" tag="div" class="image-groups" @dragover.prevent @drop.stop.prevent="handleGroupsContainerDrop">
         <section
           v-for="group in groupedImages"
           :key="group.id"
@@ -1349,18 +1349,19 @@ function handleImageDragWheel(event: WheelEvent): void {
             <span class="image-group-title" :title="group.title">{{ group.title }}</span>
             <span class="image-group-count">{{ group.images.length }}</span>
             <button
+              v-if="isGroupFocused(group.id)"
               type="button"
               class="image-group-focus-button icon-button"
               :class="{ 'is-hover-suppressed': focusButtonHoverSuppressedId === group.id }"
-              :data-testid="isGroupFocused(group.id) ? 'image-group-exit-focus' : 'image-group-focus-button'"
-              :aria-label="isGroupFocused(group.id) ? uiText.common.exitFullscreen : uiText.common.fullscreen"
-              :title="isGroupFocused(group.id) ? uiText.common.exitFullscreen : uiText.common.fullscreen"
+              data-testid="image-group-exit-focus"
+              :aria-label="uiText.common.exitFullscreen"
+              :title="uiText.common.exitFullscreen"
               @mousedown.prevent
-              @click.stop="focusButtonHoverSuppressedId = group.id; toggleGroupFocus(group.id)"
+              @click.stop="focusButtonHoverSuppressedId = group.id; exitGroupFocus()"
               @pointermove="($event.movementX || $event.movementY) && (focusButtonHoverSuppressedId = null)"
               @dblclick.stop
             >
-              <NIcon :component="isGroupFocused(group.id) ? Minimize2 : Maximize2" />
+              <NIcon :component="Minimize2" />
             </button>
             <button
               type="button"

@@ -751,7 +751,7 @@ describe("TodoPanel", () => {
   it("does not measure existing list positions when appending a reminder group", async () => {
     const wrapper = mount(TodoPanel, {
       props: { todoLists: defaultTodoLists, todos: { morning: [], noon: [], evening: [] }, titles: DEFAULT_TITLES },
-      global: { stubs: { NDropdown: dropdownStub } },
+      global: { stubs: { Dropdown: dropdownStub, NDropdown: dropdownStub } },
     });
     await flushPromises();
     const measurements = wrapper.findAll(".todo-section").map((section) => vi.spyOn(section.element, "getBoundingClientRect"));
@@ -5846,9 +5846,10 @@ describe("完成提醒共用两秒倒计时", () => {
         todos: { first: [{ id: "t1", text: "事项一", done: false }] },
         titles: DEFAULT_TITLES,
       },
-      global: { stubs: { NDropdown: dropdownStub } },
+      global: { stubs: { Dropdown: dropdownStub, NDropdown: dropdownStub } },
     });
-    await wrapper.get('[data-testid="todo-list-focus-button"]').trigger("click");
+    await wrapper.get('.todo-section[data-list-id="first"] .todo-section-menu-button').trigger("click");
+    await wrapper.get('[data-key="focus-list"]').trigger("click");
     await wrapper.get(".todo-list-scrollbar").trigger("click");
     expect(wrapper.emitted("create")).toEqual([["first"]]);
     await wrapper.get(".todo-item").trigger("click");
@@ -5856,7 +5857,7 @@ describe("完成提醒共用两秒倒计时", () => {
     wrapper.unmount();
   });
 
-  it("supports reminder list fullscreen toggle via top-right button, context menu, and Escape key with symmetric morph", async () => {
+  it("supports reminder list fullscreen toggle via context menu, top-right exit button, and Escape key with symmetric morph", async () => {
     const wrapper = mount(TodoPanel, {
       props: {
         todoLists: [
@@ -5922,11 +5923,11 @@ describe("完成提醒共用两秒倒计时", () => {
 
     try {
       await nextTick();
-      const focusBtns = wrapper.findAll('[data-testid="todo-list-focus-button"]');
-      expect(focusBtns).toHaveLength(2);
+      expect(wrapper.find('[data-testid="todo-list-focus-button"]').exists()).toBe(false);
 
-      // Maximize collapsed second list
-      await focusBtns[1].trigger("click");
+      // Maximize collapsed second list via three-dot menu
+      await wrapper.get('.todo-section[data-list-id="second"] .todo-section-menu-button').trigger("click");
+      await wrapper.get('[data-key="focus-list"]').trigger("click");
       await nextTick();
       expect(wrapper.get(".todo-panel").classes()).toContain("is-group-fullscreen");
       const second = wrapper.get('.todo-section[data-list-id="second"]');
@@ -5940,6 +5941,7 @@ describe("完成提醒共用两秒倒计时", () => {
       const enterBackdrop = animateCalls.find((c) => c.el.classList.contains("todo-content-scroll"));
       const enterTitle = animateCalls.find((c) => c.el.tagName === "H3");
       const enterChevron = animateCalls.find((c) => c.el.classList.contains("todo-collapse-button"));
+      expect(enterBackdrop?.el.dataset.focusMorphOverlay).toBe("backdrop");
       expect(enterCard?.options).toEqual({ duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
       expect(enterTitle?.keyframes).toEqual([{ transform: "translateX(28px)" }, { transform: "translateX(0px)" }]);
       enterCard?.onfinish?.();
@@ -5957,6 +5959,7 @@ describe("完成提醒共用两秒倒计时", () => {
       const exitStage = animateCalls.find((c) => c.el.classList.contains("todo-content-scroll"));
       const exitTitle = animateCalls.find((c) => c.el.tagName === "H3");
       const exitChevron = animateCalls.find((c) => c.el.classList.contains("todo-collapse-button"));
+      expect(exitCard?.el.dataset.focusMorphOverlay).toBe("focus");
       expect(exitCard?.keyframes).toEqual([...enterCard!.keyframes].reverse());
       expect(exitStage?.keyframes).toEqual([...enterBackdrop!.keyframes].reverse());
       expect(exitTitle?.keyframes).toEqual([...enterTitle!.keyframes].reverse());
@@ -5964,11 +5967,14 @@ describe("完成提醒共用两秒倒计时", () => {
       exitCard?.onfinish?.();
       await nextTick();
 
-      // Context menu can also enter fullscreen
+      // Enter fullscreen on first list and exit via top-right exit button
       await wrapper.get('.todo-section[data-list-id="first"] .todo-section-menu-button').trigger("click");
       await wrapper.get('[data-key="focus-list"]').trigger("click");
       await nextTick();
       expect(wrapper.get('.todo-section[data-list-id="first"]').classes()).toContain("is-group-focused");
+      await wrapper.get('[data-testid="todo-list-exit-focus"]').trigger("click");
+      await nextTick();
+      expect(wrapper.get(".todo-panel").classes()).not.toContain("is-group-fullscreen");
     } finally {
       HTMLElement.prototype.animate = origAnimate;
       vi.restoreAllMocks();

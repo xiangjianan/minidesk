@@ -1851,7 +1851,7 @@ describe("QuickButtons", () => {
 
     const smart = wrapper.get(".quick-tag-heading .desk-paste-button");
     expect(smart.attributes("aria-label")).toBe("粘贴");
-    expect(smart.element.previousElementSibling?.classList.contains("quick-tag-focus-button")).toBe(true);
+    expect(smart.element.previousElementSibling?.classList.contains("quick-tag-add-button")).toBe(true);
 
     Object.assign(navigator, { clipboard: { readText: vi.fn(async () => "https://github.com") } });
     await smart.trigger("click");
@@ -2228,7 +2228,7 @@ describe("QuickButtons 跨空间移动", () => {
     }
   });
 
-  it("supports quick tag group fullscreen toggle via top-right button, context menu, and Escape key", async () => {
+  it("supports quick tag group fullscreen toggle via context menu, top-right exit button, and Escape key", async () => {
     const wrapper = mountQuickButtons({
       tags: [
         { id: "g1", title: "常用", collapsed: false },
@@ -2240,9 +2240,9 @@ describe("QuickButtons 跨空间移动", () => {
       ],
     });
 
-    const focusBtns = wrapper.findAll('[data-testid="quick-tag-focus-button"]');
-    expect(focusBtns).toHaveLength(2);
-    await focusBtns[1].trigger("click");
+    expect(wrapper.find('[data-testid="quick-tag-focus-button"]').exists()).toBe(false);
+    await wrapper.get('.quick-tag-group[data-tag-id="g2"] .quick-tag-menu-button').trigger("click");
+    await wrapper.get('[data-key="focus-tag"]').trigger("click");
 
     expect(wrapper.get(".quick-block").classes()).toContain("is-group-fullscreen");
     const g2 = wrapper.get('.quick-tag-group[data-tag-id="g2"]');
@@ -2266,5 +2266,86 @@ describe("QuickButtons 跨空间移动", () => {
     expect(wrapper.get(".quick-block").classes()).not.toContain("is-group-fullscreen");
 
     wrapper.unmount();
+  });
+
+  it("animates quick tag fullscreen enter and exit symmetrically with isolated overlays and no TransitionGroup move conflict", async () => {
+    const wrapper = mountQuickButtons({
+      tags: [
+        { id: "g1", title: "常用", collapsed: false },
+        { id: "g2", title: "开发", collapsed: false },
+      ],
+      buttons: [
+        { id: "b1", title: "文档", value: "https://example.com", type: "link", tagId: "g1", hidden: false },
+        { id: "b2", title: "命令", value: "npm test", type: "text", tagId: "g2", hidden: false },
+      ],
+    });
+    const rect = (left: number, top: number, width: number, height: number) => ({
+      left, top, right: left + width, bottom: top + height, width, height, x: left, y: top, toJSON: () => ({}),
+    } as DOMRect);
+    const animateCalls: Array<{
+      el: HTMLElement;
+      keyframes: Keyframe[];
+      options: KeyframeAnimationOptions;
+      onfinish: (() => void) | null;
+    }> = [];
+    const origAnimate = HTMLElement.prototype.animate;
+    HTMLElement.prototype.animate = vi.fn(function (this: HTMLElement, keyframes: Keyframe[], options?: KeyframeAnimationOptions) {
+      const record = { el: this, keyframes, options: options ?? {}, onfinish: null as (() => void) | null };
+      animateCalls.push(record);
+      const anim = {
+        cancel: vi.fn(),
+        addEventListener: vi.fn(),
+        set onfinish(fn: (() => void) | null) { record.onfinish = fn; },
+        set oncancel(_fn: (() => void) | null) {},
+      };
+      return anim as unknown as Animation;
+    }) as unknown as typeof HTMLElement.prototype.animate;
+
+    const origGetRect = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains("quick-block")) return rect(0, 0, 400, 700);
+      if (this.classList.contains("quick-buttons-scrollbar")) return rect(10, 48, 380, 636);
+      if (this.classList.contains("quick-tag-group") && this.dataset.tagId === "g2") {
+        return this.classList.contains("is-group-focused") ? rect(10, 48, 380, 636) : rect(10, 240, 380, 140);
+      }
+      if (this.classList.contains("quick-tag-heading") && this.closest('.quick-tag-group[data-tag-id="g2"]')) {
+        const focused = this.closest(".quick-tag-group")?.classList.contains("is-group-focused");
+        return focused ? rect(10, 48, 380, 42) : rect(10, 240, 380, 42);
+      }
+      return origGetRect.call(this);
+    });
+
+    try {
+      await wrapper.get('.quick-tag-group[data-tag-id="g2"] .quick-tag-menu-button').trigger("click");
+      await wrapper.get('[data-key="focus-tag"]').trigger("click");
+      await wrapper.vm.$nextTick();
+
+      const enterCard = animateCalls.find((c) => c.el.classList.contains("quick-tag-group"));
+      const enterBackdrop = animateCalls.find((c) => c.el.classList.contains("quick-buttons-scrollbar"));
+      expect(enterBackdrop?.el.dataset.focusMorphOverlay).toBe("backdrop");
+      expect(enterCard?.options).toEqual({ duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+      expect(enterCard?.keyframes).toEqual([
+        { transform: "translate(0px, 192px)", clipPath: "inset(0px 0px 496px 0px round var(--desk-card-radius, 14px))" },
+        { transform: "translate(0px, 0px)", clipPath: "inset(0px 0px 0px 0px round var(--desk-card-radius, 14px))" },
+      ]);
+      expect(enterCard?.el.classList.contains("quick-tag-group-move")).toBe(false);
+      enterCard?.onfinish?.();
+      await wrapper.vm.$nextTick();
+
+      animateCalls.length = 0;
+      await wrapper.get('[data-testid="quick-tag-exit-focus"]').trigger("click");
+      await wrapper.vm.$nextTick();
+
+      const exitCard = animateCalls.find((c) => c.el.classList.contains("quick-tag-group"));
+      const exitStage = animateCalls.find((c) => c.el.classList.contains("quick-buttons-scrollbar"));
+      expect(exitCard?.el.dataset.focusMorphOverlay).toBe("focus");
+      expect(exitCard?.keyframes).toEqual([...enterCard!.keyframes].reverse());
+      expect(exitStage?.keyframes).toEqual([...enterBackdrop!.keyframes].reverse());
+      exitCard?.onfinish?.();
+    } finally {
+      HTMLElement.prototype.animate = origAnimate;
+      vi.restoreAllMocks();
+      wrapper.unmount();
+    }
   });
 });

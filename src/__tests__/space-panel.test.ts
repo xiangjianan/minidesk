@@ -190,17 +190,19 @@ describe("SpacePanel", () => {
     wrapper.unmount();
   });
 
-  it("enters and exits fullscreen focus mode via top-right buttons and Escape key", async () => {
+  it("enters and exits fullscreen focus mode via three-dot menu, top-right exit button, and Escape key", async () => {
     const wrapper = mountSpacePanel([
       { id: "a", title: "长文草稿", lines: [{ text: "内容", indent: 0 }], backgroundColor: "#3b82f6" },
       { id: "b", title: "其他", lines: [] },
     ]);
 
-    await wrapper.findAll('[data-testid="space-focus-button"]')[0].trigger("click");
+    expect(wrapper.find('[data-testid="space-focus-button"]').exists()).toBe(false);
+    await wrapper.findAll('[data-testid="space-card-menu-button"]')[0].trigger("click");
+    await wrapper.get('[data-key="focus"]').trigger("click");
     expect(wrapper.find(".space-focus-shell").exists()).toBe(true);
     expect(wrapper.find(".space-cards-stage").exists()).toBe(false);
     expect(wrapper.get(".space-focus-shell").attributes("style")).toContain("--space-card-color: #3b82f6");
-    // Exit button sits in the top-right actions cluster (same corner as the expand button).
+    // Exit button sits in the top-right actions cluster in fullscreen mode.
     expect(wrapper.find(".space-focus-head .space-card-actions [data-testid='space-exit-focus']").exists()).toBe(true);
     expect(wrapper.findComponent(TextPanel).exists()).toBe(true);
     expect(wrapper.findComponent(TextPanel).props("autoGrow")).toBeFalsy();
@@ -212,7 +214,8 @@ describe("SpacePanel", () => {
     expect(wrapper.find(".space-cards-stage").exists()).toBe(true);
 
     // Top-right exit button also exits focus mode
-    await wrapper.findAll('[data-testid="space-focus-button"]')[0].trigger("click");
+    await wrapper.findAll('[data-testid="space-card-menu-button"]')[0].trigger("click");
+    await wrapper.get('[data-key="focus"]').trigger("click");
     expect(wrapper.find(".space-focus-shell").exists()).toBe(true);
     await wrapper.get('[data-testid="space-exit-focus"]').trigger("click");
     expect(wrapper.find(".space-focus-shell").exists()).toBe(false);
@@ -269,8 +272,9 @@ describe("SpacePanel", () => {
     });
 
     try {
-      // Maximize card B
-      await wrapper.findAll('[data-testid="space-focus-button"]')[1].trigger("click");
+      // Maximize card B via three-dot menu
+      await wrapper.findAll('[data-testid="space-card-menu-button"]')[1].trigger("click");
+      await wrapper.get('[data-key="focus"]').trigger("click");
       await wrapper.vm.$nextTick();
 
       expect(panelEl.classList.contains("is-focus-morphing")).toBe(true);
@@ -340,7 +344,7 @@ describe("SpacePanel", () => {
       { id: "a", title: "A", lines: [{ text: "原有", indent: 0 }], collapsed: false },
     ]);
     const actions = wrapper.findAll(".space-card-actions > button").map((btn) => btn.attributes("data-testid"));
-    expect(actions).toEqual(["space-focus-button", "space-card-paste-button", "space-card-menu-button"]);
+    expect(actions).toEqual(["space-card-paste-button", "space-card-menu-button"]);
 
     await wrapper.get('[data-testid="space-card-paste-button"]').trigger("click");
     await flushPromises();
@@ -377,7 +381,8 @@ describe("SpacePanel", () => {
     await wrapper.findAll(".space-card-head")[1].trigger("contextmenu");
     expect(wrapper.find('[data-key="toggle-pin"]').exists()).toBe(false);
 
-    await wrapper.findAll('[data-testid="space-focus-button"]')[0].trigger("click");
+    await wrapper.findAll('[data-testid="space-card-menu-button"]')[0].trigger("click");
+    await wrapper.get('[data-key="focus"]').trigger("click");
     expect(wrapper.findAll(".space-focus-head .space-card-actions > button").map((b) => b.attributes("data-testid"))).toEqual([
       "space-exit-focus",
       "space-card-paste-button",
@@ -987,7 +992,7 @@ describe("SpacePanel Document Picture-in-Picture", () => {
     try {
       const cards = wrapper.findAll(".space-card");
       const actions = cards[0].findAll(".space-card-actions > button").map((btn) => btn.attributes("data-testid"));
-      expect(actions).toEqual(["space-pip-button", "space-focus-button", "space-card-paste-button", "space-card-menu-button"]);
+      expect(actions).toEqual(["space-pip-button", "space-card-paste-button", "space-card-menu-button"]);
 
       // Pop out card A
       await cards[0].get('[data-testid="space-pip-button"]').trigger("click");
@@ -1097,7 +1102,8 @@ describe("SpacePanel Document Picture-in-Picture", () => {
     ]);
 
     try {
-      await wrapper.get('[data-testid="space-focus-button"]').trigger("click");
+      await wrapper.get('[data-testid="space-card-menu-button"]').trigger("click");
+      await wrapper.get('[data-key="focus"]').trigger("click");
       await flushPromises();
 
       await wrapper.get('.space-focus-head [data-testid="space-pip-button"]').trigger("click");
@@ -1112,6 +1118,45 @@ describe("SpacePanel Document Picture-in-Picture", () => {
 
       expect(pip.closeSpy).toHaveBeenCalledTimes(1);
       expect(wrapper.find(".space-focus-body textarea").exists()).toBe(true);
+    } finally {
+      wrapper.unmount();
+      restorePip();
+    }
+  });
+
+  it("offers pop-out / return in the card three-dot menu only when Document Picture-in-Picture is supported", async () => {
+    const unsupportedWrapper = mountSpacePanel([
+      { id: "a", title: "笔记 A", lines: [{ text: "hello", indent: 0 }], collapsed: false },
+    ]);
+    await unsupportedWrapper.get('[data-testid="space-card-menu-button"]').trigger("click");
+    expect(unsupportedWrapper.find('[data-key="toggle-pip"]').exists()).toBe(false);
+    unsupportedWrapper.unmount();
+
+    const pip = createPipMock();
+    const requestWindow = vi.fn().mockResolvedValue(pip.window);
+    const restorePip = installDocumentPip(requestWindow);
+    const wrapper = mountSpacePanel([
+      { id: "a", title: "笔记 A", lines: [{ text: "hello", indent: 0 }], collapsed: false },
+    ]);
+
+    try {
+      await wrapper.get('[data-testid="space-card-menu-button"]').trigger("click");
+      const popOutOption = wrapper.get('[data-key="toggle-pip"]');
+      expect(popOutOption.text()).toBe("弹出悬浮窗");
+      await popOutOption.trigger("click");
+      await flushPromises();
+
+      expect(requestWindow).toHaveBeenCalledTimes(1);
+      expect(wrapper.find('[data-testid="space-pip-placeholder"]').exists()).toBe(true);
+
+      await wrapper.get('[data-testid="space-card-menu-button"]').trigger("click");
+      const returnOption = wrapper.get('[data-key="toggle-pip"]');
+      expect(returnOption.text()).toBe("收回悬浮窗");
+      await returnOption.trigger("click");
+      await flushPromises();
+
+      expect(pip.closeSpy).toHaveBeenCalledTimes(1);
+      expect(wrapper.find('[data-testid="space-pip-placeholder"]').exists()).toBe(false);
     } finally {
       wrapper.unmount();
       restorePip();

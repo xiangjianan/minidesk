@@ -1,4 +1,7 @@
+import { mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
+import { defineComponent, h } from "vue";
+import ContextMenu from "../components/ContextMenu.vue";
 import { organizeContextMenu, createExclusiveContextMenu } from "../utils/contextMenu";
 
 function eventAt(timeStamp: number): Event {
@@ -106,5 +109,34 @@ describe("context menu sections", () => {
       "---",
       "guide",
     ]);
+  });
+});
+
+describe("ContextMenu teleport target", () => {
+  it("leaves NDropdown's `to` prop undefined by default so menus teleport to body instead of staying clipped inside a zone", () => {
+    let receivedTo: unknown = "unset";
+    const dropdownProbe = defineComponent({
+      name: "NDropdown",
+      props: { to: { type: [String, Object, Boolean], default: undefined } },
+      setup(props, { slots }) {
+        receivedTo = props.to;
+        return () => h("div", slots.default?.());
+      },
+    });
+
+    const wrapper = mount(ContextMenu, {
+      props: { x: 100, y: 80, options: [{ key: "create", label: "新建" }] },
+      global: { stubs: { Dropdown: dropdownProbe, NDropdown: dropdownProbe } },
+    });
+    expect(receivedTo).toBeUndefined();
+    wrapper.unmount();
+
+    const customTarget = document.createElement("div");
+    const wrapperWithTo = mount(ContextMenu, {
+      props: { x: 100, y: 80, options: [{ key: "create", label: "新建" }], to: customTarget },
+      global: { stubs: { Dropdown: dropdownProbe, NDropdown: dropdownProbe } },
+    });
+    expect(receivedTo).toBe(customTarget);
+    wrapperWithTo.unmount();
   });
 });

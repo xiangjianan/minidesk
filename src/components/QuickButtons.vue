@@ -1097,7 +1097,7 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
           :key="columnIndex"
           tag="div"
           class="quick-tag-column"
-          name="quick-tag-group"
+          :name="groupFocusMorph.isMorphing.value ? undefined : 'quick-tag-group'"
           @dragover="handleColumnDragOver"
           @drop="handleColumnDrop($event, columnIndex)"
         >
@@ -1173,17 +1173,17 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
               <NIcon :component="AddOutline" />
             </button>
             <button
-              v-if="group.title && editingTagId !== group.id && group.id !== QUICK_BUTTON_EMPTY_GROUP_ID"
+              v-if="isGroupFocused(group.id) && group.title && editingTagId !== group.id && group.id !== QUICK_BUTTON_EMPTY_GROUP_ID"
               type="button"
               class="quick-tag-focus-button icon-button"
-              :data-testid="isGroupFocused(group.id) ? 'quick-tag-exit-focus' : 'quick-tag-focus-button'"
-              :aria-label="isGroupFocused(group.id) ? uiText.common.exitFullscreen : uiText.common.fullscreen"
-              :title="isGroupFocused(group.id) ? uiText.common.exitFullscreen : uiText.common.fullscreen"
+              data-testid="quick-tag-exit-focus"
+              :aria-label="uiText.common.exitFullscreen"
+              :title="uiText.common.exitFullscreen"
               @mousedown.prevent
-              @click.stop="toggleGroupFocus(group.id)"
+              @click.stop="exitGroupFocus()"
               @dblclick.stop
             >
-              <NIcon :component="isGroupFocused(group.id) ? Minimize2 : Maximize2" />
+              <NIcon :component="Minimize2" />
             </button>
             <button
               v-if="group.title && editingTagId !== group.id"

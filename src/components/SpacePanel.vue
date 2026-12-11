@@ -581,9 +581,15 @@ const menuOptions = computed<DropdownOption[]>(() => {
 
   const targetSpace = menu.value ? getSpace(menu.value.spaceId) : undefined;
   const isFocusedTarget = Boolean(targetSpace && focusedSpaceId.value === targetSpace.id);
+  const isPoppedTarget = Boolean(targetSpace && isSpacePoppedOut(targetSpace.id));
   return [
     { label: uiText.value.common.rename, key: "edit", icon: renderIcon(CreateOutline) },
     buildCardColorMenuOption(targetSpace?.backgroundColor, uiText.value),
+    ...(pipSupported ? [{
+      label: isPoppedTarget ? uiText.value.space.returnFromPopOut : uiText.value.space.popOut,
+      key: "toggle-pip",
+      icon: renderIcon(PictureInPicture2),
+    }] : []),
     {
       label: isFocusedTarget ? uiText.value.space.exitFocus : uiText.value.space.focus,
       key: isFocusedTarget ? "exit-focus" : "focus",
@@ -1083,6 +1089,10 @@ function handleMenuSelect(key: string): void {
     if (key === "guide" && current.anchor) emit("guide", "workspace", current.anchor, true);
     return;
   }
+  if (key === "toggle-pip") {
+    void toggleSpacePip(current.spaceId);
+    return;
+  }
   if (key === "focus") {
     enterFocus(current.spaceId);
     return;
@@ -1462,17 +1472,6 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
                     @click="toggleSpacePip(space.id)"
                   >
                     <NIcon :component="PictureInPicture2" />
-                  </button>
-                  <button
-                    class="icon-button space-card-action-btn"
-                    type="button"
-                    data-testid="space-focus-button"
-                    :aria-label="uiText.space.focus"
-                    :title="uiText.space.focus"
-                    @mousedown.prevent
-                    @click="enterFocus(space.id)"
-                  >
-                    <NIcon :component="Maximize2" />
                   </button>
                   <button
                     class="icon-button space-card-action-btn"
