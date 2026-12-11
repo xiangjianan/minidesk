@@ -282,6 +282,7 @@ describe("SpacePanel", () => {
       const enterBackdrop = animateCalls.find((c) => c.el.classList.contains("space-cards-stage"));
       const enterTitle = animateCalls.find((c) => c.el.classList.contains("space-card-title-group"));
       const enterChevron = animateCalls.find((c) => c.el.classList.contains("space-collapse-button"));
+      const enterExitBtn = animateCalls.find((c) => c.el.dataset.testid === "space-exit-focus");
 
       expect(enterCard?.options).toEqual({ duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
       expect(enterCard?.keyframes).toEqual([
@@ -300,6 +301,10 @@ describe("SpacePanel", () => {
         { opacity: 1, transform: "scale(1)" },
         { opacity: 0, transform: "scale(0.85)" },
       ]);
+      expect(enterExitBtn?.keyframes).toEqual([
+        { opacity: 0, transform: "scale(0.82)" },
+        { opacity: 1, transform: "scale(1)" },
+      ]);
 
       enterCard?.onfinish?.();
       await wrapper.vm.$nextTick();
@@ -316,6 +321,7 @@ describe("SpacePanel", () => {
       const exitStage = animateCalls.find((c) => c.el.classList.contains("space-cards-stage"));
       const exitTitle = animateCalls.find((c) => c.el.classList.contains("space-card-title-group"));
       const exitChevron = animateCalls.find((c) => c.el.classList.contains("space-collapse-button"));
+      const exitFocusBtn = animateCalls.find((c) => c.el.dataset.testid === "space-exit-focus");
       const liveCardB = wrapper.findAll(".space-card").find((c) => c.attributes("data-space-card-id") === "b")?.element as HTMLElement;
 
       expect(liveCardB.style.visibility).toBe("hidden");
@@ -325,6 +331,7 @@ describe("SpacePanel", () => {
       expect(exitStage?.keyframes).toEqual([...enterBackdrop!.keyframes].reverse());
       expect(exitTitle?.keyframes).toEqual([...enterTitle!.keyframes].reverse());
       expect(exitChevron?.keyframes).toEqual([...enterChevron!.keyframes].reverse());
+      expect(exitFocusBtn?.keyframes).toEqual([...enterExitBtn!.keyframes].reverse());
 
       exitCard?.onfinish?.();
       await wrapper.vm.$nextTick();
@@ -1007,10 +1014,13 @@ describe("SpacePanel Document Picture-in-Picture", () => {
       expect(cards[1].find("textarea").exists()).toBe(true);
       expect(cards[1].find('[data-testid="space-pip-placeholder"]').exists()).toBe(false);
 
-      // Floating window renders card A's editor and syncs edits back to SpacePanel
+      // Floating window renders card A's editor without a copy-all button and syncs edits back to SpacePanel
       const pipShell = pip.doc.querySelector<HTMLElement>('[data-space-pip-id="a"]');
       expect(pipShell).not.toBeNull();
       expect(pipShell?.classList.contains("has-card-color")).toBe(true);
+      const pipActions = Array.from(pip.doc.querySelectorAll<HTMLButtonElement>(".space-pip-head .space-card-actions > button"))
+        .map((btn) => btn.dataset.testid);
+      expect(pipActions).toEqual(["space-pip-paste-button", "space-pip-return-button"]);
       const pipTextarea = pip.doc.querySelector<HTMLTextAreaElement>("textarea");
       expect(pipTextarea?.value).toBe("npm test");
 

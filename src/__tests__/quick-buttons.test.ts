@@ -2312,6 +2312,11 @@ describe("QuickButtons 跨空间移动", () => {
         const focused = this.closest(".quick-tag-group")?.classList.contains("is-group-focused");
         return focused ? rect(10, 48, 380, 42) : rect(10, 240, 380, 42);
       }
+      if (this.classList.contains("quick-tag-add-button") && this.closest('.quick-tag-group[data-tag-id="g2"]')) {
+        const focused = this.closest(".quick-tag-group")?.classList.contains("is-group-focused");
+        // In fullscreen, exit-focus sits to the right of add, shifting add 30px left.
+        return focused ? rect(260, 54, 30, 30) : rect(290, 246, 30, 30);
+      }
       return origGetRect.call(this);
     });
 
@@ -2322,11 +2327,21 @@ describe("QuickButtons 跨空间移动", () => {
 
       const enterCard = animateCalls.find((c) => c.el.classList.contains("quick-tag-group"));
       const enterBackdrop = animateCalls.find((c) => c.el.classList.contains("quick-buttons-scrollbar"));
+      const enterAddBtn = animateCalls.find((c) => c.el.classList.contains("quick-tag-add-button"));
+      const enterExitBtn = animateCalls.find((c) => c.el.classList.contains("quick-tag-focus-button"));
       expect(enterBackdrop?.el.dataset.focusMorphOverlay).toBe("backdrop");
       expect(enterCard?.options).toEqual({ duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
       expect(enterCard?.keyframes).toEqual([
         { transform: "translate(0px, 192px)", clipPath: "inset(0px 0px 496px 0px round var(--desk-card-radius, 14px))" },
         { transform: "translate(0px, 0px)", clipPath: "inset(0px 0px 0px 0px round var(--desk-card-radius, 14px))" },
+      ]);
+      expect(enterAddBtn?.keyframes).toEqual([
+        { transform: "translateX(30px)" },
+        { transform: "translateX(0px)" },
+      ]);
+      expect(enterExitBtn?.keyframes).toEqual([
+        { opacity: 0, transform: "scale(0.82)" },
+        { opacity: 1, transform: "scale(1)" },
       ]);
       expect(enterCard?.el.classList.contains("quick-tag-group-move")).toBe(false);
       enterCard?.onfinish?.();
@@ -2338,9 +2353,19 @@ describe("QuickButtons 跨空间移动", () => {
 
       const exitCard = animateCalls.find((c) => c.el.classList.contains("quick-tag-group"));
       const exitStage = animateCalls.find((c) => c.el.classList.contains("quick-buttons-scrollbar"));
+      const exitAddBtn = animateCalls.find((c) => c.el.classList.contains("quick-tag-add-button"));
+      const exitFocusBtn = animateCalls.find((c) => c.el.classList.contains("quick-tag-focus-button"));
       expect(exitCard?.el.dataset.focusMorphOverlay).toBe("focus");
       expect(exitCard?.keyframes).toEqual([...enterCard!.keyframes].reverse());
       expect(exitStage?.keyframes).toEqual([...enterBackdrop!.keyframes].reverse());
+      expect(exitAddBtn?.keyframes).toEqual([
+        { transform: "translateX(0px)" },
+        { transform: "translateX(30px)" },
+      ]);
+      expect(exitFocusBtn?.keyframes).toEqual([
+        { opacity: 1, transform: "scale(1)" },
+        { opacity: 0, transform: "scale(0.82)" },
+      ]);
       exitCard?.onfinish?.();
     } finally {
       HTMLElement.prototype.animate = origAnimate;

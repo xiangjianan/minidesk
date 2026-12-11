@@ -128,3 +128,21 @@ export function preventNativeContextMenu(event: Event): void {
   }
   event.preventDefault();
 }
+
+/** Clamp a floating menu anchor so the menu stays fully inside the target window viewport. */
+export function clampMenuPositionToViewport(
+  x: number,
+  y: number,
+  menuWidth: number,
+  menuHeight: number,
+  viewportWidth: number,
+  viewportHeight: number,
+  margin = 8,
+): { x: number; y: number } {
+  const maxX = Math.max(margin, viewportWidth - menuWidth - margin);
+  const maxY = Math.max(margin, viewportHeight - menuHeight - margin);
+  return {
+    x: Math.round(Math.max(margin, Math.min(x, maxX))),
+    y: Math.round(Math.max(margin, Math.min(y, maxY))),
+  };
+}

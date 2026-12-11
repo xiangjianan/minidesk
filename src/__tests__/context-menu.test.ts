@@ -1,8 +1,12 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
-import { defineComponent, h } from "vue";
+import { defineComponent, h, nextTick } from "vue";
 import ContextMenu from "../components/ContextMenu.vue";
-import { organizeContextMenu, createExclusiveContextMenu } from "../utils/contextMenu";
+import {
+  clampMenuPositionToViewport,
+  createExclusiveContextMenu,
+  organizeContextMenu,
+} from "../utils/contextMenu";
 
 function eventAt(timeStamp: number): Event {
   return { timeStamp } as Event;
@@ -138,5 +142,85 @@ describe("ContextMenu teleport target", () => {
     });
     expect(receivedTo).toBe(customTarget);
     wrapperWithTo.unmount();
+  });
+
+  it("clamps menu positions within a small PiP viewport and closes on clicks outside inside the PiP document", async () => {
+    expect(clampMenuPositionToViewport(360, 440, 160, 200, 380, 460, 8)).toEqual({ x: 212, y: 252 });
+    expect(clampMenuPositionToViewport(-10, -20, 160, 200, 380, 460, 8)).toEqual({ x: 8, y: 8 });
+    expect(clampMenuPositionToViewport(100, 100, 500, 600, 380, 460, 8)).toEqual({ x: 8, y: 8 });
+
+    const pipDoc = document.implementation.createHTMLDocument("pip");
+    const winListeners = new Map<string, Set<EventListener>>();
+    const pipWin = {
+      innerWidth: 380,
+      innerHeight: 460,
+      requestAnimationFrame: (cb: FrameRequestCallback) => {
+        cb(0);
+        return 1;
+      },
+      cancelAnimationFrame: vi.fn(),
+      addEventListener(type: string, listener: EventListener) {
+        let bucket = winListeners.get(type);
+        if (!bucket) {
+          bucket = new Set();
+          winListeners.set(type, bucket);
+        }
+        bucket.add(listener);
+      },
+      removeEventListener(type: string, listener: EventListener) {
+        winListeners.get(type)?.delete(listener);
+      },
+      dispatchEvent(event: Event) {
+        for (const listener of Array.from(winListeners.get(event.type) ?? [])) listener(event);
+        return true;
+      },
+    };
+    Object.defineProperty(pipDoc, "defaultView", { value: pipWin, configurable: true });
+
+    const menuEl = pipDoc.createElement("div");
+    menuEl.className = "n-dropdown-menu";
+    menuEl.getBoundingClientRect = () => ({ left: 0, top: 0, right: 160, bottom: 200, width: 160, height: 200, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
+    pipDoc.body.appendChild(menuEl);
+
+    const blankEl = pipDoc.createElement("div");
+    pipDoc.body.appendChild(blankEl);
+
+    let lastCoords = { x: -1, y: -1 };
+    const dropdownProbe = defineComponent({
+      name: "NDropdown",
+      props: { x: Number, y: Number, to: { type: [String, Object], default: undefined } },
+      setup(props, { slots }) {
+        return () => {
+          lastCoords = { x: props.x ?? -1, y: props.y ?? -1 };
+          return h("div", slots.default?.());
+        };
+      },
+    });
+
+    const wrapper = mount(ContextMenu, {
+      props: { x: 360, y: 440, options: [{ key: "copy", label: "复制" }], to: pipDoc.body },
+      global: { stubs: { Dropdown: dropdownProbe, NDropdown: dropdownProbe } },
+    });
+    await nextTick();
+    await nextTick();
+
+    // Clamped inside the 380x460 PiP window with 8px margin.
+    expect(lastCoords).toEqual({ x: 212, y: 252 });
+
+    // Clicking inside the menu itself does NOT trigger clickoutside.
+    menuEl.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    expect(wrapper.emitted("clickoutside")).toBeUndefined();
+
+    // Clicking blank area in the PiP document closes the menu.
+    blankEl.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    expect(wrapper.emitted("clickoutside")).toHaveLength(1);
+
+    // Pressing Escape or blurring the PiP window also closes the menu.
+    pipDoc.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(wrapper.emitted("clickoutside")).toHaveLength(2);
+    pipWin.dispatchEvent(new Event("blur"));
+    expect(wrapper.emitted("clickoutside")).toHaveLength(3);
+
+    wrapper.unmount();
   });
 });

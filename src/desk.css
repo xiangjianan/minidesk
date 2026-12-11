@@ -3263,6 +3263,12 @@ html[data-theme="dark"] .workbench-shell .space-pip-shell.has-card-color > .spac
   content: none;
 }
 
+body.pip-body .n-dropdown-menu {
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .workbench-shell .space-focus-switch-enter-active {
     transition: none;

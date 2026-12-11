@@ -243,7 +243,8 @@ const groupFocusMorph = createGroupFocusMorph({
   titleSelector: ".image-group-title",
   dotSelector: ".image-group-color-dot",
   chevronSelector: ".image-group-collapse-button",
-  actionsSelectors: [".image-group-count", ".image-group-focus-button", ".image-group-paste-button", ".image-group-menu-button"],
+  exitFocusSelector: ".image-group-focus-button",
+  actionsSelectors: [".image-group-count", ".image-group-paste-button", ".image-group-menu-button"],
 });
 
 function isGroupFocused(groupId: string): boolean {

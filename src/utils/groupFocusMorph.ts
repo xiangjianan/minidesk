@@ -11,6 +11,7 @@ export interface GroupFocusMorphConfig {
   titleSelector: string;
   dotSelector: string;
   chevronSelector: string;
+  exitFocusSelector?: string;
   actionsSelectors: string[];
   scrollSyncSelector?: string;
 }
@@ -168,7 +169,26 @@ export function createGroupFocusMorph(config: GroupFocusMorphConfig) {
       const cardRight = cardMetrics.actionOffsetsRight.get(selector);
       const focusRight = focusMetrics.actionOffsetsRight.get(selector);
       if (cardRight !== undefined && focusRight !== undefined) {
-        animateShiftX(selector, cardRight - focusRight);
+        const deltaX = cardRight - focusRight;
+        if (Math.abs(deltaX) > 0.5) {
+          const el = head.querySelector<HTMLElement>(selector);
+          if (el && typeof el.animate === "function") {
+            const frames = direction === "enter"
+              ? [{ transform: `translateX(${deltaX}px)` }, { transform: "translateX(0px)" }]
+              : [{ transform: "translateX(0px)" }, { transform: `translateX(${deltaX}px)` }];
+            trackAnimation(el.animate(frames, { ...options, fill: "forwards" }));
+          }
+        }
+      }
+    }
+
+    if (config.exitFocusSelector) {
+      const exitBtn = head.querySelector<HTMLElement>(config.exitFocusSelector);
+      if (exitBtn && typeof exitBtn.animate === "function") {
+        const exitFrames = direction === "enter"
+          ? [{ opacity: 0, transform: "scale(0.82)" }, { opacity: 1, transform: "scale(1)" }]
+          : [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(0.82)" }];
+        trackAnimation(exitBtn.animate(exitFrames, { ...options, fill: "both" }));
       }
     }
 

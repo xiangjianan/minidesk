@@ -206,7 +206,8 @@ const groupFocusMorph = createGroupFocusMorph({
   titleSelector: ".quick-tag-title",
   dotSelector: ".quick-tag-color-dot",
   chevronSelector: ".quick-tag-collapse-button",
-  actionsSelectors: [".quick-tag-count", ".quick-tag-focus-button", ".quick-tag-add-button", ".desk-paste-button", ".quick-tag-menu-button"],
+  exitFocusSelector: ".quick-tag-focus-button",
+  actionsSelectors: [".quick-tag-count", ".quick-tag-add-button", ".desk-paste-button", ".quick-tag-menu-button"],
 });
 
 function isGroupFocused(groupId: string): boolean {

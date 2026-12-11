@@ -5914,6 +5914,10 @@ describe("完成提醒共用两秒倒计时", () => {
         const focused = this.closest(".todo-section")?.classList.contains("is-group-focused");
         return focused ? rect(22, 58, 180, 22) : rect(50, 250, 180, 22);
       }
+      if (this.classList.contains("todo-heading-add-button") && this.closest('.todo-section[data-list-id="second"]')) {
+        const focused = this.closest(".todo-section")?.classList.contains("is-group-focused");
+        return focused ? rect(260, 54, 30, 30) : rect(290, 246, 30, 30);
+      }
       if (this.classList.contains("todo-heading-actions") && this.closest('.todo-section[data-list-id="second"]')) {
         const focused = this.closest(".todo-section")?.classList.contains("is-group-focused");
         return focused ? rect(240, 54, 142, 30) : rect(240, 246, 142, 30);
@@ -5941,9 +5945,13 @@ describe("完成提醒共用两秒倒计时", () => {
       const enterBackdrop = animateCalls.find((c) => c.el.classList.contains("todo-content-scroll"));
       const enterTitle = animateCalls.find((c) => c.el.tagName === "H3");
       const enterChevron = animateCalls.find((c) => c.el.classList.contains("todo-collapse-button"));
+      const enterAddBtn = animateCalls.find((c) => c.el.classList.contains("todo-heading-add-button"));
+      const enterExitBtn = animateCalls.find((c) => c.el.classList.contains("todo-heading-focus-button"));
       expect(enterBackdrop?.el.dataset.focusMorphOverlay).toBe("backdrop");
       expect(enterCard?.options).toEqual({ duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
       expect(enterTitle?.keyframes).toEqual([{ transform: "translateX(28px)" }, { transform: "translateX(0px)" }]);
+      expect(enterAddBtn?.keyframes).toEqual([{ transform: "translateX(30px)" }, { transform: "translateX(0px)" }]);
+      expect(enterExitBtn?.keyframes).toEqual([{ opacity: 0, transform: "scale(0.82)" }, { opacity: 1, transform: "scale(1)" }]);
       enterCard?.onfinish?.();
       await nextTick();
       expect(second.find(".todo-collapse-button").exists()).toBe(false);
@@ -5959,11 +5967,15 @@ describe("完成提醒共用两秒倒计时", () => {
       const exitStage = animateCalls.find((c) => c.el.classList.contains("todo-content-scroll"));
       const exitTitle = animateCalls.find((c) => c.el.tagName === "H3");
       const exitChevron = animateCalls.find((c) => c.el.classList.contains("todo-collapse-button"));
+      const exitAddBtn = animateCalls.find((c) => c.el.classList.contains("todo-heading-add-button"));
+      const exitFocusBtn = animateCalls.find((c) => c.el.classList.contains("todo-heading-focus-button"));
       expect(exitCard?.el.dataset.focusMorphOverlay).toBe("focus");
       expect(exitCard?.keyframes).toEqual([...enterCard!.keyframes].reverse());
       expect(exitStage?.keyframes).toEqual([...enterBackdrop!.keyframes].reverse());
       expect(exitTitle?.keyframes).toEqual([...enterTitle!.keyframes].reverse());
       expect(exitChevron?.keyframes).toEqual([...enterChevron!.keyframes].reverse());
+      expect(exitAddBtn?.keyframes).toEqual([...enterAddBtn!.keyframes].reverse());
+      expect(exitFocusBtn?.keyframes).toEqual([...enterExitBtn!.keyframes].reverse());
       exitCard?.onfinish?.();
       await nextTick();
 

@@ -697,7 +697,8 @@ const listFocusMorph = createGroupFocusMorph({
   titleSelector: "h3",
   dotSelector: ".todo-color-dot",
   chevronSelector: ".todo-collapse-button",
-  actionsSelectors: [".todo-heading-actions"],
+  exitFocusSelector: ".todo-heading-focus-button",
+  actionsSelectors: [".todo-count", ".todo-heading-add-button", ".desk-paste-button", ".todo-section-menu-button"],
 });
 
 function isListFullscreen(listId: TodoListId): boolean {

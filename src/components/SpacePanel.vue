@@ -120,11 +120,18 @@ const focusMorphAnimations = new Set<Animation>();
 const focusMorphCleanups = new Set<() => void>();
 const savedColumnScrollTops = new Map<number, number>();
 
+const SPACE_HEADER_ACTION_SELECTORS = [
+  '[data-testid="space-pip-button"]',
+  '[data-testid="space-card-paste-button"]',
+  '[data-testid="space-card-menu-button"]',
+] as const;
+
 interface HeaderMorphMetrics {
   headRect: DOMRect;
   titleOffsetX: number | null;
   dotOffsetX: number | null;
   actionsOffsetRight: number | null;
+  actionOffsetsRight: Map<string, number>;
   chevron: HTMLElement | null;
   chevronRect: DOMRect | null;
 }
@@ -196,6 +203,13 @@ function captureHeaderMorphMetrics(container: HTMLElement, containerRect: DOMRec
   const titleRect = container.querySelector<HTMLElement>(".space-card-title-group")?.getBoundingClientRect();
   const dotRect = container.querySelector<HTMLElement>(".space-card-dot")?.getBoundingClientRect();
   const actionsRect = container.querySelector<HTMLElement>(".space-card-actions")?.getBoundingClientRect();
+  const actionOffsetsRight = new Map<string, number>();
+  for (const selector of SPACE_HEADER_ACTION_SELECTORS) {
+    const actionRect = head?.querySelector<HTMLElement>(selector)?.getBoundingClientRect();
+    if (actionRect && actionRect.width > 0) {
+      actionOffsetsRight.set(selector, actionRect.right - headRect.left);
+    }
+  }
   const chevron = container.querySelector<HTMLElement>(".space-collapse-button");
   const chevronRect = chevron?.getBoundingClientRect() ?? null;
   return {
@@ -203,6 +217,7 @@ function captureHeaderMorphMetrics(container: HTMLElement, containerRect: DOMRec
     titleOffsetX: titleRect && titleRect.width > 0 ? titleRect.left - headRect.left : null,
     dotOffsetX: dotRect && dotRect.width > 0 ? dotRect.left - headRect.left : null,
     actionsOffsetRight: actionsRect && actionsRect.width > 0 ? actionsRect.right - headRect.left : null,
+    actionOffsetsRight,
     chevron,
     chevronRect: chevronRect && chevronRect.width > 0 ? chevronRect : null,
   };
@@ -251,12 +266,40 @@ function animateHeaderMorph(
       ? cardMetrics.dotOffsetX - focusMetrics.dotOffsetX
       : null,
   );
+  const actionsDeltaX = cardMetrics.actionsOffsetRight !== null && focusMetrics.actionsOffsetRight !== null
+    ? cardMetrics.actionsOffsetRight - focusMetrics.actionsOffsetRight
+    : 0;
   animateShiftX(
     ".space-card-actions",
     cardMetrics.actionsOffsetRight !== null && focusMetrics.actionsOffsetRight !== null
-      ? cardMetrics.actionsOffsetRight - focusMetrics.actionsOffsetRight
+      ? actionsDeltaX
       : null,
   );
+
+  for (const selector of SPACE_HEADER_ACTION_SELECTORS) {
+    const cardRight = cardMetrics.actionOffsetsRight.get(selector);
+    const focusRight = focusMetrics.actionOffsetsRight.get(selector);
+    if (cardRight !== undefined && focusRight !== undefined) {
+      const relDeltaX = (cardRight - focusRight) - actionsDeltaX;
+      if (Math.abs(relDeltaX) > 0.5) {
+        const el = head.querySelector<HTMLElement>(selector);
+        if (el && typeof el.animate === "function") {
+          const frames = direction === "enter"
+            ? [{ transform: `translateX(${relDeltaX}px)` }, { transform: "translateX(0px)" }]
+            : [{ transform: "translateX(0px)" }, { transform: `translateX(${relDeltaX}px)` }];
+          trackMorphAnimation(el.animate(frames, { ...options, fill: "forwards" }));
+        }
+      }
+    }
+  }
+
+  const exitFocusBtn = head.querySelector<HTMLElement>('[data-testid="space-exit-focus"]');
+  if (exitFocusBtn && typeof exitFocusBtn.animate === "function") {
+    const exitFrames = direction === "enter"
+      ? [{ opacity: 0, transform: "scale(0.82)" }, { opacity: 1, transform: "scale(1)" }]
+      : [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(0.82)" }];
+    trackMorphAnimation(exitFocusBtn.animate(exitFrames, { ...options, fill: "both" }));
+  }
 
   if (cardMetrics.chevron && cardMetrics.chevronRect) {
     const chevronClone = cardMetrics.chevron.cloneNode(true) as HTMLElement;
@@ -634,15 +677,11 @@ async function runPasteOnSpace(spaceId: string, mode: "paste" | "smart-paste"): 
   }
 }
 
-async function copySpaceContent(spaceId: string, targetWindow?: Window): Promise<void> {
+async function copySpaceContent(spaceId: string): Promise<void> {
   const space = getSpace(spaceId);
   if (!space) return;
   const { text } = editorStateFromLines(space.lines);
-  await copyTextToClipboard(text, undefined, targetWindow);
-}
-
-async function copyPipSpaceContent(spaceId: string): Promise<void> {
-  await copySpaceContent(spaceId, pipSession?.window);
+  await copyTextToClipboard(text);
 }
 
 function closeSpacePip(options: { focusReturned?: boolean } = {}): void {
@@ -1604,17 +1643,6 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
               @click="runPasteOnSpace(pipSpace.id, 'paste')"
             >
               <NIcon :component="ClipboardOutline" />
-            </button>
-            <button
-              class="icon-button space-card-action-btn"
-              type="button"
-              data-testid="space-pip-copy-button"
-              :aria-label="uiText.space.copy"
-              :title="uiText.space.copy"
-              @mousedown.prevent
-              @click="copyPipSpaceContent(pipSpace.id)"
-            >
-              <NIcon :component="CopyOutline" />
             </button>
             <button
               class="icon-button space-card-action-btn is-pip-active"
