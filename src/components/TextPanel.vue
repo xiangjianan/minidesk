@@ -108,12 +108,24 @@ const mirrorSegments = computed(() => {
 const hasTrailingLineBreak = computed(() => text.value.endsWith("\n"));
 const focused = ref(false);
 const windowHasEditorFocus = ref(true);
+const portalTarget = ref<string | HTMLElement>("body");
+let mountedOwnerDoc: Document = document;
+let mountedOwnerWin: Window = window;
+
+function getOwnerDocument(): Document {
+  return textareaRef.value?.ownerDocument ?? mountedOwnerDoc;
+}
+
+function getOwnerWindow(): Window {
+  return getOwnerDocument().defaultView ?? mountedOwnerWin;
+}
+
 function handleWindowBlur(): void {
   windowHasEditorFocus.value = false;
   // Chromium may retain the textarea as activeElement when focus moves to the
   // browser chrome, then paint a stationary caret on return. Release that stale
   // focus so only a new editor focus can show the caret again.
-  if (document.activeElement === textareaRef.value) textareaRef.value?.blur();
+  if (getOwnerDocument().activeElement === textareaRef.value) textareaRef.value?.blur();
 }
 const editing = ref(false);
 const titleRef = ref<{ openMenuAt: (x: number, y: number, event?: Event) => void } | null>(null);
@@ -184,21 +196,24 @@ function handleTextDragEnd(): void {
 
 function syncActiveSelection(): void {
   const textarea = textareaRef.value;
-  if (textarea && document.activeElement === textarea) syncVisibleSelection(textarea);
+  if (textarea && getOwnerDocument().activeElement === textarea) syncVisibleSelection(textarea);
 }
 
 onMounted(() => {
+  mountedOwnerDoc = textareaRef.value?.ownerDocument ?? document;
+  mountedOwnerWin = mountedOwnerDoc.defaultView ?? window;
+  portalTarget.value = mountedOwnerDoc !== document && mountedOwnerDoc.body ? mountedOwnerDoc.body : "body";
   exclusiveMenu.mount();
-  document.addEventListener("selectionchange", syncActiveSelection);
-  window.addEventListener("blur", handleWindowBlur);
+  mountedOwnerDoc.addEventListener("selectionchange", syncActiveSelection);
+  mountedOwnerWin.addEventListener("blur", handleWindowBlur);
 });
 onUnmounted(() => {
   if (pasteScrollFrame) cancelAnimationFrame(pasteScrollFrame);
   cancelToolbarMenuClose();
   isUnmounted = true;
   clearTextDragPreview();
-  document.removeEventListener("selectionchange", syncActiveSelection);
-  window.removeEventListener("blur", handleWindowBlur);
+  mountedOwnerDoc.removeEventListener("selectionchange", syncActiveSelection);
+  mountedOwnerWin.removeEventListener("blur", handleWindowBlur);
   exclusiveMenu.unmount();
 });
 
@@ -481,7 +496,7 @@ function handleKeydown(event: KeyboardEvent): void {
  * 需要滚动时滚动 textarea 并同步镜像层。
  */
 function revealCaretInTextarea(textarea: HTMLTextAreaElement): void {
-  const style = window.getComputedStyle(textarea);
+  const style = getOwnerWindow().getComputedStyle(textarea);
   const fontSize = parseFloat(style.fontSize) || 16;
   const lineHeight = parseFloat(style.lineHeight) || fontSize * 1.2;
   const paddingTop = parseFloat(style.paddingTop) || 0;
@@ -625,8 +640,9 @@ function caretShiftFromRect(
 /** 在镜像层文本节点上按全文偏移建 Range（镜像渲染同一全文，按标记边界分段）；
  *  偏移越界（渲染滞后/尾垫差异）返回 null。 */
 function buildMirrorRange(mirror: HTMLElement, start: number, end: number): Range | null {
-  const range = document.createRange();
-  const walker = document.createTreeWalker(mirror, NodeFilter.SHOW_TEXT);
+  const ownerDoc = mirror.ownerDocument ?? getOwnerDocument();
+  const range = ownerDoc.createRange();
+  const walker = ownerDoc.createTreeWalker(mirror, NodeFilter.SHOW_TEXT);
   let consumed = 0;
   let anchor: { node: Text; offset: number } | null = null;
   let head: { node: Text; offset: number } | null = null;
@@ -688,7 +704,7 @@ function handleDragLeaveClear(): void {
 
 function getTextOffsetAtPoint(textarea: HTMLTextAreaElement, clientX: number, clientY: number): number {
   const rect = textarea.getBoundingClientRect();
-  const style = window.getComputedStyle(textarea);
+  const style = getOwnerWindow().getComputedStyle(textarea);
   const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2;
   const paddingTop = parseFloat(style.paddingTop) || 0;
   const paddingLeft = parseFloat(style.paddingLeft) || 0;
@@ -697,7 +713,7 @@ function getTextOffsetAtPoint(textarea: HTMLTextAreaElement, clientX: number, cl
   const lines = textarea.value.split("\n");
   const lineIndex = Math.max(0, Math.min(Math.floor(y / lineHeight), lines.length - 1));
 
-  const canvas = document.createElement("canvas");
+  const canvas = getOwnerDocument().createElement("canvas");
   const ctx = canvas.getContext("2d");
   if (!ctx) return textarea.value.length;
   ctx.font = `${style.fontSize} ${style.fontFamily}`;
@@ -957,7 +973,7 @@ function unlockTextareaForMobileKeyboard(textarea: HTMLTextAreaElement, caret: n
   textarea.inputMode = "text";
   textarea.setAttribute("inputmode", "text");
   if (keyboardFocus) {
-    if (document.activeElement === textarea) textarea.blur();
+    if (getOwnerDocument().activeElement === textarea) textarea.blur();
     textarea.focus();
   } else {
     textarea.focus({ preventScroll: true });
@@ -967,12 +983,12 @@ function unlockTextareaForMobileKeyboard(textarea: HTMLTextAreaElement, caret: n
 
 function updateSelectionToolbar(): void {
   const textarea = textareaRef.value;
-  if (!textarea || (menu.value && !toolbarMenuKind.value) || document.activeElement !== textarea || !hasSelection(textarea)) {
+  if (!textarea || (menu.value && !toolbarMenuKind.value) || getOwnerDocument().activeElement !== textarea || !hasSelection(textarea)) {
     selectionToolbar.value = null;
     return;
   }
   nextTick(() => {
-    if ((menu.value && !toolbarMenuKind.value) || document.activeElement !== textarea || !hasSelection(textarea)) {
+    if ((menu.value && !toolbarMenuKind.value) || getOwnerDocument().activeElement !== textarea || !hasSelection(textarea)) {
       selectionToolbar.value = null;
       return;
     }
@@ -980,7 +996,7 @@ function updateSelectionToolbar(): void {
     const rect = selected?.getBoundingClientRect();
     const frame = textarea.getBoundingClientRect();
     const y = rect && rect.height ? Math.max(frame.top, rect.top) : frame.top;
-    selectionToolbar.value = { x: Math.max(8, Math.min(window.innerWidth - 260, rect?.left || frame.left)), y: Math.max(8, y - 48) };
+    selectionToolbar.value = { x: Math.max(8, Math.min(getOwnerWindow().innerWidth - 260, rect?.left || frame.left)), y: Math.max(8, y - 48) };
   });
 }
 
@@ -1039,7 +1055,7 @@ function rememberSelection(event: Event): void {
   // 仅当 textarea 仍持焦点（用户正在拖选）才借此进入编辑态：浏览器在失焦后
   // 还会补发迟到的 select 事件，此时重夺焦点会让图片预览「打开即失焦」，
   // 空格打在复活的选区上把选中文字替换成一个空格。
-  if (hasSelection(textarea) && !editing.value && document.activeElement === textarea) {
+  if (hasSelection(textarea) && !editing.value && getOwnerDocument().activeElement === textarea) {
     startEditingFromTextarea(textarea);
     restoreSelection(textarea, getTextSelectionRange(textarea));
   }
@@ -1054,7 +1070,10 @@ function syncVisibleSelection(textarea: HTMLTextAreaElement): void {
 
 function openTextMenu(event: MouseEvent): void {
   selectionToolbar.value = null;
-  const target = event.target instanceof HTMLTextAreaElement ? event.target : undefined;
+  const rawTarget = event.target;
+  const target = rawTarget === textareaRef.value
+    ? (textareaRef.value ?? undefined)
+    : (rawTarget instanceof HTMLTextAreaElement ? rawTarget : undefined);
   if (!target && props.delegateBlankContextMenu) {
     event.preventDefault();
     event.stopPropagation();
@@ -1095,14 +1114,15 @@ function handleTextDragStart(event: DragEvent): void {
   event.dataTransfer.setData("text/plain", selectedText);
   clearTextDragPreview();
   if (event.dataTransfer.setDragImage) {
-    const preview = document.createElement("div");
+    const ownerDoc = getOwnerDocument();
+    const preview = ownerDoc.createElement("div");
     preview.className = "notebook-text-drag-preview";
     preview.textContent = selectedText;
     preview.setAttribute("aria-hidden", "true");
-    const style = window.getComputedStyle(target);
+    const style = getOwnerWindow().getComputedStyle(target);
     preview.style.font = style.font;
     preview.style.lineHeight = style.lineHeight;
-    document.body.appendChild(preview);
+    ownerDoc.body.appendChild(preview);
     textDragPreview = preview;
     event.dataTransfer.setDragImage(preview, 12, 12);
   }
@@ -1119,7 +1139,7 @@ async function handleMenuSelect(key: string): Promise<void> {
     const baseline = target.value;
     const revision = editorRevision;
     const selected = baseline.slice(range.start, range.end);
-    if (!selected || !await copyTextToClipboard(selected, () => isUnmounted || editorRevision !== revision)) return;
+    if (!selected || !await copyTextToClipboard(selected, () => isUnmounted || editorRevision !== revision, getOwnerWindow())) return;
     if (isUnmounted || editorRevision !== revision || target.value !== baseline) return;
     target.setSelectionRange(range.start, range.end);
     deleteTextSelection(target);
@@ -1176,12 +1196,13 @@ function canCopyTextSelection(target: HTMLTextAreaElement): boolean {
 }
 
 function canPasteText(target: HTMLTextAreaElement): boolean {
-  return Boolean(target && navigator.clipboard?.readText);
+  const ownerClipboard = getOwnerWindow().navigator?.clipboard;
+  return Boolean(target && (ownerClipboard?.readText || navigator.clipboard?.readText));
 }
 
 async function copyTextSelection(target: HTMLTextAreaElement | HTMLInputElement): Promise<void> {
-  const range = target instanceof HTMLTextAreaElement
-    ? getTextSelectionRange(target)
+  const range = target.tagName === "TEXTAREA"
+    ? getTextSelectionRange(target as HTMLTextAreaElement)
     : { start: target.selectionStart ?? 0, end: target.selectionEnd ?? target.selectionStart ?? 0 };
   await copySelection(target, range);
 }
@@ -1203,7 +1224,7 @@ async function pasteTextFromClipboard(target: HTMLTextAreaElement, range = getTe
   if (!editing.value || target.readOnly) startEditingFromTextarea(target);
   const revision = editorRevision;
   target.setSelectionRange(range.start, range.end);
-  const probe = await probeClipboardForTextPaste();
+  const probe = await probeClipboardForTextPaste(getOwnerWindow());
   if (isUnmounted || editorRevision !== revision) return;
   if (probe.kind === "text") {
     target.setRangeText(probe.text, range.start, range.end, "end");
@@ -1525,7 +1546,7 @@ function restoreSelection(textarea: HTMLTextAreaElement, selection: { start: num
         @blur="handleBlur"
       />
     </div>
-    <Teleport to="body">
+    <Teleport :to="portalTarget">
       <div v-if="selectionToolbar" class="selection-toolbar" :style="{ left: `${selectionToolbar.x}px`, top: `${selectionToolbar.y}px` }" @mousedown.prevent @mouseenter="cancelToolbarMenuClose" @mouseleave="scheduleToolbarMenuClose">
         <button type="button" :aria-label="uiText.common.highlight" :title="uiText.common.highlight" @mouseenter="openToolbarMenu($event, 'highlight')" @click="openToolbarMenu($event, 'highlight')"><span class="selection-color-icon selection-background-icon" aria-hidden="true">A</span></button>
         <button type="button" :aria-label="uiText.common.textColor" :title="uiText.common.textColor" @mouseenter="openToolbarMenu($event, 'color')" @click="openToolbarMenu($event, 'color')"><span class="selection-color-icon selection-foreground-icon" aria-hidden="true">A</span></button>
@@ -1533,7 +1554,7 @@ function restoreSelection(textarea: HTMLTextAreaElement, selection: { start: num
         <button v-if="polish" type="button" :aria-label="uiText.common.smartPolish" :title="uiText.common.smartPolish" @mouseenter="closeColorMenu" @click="openToolbarMenu($event, 'polish')"><SparklesOutlineIcon class="selection-toolbar-icon" /><span>{{ uiText.common.smartPolish }}</span></button>
       </div>
     </Teleport>
-    <ContextMenu v-if="menu" :x="menu.x" :y="menu.y" :options="activeMenuOptions"
+    <ContextMenu v-if="menu" :x="menu.x" :y="menu.y" :options="activeMenuOptions" :to="portalTarget"
       :polish-labels="true"
       @mouseenter="cancelToolbarMenuClose" @mouseleave="scheduleToolbarMenuClose" @select="handleMenuSelect" @clickoutside="exclusiveMenu.handleClickOutside" />
   </section>

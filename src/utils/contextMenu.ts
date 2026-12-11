@@ -65,7 +65,8 @@ export function createExclusiveContextMenu(close: () => void, getAnchor?: () => 
       // Let a repeated toolbar click reach its toggle handler. Broad right-click
       // anchors (headings/panels) must still close when clicked elsewhere inside.
       const anchor = getAnchor?.();
-      if (event?.target instanceof Node && anchor?.matches("button") && anchor.contains(event.target)) return;
+      const target = event?.target;
+      if (target && typeof (target as Node).nodeType === "number" && anchor?.matches("button") && anchor.contains(target as Node)) return;
       if (suppressNextClickOutside) {
         suppressNextClickOutside = false;
         return;

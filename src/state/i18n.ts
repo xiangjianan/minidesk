@@ -900,6 +900,9 @@ export const UI_TEXT = {
       maxColumns: "最多展示列数",
       columnLimit: "{count} 列",
       copy: "复制全文",
+      popOut: "弹出悬浮窗",
+      returnFromPopOut: "收回悬浮窗",
+      floatingPlaceholder: "已在悬浮窗中打开，点击收回",
     },
     todo: {
       maxColumns: "最多展示列数",
@@ -1493,6 +1496,9 @@ export const UI_TEXT = {
       maxColumns: "Maximum columns",
       columnLimit: "{count} column(s)",
       copy: "Copy all",
+      popOut: "Pop out window",
+      returnFromPopOut: "Return to desk",
+      floatingPlaceholder: "Open in floating window · Click to return",
     },
     todo: {
       maxColumns: "Maximum columns",

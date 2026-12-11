@@ -2921,7 +2921,9 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color > .sp
 .workbench-shell .space-card:hover .space-card-actions,
 .workbench-shell .space-card .space-card-actions:has(:focus-visible),
 .workbench-shell .space-card.is-menu-selected .space-card-actions,
-.workbench-shell .space-focus-head .space-card-actions {
+.workbench-shell .space-card.is-pip-popped .space-card-actions,
+.workbench-shell .space-focus-head .space-card-actions,
+.workbench-shell .space-pip-head .space-card-actions {
   opacity: 1;
 }
 
@@ -3113,6 +3115,152 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color > .sp
 .workbench-shell .space-focus-head .space-card-actions {
   position: relative;
   z-index: 1;
+}
+
+/* Document Picture-in-Picture floating note & in-place return placeholder */
+.workbench-shell .space-card-action-btn.is-pip-active {
+  color: var(--primary);
+}
+
+.workbench-shell .space-card-body--pip {
+  min-height: 96px;
+}
+
+.workbench-shell .space-pip-placeholder {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 96px;
+  padding: 20px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.4;
+  text-align: center;
+  cursor: pointer;
+  border-radius: 0 0 var(--desk-card-radius) var(--desk-card-radius);
+  transition: background-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
+}
+
+.workbench-shell .space-pip-placeholder:hover,
+.workbench-shell .space-pip-placeholder:focus-visible {
+  background: var(--desk-row-hover);
+  color: var(--foreground);
+}
+
+.workbench-shell .space-pip-placeholder--focus {
+  min-height: 180px;
+  height: 100%;
+}
+
+.workbench-shell .space-pip-placeholder-icon {
+  flex-shrink: 0;
+  font-size: 15px;
+  opacity: 0.78;
+}
+
+.workbench-shell .space-pip-placeholder-text {
+  min-width: 0;
+}
+
+body.pip-body.workbench-shell {
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+}
+
+.pip-space-root {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.workbench-shell .space-pip-shell {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: rgba(255, 255, 255, 0.96);
+}
+
+html[data-theme="dark"] .workbench-shell .space-pip-shell {
+  background: rgba(30, 31, 38, 0.98);
+}
+
+.workbench-shell .space-pip-shell.has-card-color {
+  background: color-mix(in srgb, var(--space-card-color) 5%, rgba(255, 255, 255, 0.96));
+}
+
+html[data-theme="dark"] .workbench-shell .space-pip-shell.has-card-color {
+  background: color-mix(in srgb, var(--space-card-color) 7%, rgba(30, 31, 38, 0.98));
+}
+
+.workbench-shell .space-pip-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--desk-group-heading-height);
+  min-height: var(--desk-group-heading-height);
+  box-sizing: border-box;
+  padding: 4px 8px 4px 12px;
+  flex-shrink: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  background: rgba(243, 248, 255, 0.92);
+  border-bottom: 1px solid rgba(38, 61, 102, 0.06);
+  transition: background-color var(--motion-fast) var(--motion-ease);
+}
+
+html[data-theme="dark"] .workbench-shell .space-pip-head {
+  background: rgba(36, 38, 48, 0.94);
+  border-bottom-color: rgba(255, 255, 255, 0.06);
+}
+
+.workbench-shell .space-pip-shell.has-card-color > .space-pip-head {
+  background: color-mix(in srgb, var(--space-card-color) 10%, rgba(255, 255, 255, 0.92));
+  border-bottom-color: color-mix(in srgb, var(--space-card-color) 18%, rgba(38, 61, 102, 0.06));
+}
+
+html[data-theme="dark"] .workbench-shell .space-pip-shell.has-card-color > .space-pip-head {
+  background: color-mix(in srgb, var(--space-card-color) 13%, rgba(36, 38, 48, 0.94));
+  border-bottom-color: color-mix(in srgb, var(--space-card-color) 18%, rgba(255, 255, 255, 0.06));
+}
+
+.workbench-shell .space-pip-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.workbench-shell .space-pip-body > .space-text-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+.workbench-shell .space-pip-shell .space-text-panel::after {
+  content: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

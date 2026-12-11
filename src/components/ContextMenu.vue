@@ -4,7 +4,7 @@ import { NDropdown } from "naive-ui";
 import type { DropdownOption } from "naive-ui";
 import { createMenuAim, menuAimProps } from "../utils/menuAim";
 import { CONTEXT_MENU_Z_INDEX, organizeContextMenu, renderPolishMenuLabel } from "../utils/contextMenu";
-const props = defineProps<{ x: number; y: number; options: DropdownOption[]; polishLabels?: boolean }>();
+const props = defineProps<{ x: number; y: number; options: DropdownOption[]; polishLabels?: boolean; to?: string | HTMLElement | false }>();
 const emit = defineEmits<{ select: [key: string]; clickoutside: [event?: Event]; mouseenter: []; mouseleave: [] }>();
 const aim = createMenuAim();
 const { menuProps, nodeProps } = menuAimProps(aim);
@@ -15,7 +15,7 @@ const organizedOptions = computed(() => organizeContextMenu(props.options));
 </script>
 
 <template>
-  <NDropdown placement="bottom-start" trigger="manual" :show="true"
+  <NDropdown placement="bottom-start" trigger="manual" :show="true" :to="props.to"
     :x="x" :y="y" :z-index="CONTEXT_MENU_Z_INDEX" :options="organizedOptions"
     :render-label="polishLabels ? renderPolishMenuLabel : undefined"
     :menu-props="hoverMenuProps" :node-props="nodeProps"

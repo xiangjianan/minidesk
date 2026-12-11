@@ -895,3 +895,226 @@ describe("SpacePanel 跨空间移动", () => {
     wrapper.unmount();
   });
 });
+
+describe("SpacePanel Document Picture-in-Picture", () => {
+  type PipWindowMock = {
+    window: Window;
+    doc: Document;
+    dispatch: (type: string) => void;
+    closeSpy: ReturnType<typeof vi.fn>;
+    focusSpy: ReturnType<typeof vi.fn>;
+  };
+
+  function createPipMock(): PipWindowMock {
+    const doc = document.implementation.createHTMLDocument("");
+    const listeners = new Map<string, Set<EventListener>>();
+    let closed = false;
+    const dispatch = (type: string) => {
+      for (const listener of Array.from(listeners.get(type) ?? [])) {
+        listener(new Event(type));
+      }
+    };
+    const fakeWindow = {
+      document: doc,
+      get closed() {
+        return closed;
+      },
+      innerWidth: 400,
+      navigator: {
+        clipboard: {
+          readText: vi.fn().mockResolvedValue("悬浮粘贴"),
+          writeText: vi.fn().mockResolvedValue(undefined),
+        },
+      },
+      getComputedStyle: (el: Element) => window.getComputedStyle(el),
+      focus: vi.fn(),
+      close: vi.fn(() => {
+        if (closed) return;
+        closed = true;
+        dispatch("pagehide");
+      }),
+      addEventListener(type: string, listener: EventListener) {
+        let bucket = listeners.get(type);
+        if (!bucket) {
+          bucket = new Set();
+          listeners.set(type, bucket);
+        }
+        bucket.add(listener);
+      },
+      removeEventListener(type: string, listener: EventListener) {
+        listeners.get(type)?.delete(listener);
+      },
+    };
+    Object.defineProperty(doc, "defaultView", { value: fakeWindow, configurable: true });
+    return {
+      window: fakeWindow as unknown as Window,
+      doc,
+      dispatch,
+      closeSpy: fakeWindow.close,
+      focusSpy: fakeWindow.focus,
+    };
+  }
+
+  function installDocumentPip(requestWindow: ReturnType<typeof vi.fn>) {
+    const win = window as Window & {
+      documentPictureInPicture?: { window: Window | null; requestWindow: ReturnType<typeof vi.fn> };
+    };
+    const prev = win.documentPictureInPicture;
+    win.documentPictureInPicture = { window: null, requestWindow };
+    return () => {
+      if (prev === undefined) delete win.documentPictureInPicture;
+      else win.documentPictureInPicture = prev;
+    };
+  }
+
+  it("hides the pop-out button when the browser does not support Document Picture-in-Picture", () => {
+    const wrapper = mountSpacePanel([
+      { id: "a", title: "A", lines: [{ text: "hello", indent: 0 }], collapsed: false },
+    ]);
+    expect(wrapper.find('[data-testid="space-pip-button"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("pops out a single group from its top-right button, shows a clickable placeholder in place, syncs edits, and returns on click", async () => {
+    const pip = createPipMock();
+    const requestWindow = vi.fn().mockResolvedValue(pip.window);
+    const restorePip = installDocumentPip(requestWindow);
+    const wrapper = mountSpacePanel([
+      { id: "a", title: "常用命令", lines: [{ text: "npm test", indent: 0 }], collapsed: false, backgroundColor: "#22c55e" },
+      { id: "b", title: "随手记", lines: [{ text: "todo", indent: 0 }], collapsed: false },
+    ]);
+
+    try {
+      const cards = wrapper.findAll(".space-card");
+      const actions = cards[0].findAll(".space-card-actions > button").map((btn) => btn.attributes("data-testid"));
+      expect(actions).toEqual(["space-pip-button", "space-focus-button", "space-card-paste-button", "space-card-menu-button"]);
+
+      // Pop out card A
+      await cards[0].get('[data-testid="space-pip-button"]').trigger("click");
+      await flushPromises();
+
+      expect(requestWindow).toHaveBeenCalledTimes(1);
+      expect(cards[0].classes()).toContain("is-pip-popped");
+      expect(cards[0].find("textarea").exists()).toBe(false);
+      expect(cards[0].get('[data-testid="space-pip-placeholder"]').text()).toContain("已在悬浮窗中打开，点击收回");
+
+      // Card B remains untouched in place
+      expect(cards[1].find("textarea").exists()).toBe(true);
+      expect(cards[1].find('[data-testid="space-pip-placeholder"]').exists()).toBe(false);
+
+      // Floating window renders card A's editor and syncs edits back to SpacePanel
+      const pipShell = pip.doc.querySelector<HTMLElement>('[data-space-pip-id="a"]');
+      expect(pipShell).not.toBeNull();
+      expect(pipShell?.classList.contains("has-card-color")).toBe(true);
+      const pipTextarea = pip.doc.querySelector<HTMLTextAreaElement>("textarea");
+      expect(pipTextarea?.value).toBe("npm test");
+
+      pipTextarea!.value = "npm run build";
+      pipTextarea!.dispatchEvent(new Event("input", { bubbles: true }));
+      await flushPromises();
+      const latestUpdate = wrapper.emitted("update")?.at(-1);
+      expect(latestUpdate?.[0]).toBe("a");
+      expect((latestUpdate?.[1] as { text: string }[]).map((l) => l.text)).toEqual(["npm run build"]);
+
+      // Clicking the in-place placeholder closes the floating window and restores the card
+      await cards[0].get('[data-testid="space-pip-placeholder"]').trigger("click");
+      await flushPromises();
+
+      expect(pip.closeSpy).toHaveBeenCalledTimes(1);
+      expect(cards[0].classes()).not.toContain("is-pip-popped");
+      expect(cards[0].find('[data-testid="space-pip-placeholder"]').exists()).toBe(false);
+      expect(cards[0].find("textarea").exists()).toBe(true);
+    } finally {
+      wrapper.unmount();
+      restorePip();
+    }
+  });
+
+  it("reuses the open PiP window when popping out another group and restores automatically on external close or group removal", async () => {
+    const pip = createPipMock();
+    const requestWindow = vi.fn().mockResolvedValue(pip.window);
+    const restorePip = installDocumentPip(requestWindow);
+    const wrapper = mountSpacePanel(
+      [
+        { id: "a", title: "Group A", lines: [{ text: "Alpha", indent: 0 }], collapsed: false },
+        { id: "b", title: "Group B", lines: [{ text: "Beta", indent: 0 }], collapsed: true },
+      ],
+      "a",
+      { language: "en" },
+    );
+
+    try {
+      const cards = wrapper.findAll(".space-card");
+      await cards[0].get('[data-testid="space-pip-button"]').trigger("click");
+      await flushPromises();
+      expect(cards[0].get('[data-testid="space-pip-placeholder"]').text()).toContain("Open in floating window");
+
+      // Switch floating group to collapsed card B: reuses the existing PiP window
+      await cards[1].get('[data-testid="space-pip-button"]').trigger("click");
+      await flushPromises();
+      expect(requestWindow).toHaveBeenCalledTimes(1);
+      expect(pip.focusSpy).toHaveBeenCalledTimes(1);
+      expect(cards[0].find('[data-testid="space-pip-placeholder"]').exists()).toBe(false);
+      expect(cards[0].find("textarea").exists()).toBe(true);
+      expect(cards[1].classes()).toContain("is-pip-popped");
+      expect(cards[1].classes()).not.toContain("is-collapsed");
+      expect(cards[1].find('[data-testid="space-pip-placeholder"]').exists()).toBe(true);
+      expect(pip.doc.querySelector('[data-space-pip-id="b"]')).not.toBeNull();
+      expect(pip.doc.title).toBe("Group B");
+
+      // Closing the PiP window externally restores card B to its original collapsed state
+      pip.dispatch("pagehide");
+      await flushPromises();
+      expect(cards[1].classes()).not.toContain("is-pip-popped");
+      expect(cards[1].classes()).toContain("is-collapsed");
+      expect(cards[1].find('[data-testid="space-pip-placeholder"]').exists()).toBe(false);
+
+      // Re-open card A, then remove it from props.spaces (e.g. workspace switch / deletion)
+      const pip2 = createPipMock();
+      requestWindow.mockResolvedValueOnce(pip2.window);
+      await cards[0].get('[data-testid="space-pip-button"]').trigger("click");
+      await flushPromises();
+      expect(pip2.doc.querySelector('[data-space-pip-id="a"]')).not.toBeNull();
+
+      await wrapper.setProps({
+        spaces: [{ id: "b", title: "Group B", lines: [{ text: "Beta", indent: 0 }], collapsed: false }],
+        activeSpaceId: "b",
+      });
+      await flushPromises();
+      expect(pip2.closeSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      wrapper.unmount();
+      restorePip();
+    }
+  });
+
+  it("shows the pop-out button and clickable return placeholder in fullscreen focus mode", async () => {
+    const pip = createPipMock();
+    const requestWindow = vi.fn().mockResolvedValue(pip.window);
+    const restorePip = installDocumentPip(requestWindow);
+    const wrapper = mountSpacePanel([
+      { id: "a", title: "专注笔记", lines: [{ text: "内容", indent: 0 }], collapsed: false },
+    ]);
+
+    try {
+      await wrapper.get('[data-testid="space-focus-button"]').trigger("click");
+      await flushPromises();
+
+      await wrapper.get('.space-focus-head [data-testid="space-pip-button"]').trigger("click");
+      await flushPromises();
+
+      expect(wrapper.find(".space-focus-body textarea").exists()).toBe(false);
+      expect(wrapper.find('.space-focus-body [data-testid="space-pip-placeholder"]').exists()).toBe(true);
+      expect(pip.doc.querySelector('[data-space-pip-id="a"]')).not.toBeNull();
+
+      await wrapper.get('.space-focus-body [data-testid="space-pip-placeholder"]').trigger("click");
+      await flushPromises();
+
+      expect(pip.closeSpy).toHaveBeenCalledTimes(1);
+      expect(wrapper.find(".space-focus-body textarea").exists()).toBe(true);
+    } finally {
+      wrapper.unmount();
+      restorePip();
+    }
+  });
+});

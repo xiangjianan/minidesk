@@ -24,33 +24,47 @@ export function getSelectionRange(
   return { start: caret, end: caret };
 }
 
+function resolveClipboardWindow(target?: HTMLTextAreaElement | HTMLInputElement | null, targetWindow?: Window): Window {
+  return targetWindow ?? target?.ownerDocument?.defaultView ?? window;
+}
+
 /** Copy text via the async Clipboard API, falling back to a hidden textarea.
  *  `shouldAbort` runs after a failed async write: returning true skips the
  *  execCommand fallback (e.g. the caller's UI state changed meanwhile). */
-export async function copyTextToClipboard(text: string, shouldAbort: () => boolean = () => false): Promise<boolean> {
-  if (navigator.clipboard?.writeText) {
+export async function copyTextToClipboard(
+  text: string,
+  shouldAbort: () => boolean = () => false,
+  targetWindow?: Window,
+): Promise<boolean> {
+  const win = targetWindow ?? window;
+  const clipboards = win !== window && typeof win.navigator?.clipboard?.writeText === "function"
+    ? [win.navigator.clipboard, navigator.clipboard]
+    : [navigator.clipboard];
+  for (const clipboard of clipboards) {
+    if (typeof clipboard?.writeText !== "function") continue;
     try {
-      await navigator.clipboard.writeText(text);
+      await clipboard.writeText(text);
       return true;
     } catch {
-      // Fall back below when async clipboard access is denied.
+      // Fall back to next clipboard or execCommand when async clipboard access is denied.
     }
   }
   if (shouldAbort()) return false;
-  return copyTextWithBrowserCommand(text);
+  return copyTextWithBrowserCommand(text, win);
 }
 
 /** Legacy synchronous copy through an off-screen textarea (execCommand). */
-export function copyTextWithBrowserCommand(text: string): boolean {
-  const textarea = document.createElement("textarea");
+export function copyTextWithBrowserCommand(text: string, targetWindow: Window = window): boolean {
+  const doc = targetWindow.document ?? document;
+  const textarea = doc.createElement("textarea");
   textarea.value = text;
   textarea.setAttribute("readonly", "");
   textarea.style.position = "fixed";
   textarea.style.left = "-9999px";
-  document.body.append(textarea);
+  doc.body.append(textarea);
   textarea.focus();
   textarea.setSelectionRange(0, textarea.value.length);
-  const copied = document.execCommand?.("copy") ?? false;
+  const copied = doc.execCommand?.("copy") ?? false;
   textarea.remove();
   return copied;
 }
@@ -62,16 +76,21 @@ export async function copySelection(
 ): Promise<void> {
   const selectedText = target.value.slice(range.start, range.end);
   if (!selectedText) return;
-  await copyTextToClipboard(selectedText);
+  await copyTextToClipboard(selectedText, undefined, resolveClipboardWindow(target));
 }
 
 /** Read clipboard text; undefined when the async API is unavailable or denied. */
-export async function readClipboardText(): Promise<string | undefined> {
-  if (navigator.clipboard?.readText) {
+export async function readClipboardText(targetWindow?: Window): Promise<string | undefined> {
+  const win = targetWindow ?? window;
+  const clipboards = win !== window && typeof win.navigator?.clipboard?.readText === "function"
+    ? [win.navigator.clipboard, navigator.clipboard]
+    : [navigator.clipboard];
+  for (const clipboard of clipboards) {
+    if (typeof clipboard?.readText !== "function") continue;
     try {
-      return await navigator.clipboard.readText();
+      return await clipboard.readText();
     } catch {
-      return undefined;
+      // Try fallback window clipboard if available.
     }
   }
   return undefined;
@@ -82,11 +101,15 @@ export type TextPasteProbe = { kind: "text"; text: string } | { kind: "image" } 
 /** 文字粘贴前的剪贴板诊断：有文字 / 剪贴板里是图片 / 没有可用文字。
  *  readText 区分不了空与图片，图片探测走 clipboard.read() 的类型清单；
  *  读不到格式清单时按「没有文字」口径降级（与图片直读同一套平台限制）。 */
-export async function probeClipboardForTextPaste(): Promise<TextPasteProbe> {
-  const text = await readClipboardText();
+export async function probeClipboardForTextPaste(targetWindow?: Window): Promise<TextPasteProbe> {
+  const text = await readClipboardText(targetWindow);
   if (typeof text === "string" && text.trim()) return { kind: "text", text };
-  const clipboard = navigator.clipboard as Clipboard & { read?: () => Promise<ClipboardItem[]> };
-  if (clipboard?.read) {
+  const win = targetWindow ?? window;
+  const clipboards = (win !== window && win.navigator?.clipboard ? [win.navigator.clipboard, navigator.clipboard] : [navigator.clipboard]) as Array<
+    (Clipboard & { read?: () => Promise<ClipboardItem[]> }) | undefined
+  >;
+  for (const clipboard of clipboards) {
+    if (!clipboard?.read) continue;
     try {
       const items = await clipboard.read();
       const hasImage = items.some((item) => item.types.some((type) => type.startsWith("image/")));
@@ -103,7 +126,7 @@ export async function pasteIntoField(
   target: HTMLTextAreaElement | HTMLInputElement,
   range: SelectionRange,
 ): Promise<boolean> {
-  const pastedText = await readClipboardText();
+  const pastedText = await readClipboardText(resolveClipboardWindow(target));
   if (typeof pastedText === "string") {
     if (!pastedText) return false;
     target.setRangeText(pastedText, range.start, range.end, "end");
@@ -120,7 +143,8 @@ export function pasteWithBrowserCommand(
   const before = target.value;
   target.focus({ preventScroll: true });
   target.setSelectionRange(range.start, range.end);
-  const pasted = Boolean(document.execCommand?.("paste"));
+  const doc = target.ownerDocument ?? document;
+  const pasted = Boolean(doc.execCommand?.("paste"));
   return pasted && target.value !== before;
 }
 

@@ -22,6 +22,7 @@ import {
   ChevronDown as ChevronDownOutline,
   Maximize2,
   Minimize2,
+  PictureInPicture2,
   LayoutGrid as GridOutline,
   Check,
   ChevronsDownUp,
@@ -35,6 +36,7 @@ import { renderIcon, CopyActionIcon as CopyOutline, PasteActionIcon as Clipboard
 import { buildCardColorMenuOption, parseCardColorMenuKey } from "../utils/cardColorMenu";
 import { appendContinuingListFormat, editorStateFromLines } from "../utils/textEditor";
 import { copyTextToClipboard } from "../utils/clipboard";
+import { isDocumentPictureInPictureSupported, openDocumentPipWindow, type DocumentPipSession } from "../utils/documentPip";
 import { isImeComposing } from "../utils/ime";
 import { assignColumn, computePanelColumnCount, normalizeSpaceMaxColumns, resolveTodoColumns, SPACE_COLUMN_LIMIT_OPTIONS } from "../state/columns";
 import type { PolishKind, PolishResult, PolishStyle } from "../sync/polishClient";
@@ -313,7 +315,15 @@ function setColumnElement(index: number, element: Element | null): void {
 }
 
 const focusedTextPanelRef = ref<TextPanelExpose | null>(null);
+const pipTextPanelRef = ref<TextPanelExpose | null>(null);
 const textPanelRefs = new Map<string, TextPanelExpose>();
+const pipSupported = isDocumentPictureInPictureSupported();
+const pipSpaceId = ref<string | null>(null);
+const pipMountTarget = ref<HTMLElement | null>(null);
+let pipSession: DocumentPipSession | null = null;
+let pipRequestSeq = 0;
+let isComponentUnmounted = false;
+
 function setTextPanelRef(id: string, instance: unknown): void {
   if (!id) return;
   if (instance && typeof instance === "object" && "focusEditor" in instance) {
@@ -324,6 +334,9 @@ function setTextPanelRef(id: string, instance: unknown): void {
 }
 
 function getTextPanel(id: string): TextPanelExpose | undefined {
+  if (pipSpaceId.value === id && pipTextPanelRef.value) {
+    return pipTextPanelRef.value;
+  }
   if (focusedSpaceId.value === id && focusedTextPanelRef.value) {
     return focusedTextPanelRef.value;
   }
@@ -340,6 +353,14 @@ const activeSpace = computed(() =>
 const focusedSpace = computed(() =>
   focusedSpaceId.value ? props.spaces.find((space) => space.id === focusedSpaceId.value) ?? null : null,
 );
+
+const pipSpace = computed(() =>
+  pipSpaceId.value ? props.spaces.find((space) => space.id === pipSpaceId.value) ?? null : null,
+);
+
+function isSpacePoppedOut(id: string): boolean {
+  return pipSpaceId.value === id && Boolean(pipMountTarget.value);
+}
 
 const canDeleteSpaces = computed(() => props.spaces.length > 1);
 
@@ -442,6 +463,9 @@ watch(() => props.spaces, (nextSpaces, prevSpaces) => {
   if (focusedSpaceId.value && !nextSpaces.some((space) => space.id === focusedSpaceId.value)) {
     focusedSpaceId.value = null;
   }
+  if (pipSpaceId.value && !nextSpaces.some((space) => space.id === pipSpaceId.value)) {
+    closeSpacePip();
+  }
   if (prevSpaces) {
     const prevCollapsed = new Map(prevSpaces.map((space) => [space.id, isSpaceCollapsed(space)]));
     for (const space of nextSpaces) {
@@ -453,6 +477,10 @@ watch(() => props.spaces, (nextSpaces, prevSpaces) => {
   }
   refreshColumnCount();
 }, { deep: false });
+
+watch(() => pipSpace.value?.title, (title) => {
+  if (title && pipSession) pipSession.setTitle(title);
+});
 
 function handleWindowKeydown(event: KeyboardEvent): void {
   if (event.key !== "Escape") return;
@@ -490,6 +518,8 @@ onUpdated(() => {
 });
 
 onUnmounted(() => {
+  isComponentUnmounted = true;
+  closeSpacePip();
   exclusiveMenu.unmount();
   window.removeEventListener("keydown", handleWindowKeydown);
   disposePointerSort?.();
@@ -578,7 +608,7 @@ function handleUpdate(spaceId: string, lines: LineItem[]): void {
 async function runPasteOnSpace(spaceId: string, mode: "paste" | "smart-paste"): Promise<void> {
   const space = getSpace(spaceId);
   if (!space) return;
-  if (!focusedSpaceId.value && isSpaceCollapsed(space)) {
+  if (!focusedSpaceId.value && !isSpacePoppedOut(spaceId) && isSpaceCollapsed(space)) {
     clearCardClosing(spaceId);
     emit("toggleCollapse", spaceId, false);
     await nextTick();
@@ -598,11 +628,91 @@ async function runPasteOnSpace(spaceId: string, mode: "paste" | "smart-paste"): 
   }
 }
 
-async function copySpaceContent(spaceId: string): Promise<void> {
+async function copySpaceContent(spaceId: string, targetWindow?: Window): Promise<void> {
   const space = getSpace(spaceId);
   if (!space) return;
   const { text } = editorStateFromLines(space.lines);
-  await copyTextToClipboard(text);
+  await copyTextToClipboard(text, undefined, targetWindow);
+}
+
+async function copyPipSpaceContent(spaceId: string): Promise<void> {
+  await copySpaceContent(spaceId, pipSession?.window);
+}
+
+function closeSpacePip(options: { focusReturned?: boolean } = {}): void {
+  const returnedId = pipSpaceId.value;
+  pipRequestSeq++;
+  pipSpaceId.value = null;
+  pipMountTarget.value = null;
+  const session = pipSession;
+  pipSession = null;
+  session?.close();
+  if (options.focusReturned && returnedId) {
+    const space = getSpace(returnedId);
+    if (space && (focusedSpaceId.value === returnedId || !isSpaceCollapsed(space))) {
+      void nextTick(() => {
+        getTextPanel(returnedId)?.focusEditor();
+      });
+    }
+  }
+}
+
+async function toggleSpacePip(spaceId: string): Promise<void> {
+  if (!pipSupported) return;
+  closeMenu();
+  if (pipSpaceId.value === spaceId && pipSession && !pipSession.window.closed) {
+    closeSpacePip({ focusReturned: true });
+    return;
+  }
+  const space = getSpace(spaceId);
+  if (!space) return;
+  emit("activate", spaceId);
+
+  if (pipSession && !pipSession.window.closed) {
+    pipSpaceId.value = spaceId;
+    pipSession.setTitle(space.title);
+    pipSession.focus();
+    void nextTick(() => {
+      pipTextPanelRef.value?.focusEditor();
+    });
+    return;
+  }
+
+  const reqId = ++pipRequestSeq;
+  const cardWidth = findSpaceCardElement(spaceId)?.getBoundingClientRect().width ?? 0;
+  const width = cardWidth >= 340 && cardWidth <= 460 ? Math.round(cardWidth) : 380;
+
+  let session: DocumentPipSession | null = null;
+  try {
+    session = await openDocumentPipWindow({
+      width,
+      height: 460,
+      title: space.title,
+      bodyClassName: "pip-body workbench-shell",
+      mountClassName: "pip-space-root",
+      onClose: () => {
+        if (pipSession !== session) return;
+        pipSession = null;
+        pipSpaceId.value = null;
+        pipMountTarget.value = null;
+      },
+    });
+  } catch {
+    return;
+  }
+
+  if (!session) return;
+  if (isComponentUnmounted || reqId !== pipRequestSeq || !getSpace(spaceId)) {
+    session.close();
+    return;
+  }
+
+  pipSession = session;
+  pipMountTarget.value = session.mountTarget;
+  pipSpaceId.value = spaceId;
+  void nextTick(() => {
+    pipTextPanelRef.value?.focusEditor();
+  });
 }
 
 function enterFocus(id: string): void {
@@ -1178,6 +1288,20 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
         </span>
         <div class="space-card-actions" @click.stop @contextmenu.stop>
           <button
+            v-if="pipSupported"
+            class="icon-button space-card-action-btn"
+            :class="{ 'is-pip-active': isSpacePoppedOut(focusedSpace.id) }"
+            type="button"
+            data-testid="space-pip-button"
+            :aria-label="isSpacePoppedOut(focusedSpace.id) ? uiText.space.returnFromPopOut : uiText.space.popOut"
+            :title="isSpacePoppedOut(focusedSpace.id) ? uiText.space.returnFromPopOut : uiText.space.popOut"
+            :aria-pressed="isSpacePoppedOut(focusedSpace.id)"
+            @mousedown.prevent
+            @click="toggleSpacePip(focusedSpace.id)"
+          >
+            <NIcon :component="PictureInPicture2" />
+          </button>
+          <button
             class="icon-button space-card-action-btn"
             type="button"
             data-testid="space-exit-focus"
@@ -1214,7 +1338,18 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
       </div>
 
       <div class="space-focus-body">
+        <button
+          v-if="isSpacePoppedOut(focusedSpace.id)"
+          type="button"
+          class="space-pip-placeholder space-pip-placeholder--focus"
+          data-testid="space-pip-placeholder"
+          @click="closeSpacePip({ focusReturned: true })"
+        >
+          <NIcon class="space-pip-placeholder-icon" :component="PictureInPicture2" />
+          <span class="space-pip-placeholder-text">{{ uiText.space.floatingPlaceholder }}</span>
+        </button>
         <TextPanel
+          v-else
           ref="focusedTextPanelRef"
           :key="focusedSpace.id"
           class="space-text-panel"
@@ -1265,7 +1400,8 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
               :key="space.id"
               class="space-card"
               :class="{
-                'is-collapsed': isSpaceCollapsed(space),
+                'is-collapsed': isSpaceCollapsed(space) && !isSpacePoppedOut(space.id),
+                'is-pip-popped': isSpacePoppedOut(space.id),
                 'is-active': space.id === activeSpaceId,
                 'has-card-color': Boolean(space.backgroundColor),
                 'is-menu-selected': Boolean(menu && menu.cardMenu && menu.spaceId === space.id),
@@ -1290,9 +1426,9 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
                 <button
                   type="button"
                   class="space-collapse-button icon-button"
-                  :class="{ 'is-collapsed': isSpaceCollapsed(space) }"
+                  :class="{ 'is-collapsed': isSpaceCollapsed(space) && !isSpacePoppedOut(space.id) }"
                   :aria-label="isSpaceCollapsed(space) ? uiText.space.expandCard : uiText.space.collapseCard"
-                  :aria-expanded="!isSpaceCollapsed(space)"
+                  :aria-expanded="!isSpaceCollapsed(space) || isSpacePoppedOut(space.id)"
                   @mousedown.prevent
                   @click.stop="toggleCardCollapse(space)"
                 >
@@ -1313,6 +1449,20 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
                 </span>
 
                 <div class="space-card-actions" @click.stop @contextmenu.stop>
+                  <button
+                    v-if="pipSupported"
+                    class="icon-button space-card-action-btn"
+                    :class="{ 'is-pip-active': isSpacePoppedOut(space.id) }"
+                    type="button"
+                    data-testid="space-pip-button"
+                    :aria-label="isSpacePoppedOut(space.id) ? uiText.space.returnFromPopOut : uiText.space.popOut"
+                    :title="isSpacePoppedOut(space.id) ? uiText.space.returnFromPopOut : uiText.space.popOut"
+                    :aria-pressed="isSpacePoppedOut(space.id)"
+                    @mousedown.prevent
+                    @click="toggleSpacePip(space.id)"
+                  >
+                    <NIcon :component="PictureInPicture2" />
+                  </button>
                   <button
                     class="icon-button space-card-action-btn"
                     type="button"
@@ -1364,7 +1514,22 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
               <div class="space-card-body-shell">
                 <div class="space-card-body-clip">
                   <div
-                    v-if="!isSpaceCollapsed(space) || closingSpaceIds.has(space.id)"
+                    v-if="isSpacePoppedOut(space.id)"
+                    class="space-card-body space-card-body--pip"
+                    @pointerdown="space.id !== activeSpaceId && emit('activate', space.id)"
+                  >
+                    <button
+                      type="button"
+                      class="space-pip-placeholder"
+                      data-testid="space-pip-placeholder"
+                      @click="closeSpacePip({ focusReturned: true })"
+                    >
+                      <NIcon class="space-pip-placeholder-icon" :component="PictureInPicture2" />
+                      <span class="space-pip-placeholder-text">{{ uiText.space.floatingPlaceholder }}</span>
+                    </button>
+                  </div>
+                  <div
+                    v-else-if="!isSpaceCollapsed(space) || closingSpaceIds.has(space.id)"
                     class="space-card-body"
                     :style="getCardBodyStyle(space)"
                     @pointerdown="space.id !== activeSpaceId && emit('activate', space.id)"
@@ -1416,5 +1581,75 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
       @select="handleMenuSelect"
       @clickoutside="exclusiveMenu.handleClickOutside"
     />
+
+    <Teleport v-if="pipSpace && pipMountTarget" :to="pipMountTarget">
+      <div
+        class="space-pip-shell"
+        :class="{ 'has-card-color': Boolean(pipSpace.backgroundColor) }"
+        :style="pipSpace.backgroundColor ? { '--space-card-color': pipSpace.backgroundColor } : undefined"
+        :data-space-pip-id="pipSpace.id"
+      >
+        <header class="space-pip-head">
+          <span v-if="pipSpace.backgroundColor" class="space-card-dot" aria-hidden="true" />
+          <span class="space-card-title-group">
+            <span class="space-card-title">{{ pipSpace.title }}</span>
+          </span>
+          <div class="space-card-actions" @click.stop @contextmenu.stop>
+            <button
+              class="icon-button space-card-action-btn"
+              type="button"
+              data-testid="space-pip-paste-button"
+              :aria-label="uiText.common.paste"
+              :title="uiText.common.paste"
+              @mousedown.prevent
+              @click="runPasteOnSpace(pipSpace.id, 'paste')"
+            >
+              <NIcon :component="ClipboardOutline" />
+            </button>
+            <button
+              class="icon-button space-card-action-btn"
+              type="button"
+              data-testid="space-pip-copy-button"
+              :aria-label="uiText.space.copy"
+              :title="uiText.space.copy"
+              @mousedown.prevent
+              @click="copyPipSpaceContent(pipSpace.id)"
+            >
+              <NIcon :component="CopyOutline" />
+            </button>
+            <button
+              class="icon-button space-card-action-btn is-pip-active"
+              type="button"
+              data-testid="space-pip-return-button"
+              :aria-label="uiText.space.returnFromPopOut"
+              :title="uiText.space.returnFromPopOut"
+              @mousedown.prevent
+              @click="closeSpacePip({ focusReturned: true })"
+            >
+              <NIcon :component="PictureInPicture2" />
+            </button>
+          </div>
+        </header>
+        <div class="space-pip-body">
+          <TextPanel
+            ref="pipTextPanelRef"
+            :key="`pip-${pipSpace.id}`"
+            class="space-text-panel"
+            :title-id="`space-pip-${pipSpace.id}-title`"
+            :title="pipSpace.title"
+            :lines="pipSpace.lines"
+            :placeholder="uiText.desk.notesEmpty"
+            :language="props.language"
+            hide-header
+            @title-update="(_titleId, title) => pipSpace && handleRename(pipSpace.id, title)"
+            @update="(lines) => pipSpace && handleUpdate(pipSpace.id, lines)"
+            @focus="emit('activate', pipSpace.id)"
+            :polish="props.polish"
+            @polish-message="(phase, message) => emit('polishMessage', phase, message, pipSpace ? findSpaceCardElement(pipSpace.id) : undefined)"
+            @blur="emit('blur')"
+          />
+        </div>
+      </div>
+    </Teleport>
   </section>
 </template>
