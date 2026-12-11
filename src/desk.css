@@ -2289,6 +2289,10 @@ html[data-theme="dark"] .workbench-shell .image-group-heading::before {
   border-radius: var(--desk-card-radius);
   border-bottom-color: transparent;
 }
+.workbench-shell .todo-section.drag-hover .todo-heading,
+html[data-theme="dark"] .workbench-shell .todo-section.drag-hover .todo-heading {
+  background: transparent;
+}
 .workbench-shell .quick-tag-group:has(> .quick-tag-content.is-collapsed) > .quick-tag-heading::before,
 .workbench-shell .image-group.is-collapsed > .image-group-heading::before {
   border-bottom-color: transparent;

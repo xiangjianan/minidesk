@@ -350,6 +350,19 @@ describe("SpacePanel", () => {
     wrapper.unmount();
   });
 
+  it("expands a collapsed notebook before appending from its paste button", async () => {
+    vi.useFakeTimers();
+    Object.assign(navigator, { clipboard: { readText: vi.fn().mockResolvedValue("新内容") } });
+    const wrapper = mountSpacePanel([{ id: "a", title: "A", lines: [{ text: "原有", indent: 0 }], collapsed: true }]);
+    try {
+      await wrapper.get('[data-testid="space-card-paste-button"]').trigger("click");
+      expect(wrapper.emitted("toggleCollapse")?.[0]).toEqual(["a", false]);
+      await wrapper.setProps({ spaces: [{ id: "a", title: "A", lines: [{ text: "原有", indent: 0 }], collapsed: false }] });
+      await vi.advanceTimersByTimeAsync(250);
+      expect((wrapper.emitted("update")?.at(-1)?.[1] as { text: string }[]).map((line) => line.text)).toEqual(["原有", "新内容"]);
+    } finally { wrapper.unmount(); vi.useRealTimers(); }
+  });
+
   it("removes the pin feature from cards, menus, and fullscreen mode", async () => {
     const wrapper = mountSpacePanel([
       { id: "a", title: "笔记 A", lines: [] },

@@ -21,6 +21,23 @@ const FORMAT_GROUP_LABELS = [
 ];
 
 describe("TextPanel", () => {
+  it("smoothly reveals the end of an auto-growing notebook in its scroll container", () => {
+    const wrapper = mount(TextPanel, { attachTo: document.body, props: { titleId: "n", title: "N", lines: [{ text: "hello", indent: 0 }], autoGrow: true } });
+    const container = document.createElement("div");
+    container.style.overflowY = "auto";
+    document.body.appendChild(container);
+    container.appendChild(wrapper.element);
+    Object.defineProperty(container, "scrollHeight", { value: 1000 });
+    Object.defineProperty(container, "clientHeight", { value: 200 });
+    container.getBoundingClientRect = () => ({ bottom: 200 }) as DOMRect;
+    wrapper.get("textarea").element.getBoundingClientRect = () => ({ bottom: 500 }) as DOMRect;
+    const scrollTo = vi.fn();
+    container.scrollTo = scrollTo;
+    (wrapper.vm as unknown as { scrollToEnd: () => void }).scrollToEnd();
+    expect(scrollTo).toHaveBeenCalledWith({ top: 316, behavior: "smooth" });
+    wrapper.unmount();
+    container.remove();
+  });
   /** 注入 navigator.clipboard mock 并在结束后恢复——泄漏会破坏同文件里
    *  「无 async clipboard 时保留原生菜单」的既有用例。 */
   async function withClipboard(test: () => Promise<void> | void): Promise<void> {

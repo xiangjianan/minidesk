@@ -878,6 +878,7 @@ async function appendPaste(): Promise<void> {
   if (!target) return;
   const end = text.value.length;
   await pasteTextFromClipboard(target, { start: end, end }, true);
+  await nextTick();
   if (!isUnmounted) scrollToEnd();
 }
 
@@ -887,6 +888,7 @@ async function appendSmartPaste(): Promise<void> {
   if (!target || !props.polish) return;
   const end = text.value.length;
   await smartPasteFromClipboard(target, { range: { start: end, end }, baseline: text.value });
+  await nextTick();
   if (!isUnmounted) scrollToEnd();
 }
 
@@ -894,6 +896,7 @@ async function appendSmartPaste(): Promise<void> {
 function scrollToEnd(): void {
   const target = textareaRef.value;
   if (!target) return;
+  const behavior = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
   if (props.autoGrow) {
     target.scrollTop = 0;
     if (mirrorRef.value) mirrorRef.value.scrollTop = 0;
@@ -904,12 +907,15 @@ function scrollToEnd(): void {
       const view = scrollContainer.getBoundingClientRect();
       if (targetRect.bottom > view.bottom - 12) {
         const maxScroll = Math.max(0, scrollContainer.scrollHeight - scrollContainer.clientHeight);
-        scrollContainer.scrollTop = Math.max(0, Math.min(maxScroll, scrollContainer.scrollTop + (targetRect.bottom - view.bottom + 16)));
+        const top = Math.max(0, Math.min(maxScroll, scrollContainer.scrollTop + (targetRect.bottom - view.bottom + 16)));
+        if (typeof scrollContainer.scrollTo === "function") scrollContainer.scrollTo({ top, behavior });
+        else scrollContainer.scrollTop = top;
       }
     }
     return;
   }
-  target.scrollTop = target.scrollHeight;
+  if (typeof target.scrollTo === "function") target.scrollTo({ top: target.scrollHeight, behavior });
+  else target.scrollTop = target.scrollHeight;
 }
 
 defineExpose({
