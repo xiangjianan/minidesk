@@ -769,6 +769,7 @@ describe("workbench style contract", () => {
     expectSelectorBody(desk, collapsedGroupAfter, "bottom: 0");
     expectSelectorBody(desk, collapsedGroupAfter, "border: 2px solid var(--line-focus)");
     expectSelectorBody(desk, collapsedGroupAfter, "border-radius: var(--desk-card-radius)");
+    expectSelectorBody(desk, "html .workbench-shell.workbench-shell .todo-section:has(.is-sort-drop-target)::after", "border: 0");
     expectSelectorBody(desk, collapsedGroupBefore, "border-color: transparent");
     expectSelectorBody(desk, collapsedHeading, "outline: none");
 

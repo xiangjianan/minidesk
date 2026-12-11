@@ -3172,6 +3172,11 @@ html[data-theme="dark"] .workbench-shell.workbench-shell :is(.todo-section, .qui
   box-shadow: none;
 }
 
+html .workbench-shell.workbench-shell .todo-section:has(.is-sort-drop-target)::after,
+html[data-theme="dark"] .workbench-shell.workbench-shell .todo-section:has(.is-sort-drop-target)::after {
+  border: 0;
+}
+
 html .workbench-shell.workbench-shell :is(.space-card, .space-focus-shell).is-drop-target,
 html[data-theme="dark"] .workbench-shell.workbench-shell :is(.space-card, .space-focus-shell).is-drop-target {
   background: color-mix(in srgb, var(--drop-tint, var(--primary)) 10%, var(--card));
