@@ -1400,7 +1400,7 @@ function handleImageDragWheel(event: WheelEvent): void {
                 class="workbench-empty-hint image-empty-hint"
                 @click.stop="openLocalFilePicker(group.id, $event.currentTarget as HTMLElement)"
               >{{ uiText.images.emptyHint }}</button>
-              <TransitionGroup name="image-reorder" tag="div" class="image-list" @before-leave="positionLeavingImage">
+              <TransitionGroup :name="groupFocusMorph.isMorphing.value ? undefined : 'image-reorder'" tag="div" class="image-list" @before-leave="positionLeavingImage">
                 <div
                   v-for="(image, index) in group.images"
                   :key="image.id"

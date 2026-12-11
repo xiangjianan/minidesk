@@ -752,7 +752,7 @@ describe("ImagePanel", () => {
     const source = readSource("components/ImagePanel.vue");
     const styles = readSource("styles.css");
 
-    expect(source).toContain('<TransitionGroup name="image-reorder" tag="div" class="image-list"');
+    expect(source).toContain(`<TransitionGroup :name="groupFocusMorph.isMorphing.value ? undefined : 'image-reorder'" tag="div" class="image-list"`);
     expect(source).toContain('@pointerdown="handleImagePointerDown($event, image, group.id)"');
     expect(source).toContain('draggable="true"');
     expect(source).toContain('@dragstart.stop="handleImageNativeDragStart($event, image, index, group.id)"');
@@ -1310,6 +1310,10 @@ describe("image groups interactions", () => {
         const focused = this.closest(".image-group")?.classList.contains("is-group-focused");
         return focused ? rect(10, 48, 380, 42) : rect(10, 260, 380, 42);
       }
+      if (this.classList.contains("image-group-count") && this.closest('.image-group[data-group-id="g2"]')) {
+        const focused = this.closest(".image-group")?.classList.contains("is-group-focused");
+        return focused ? rect(286, 58, 18, 20) : rect(312, 270, 18, 20);
+      }
       return origGetRect.call(this);
     });
 
@@ -1320,13 +1324,24 @@ describe("image groups interactions", () => {
 
       const enterCard = animateCalls.find((c) => c.el.classList.contains("image-group"));
       const enterBackdrop = animateCalls.find((c) => c.el.classList.contains("image-list-scrollbar"));
+      const enterCount = animateCalls.find((c) => c.el.classList.contains("image-group-count"));
+      const enterExitBtn = animateCalls.find((c) => c.el.classList.contains("image-group-focus-button"));
       expect(enterBackdrop?.el.dataset.focusMorphOverlay).toBe("backdrop");
       expect(enterCard?.options).toEqual({ duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
       expect(enterCard?.keyframes).toEqual([
         { transform: "translate(0px, 212px)", clipPath: "inset(0px 0px 476px 0px round var(--desk-card-radius, 14px))" },
         { transform: "translate(0px, 0px)", clipPath: "inset(0px 0px 0px 0px round var(--desk-card-radius, 14px))" },
       ]);
+      expect(enterCount?.keyframes).toEqual([
+        { transform: "translateX(26px)" },
+        { transform: "translateX(0px)" },
+      ]);
+      expect(enterExitBtn?.keyframes).toEqual([
+        { opacity: 0, transform: "scale(0.82)" },
+        { opacity: 1, transform: "scale(1)" },
+      ]);
       expect(enterCard?.el.classList.contains("image-group-move")).toBe(false);
+      expect(wrapper.findAll(".image-card").every((card) => !card.classes().includes("image-reorder-move"))).toBe(true);
       enterCard?.onfinish?.();
       await nextTick();
 
@@ -1336,9 +1351,13 @@ describe("image groups interactions", () => {
 
       const exitCard = animateCalls.find((c) => c.el.classList.contains("image-group"));
       const exitStage = animateCalls.find((c) => c.el.classList.contains("image-list-scrollbar"));
+      const exitCount = animateCalls.find((c) => c.el.classList.contains("image-group-count"));
+      const exitFocusBtn = animateCalls.find((c) => c.el.classList.contains("image-group-focus-button"));
       expect(exitCard?.el.dataset.focusMorphOverlay).toBe("focus");
       expect(exitCard?.keyframes).toEqual([...enterCard!.keyframes].reverse());
       expect(exitStage?.keyframes).toEqual([...enterBackdrop!.keyframes].reverse());
+      expect(exitCount?.keyframes).toEqual([...enterCount!.keyframes].reverse());
+      expect(exitFocusBtn?.keyframes).toEqual([...enterExitBtn!.keyframes].reverse());
       exitCard?.onfinish?.();
     } finally {
       HTMLElement.prototype.animate = origAnimate;

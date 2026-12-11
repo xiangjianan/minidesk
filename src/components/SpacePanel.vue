@@ -1515,6 +1515,17 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
                   <button
                     class="icon-button space-card-action-btn"
                     type="button"
+                    data-testid="space-focus-button"
+                    :aria-label="uiText.space.focus"
+                    :title="uiText.space.focus"
+                    @mousedown.prevent
+                    @click="enterFocus(space.id)"
+                  >
+                    <NIcon :component="Maximize2" />
+                  </button>
+                  <button
+                    class="icon-button space-card-action-btn"
+                    type="button"
                     data-testid="space-card-paste-button"
                     :aria-label="uiText.common.paste"
                     :title="uiText.common.paste"

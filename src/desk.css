@@ -3381,6 +3381,8 @@ html[data-theme="dark"] .workbench-shell.workbench-shell :is(.space-card, .space
   .image-group-move,
   .image-group-content,
   .image-group-heading,
+  .image-card,
+  .image-reorder-move,
   .quick-tag-group,
   .quick-tag-group-move,
   .quick-tag-content,

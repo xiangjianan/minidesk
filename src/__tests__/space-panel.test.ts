@@ -190,15 +190,13 @@ describe("SpacePanel", () => {
     wrapper.unmount();
   });
 
-  it("enters and exits fullscreen focus mode via three-dot menu, top-right exit button, and Escape key", async () => {
+  it("enters and exits fullscreen focus mode via top-right buttons and Escape key", async () => {
     const wrapper = mountSpacePanel([
       { id: "a", title: "长文草稿", lines: [{ text: "内容", indent: 0 }], backgroundColor: "#3b82f6" },
       { id: "b", title: "其他", lines: [] },
     ]);
 
-    expect(wrapper.find('[data-testid="space-focus-button"]').exists()).toBe(false);
-    await wrapper.findAll('[data-testid="space-card-menu-button"]')[0].trigger("click");
-    await wrapper.get('[data-key="focus"]').trigger("click");
+    await wrapper.findAll('[data-testid="space-focus-button"]')[0].trigger("click");
     expect(wrapper.find(".space-focus-shell").exists()).toBe(true);
     expect(wrapper.find(".space-cards-stage").exists()).toBe(false);
     expect(wrapper.get(".space-focus-shell").attributes("style")).toContain("--space-card-color: #3b82f6");
@@ -214,8 +212,7 @@ describe("SpacePanel", () => {
     expect(wrapper.find(".space-cards-stage").exists()).toBe(true);
 
     // Top-right exit button also exits focus mode
-    await wrapper.findAll('[data-testid="space-card-menu-button"]')[0].trigger("click");
-    await wrapper.get('[data-key="focus"]').trigger("click");
+    await wrapper.findAll('[data-testid="space-focus-button"]')[0].trigger("click");
     expect(wrapper.find(".space-focus-shell").exists()).toBe(true);
     await wrapper.get('[data-testid="space-exit-focus"]').trigger("click");
     expect(wrapper.find(".space-focus-shell").exists()).toBe(false);
@@ -351,7 +348,7 @@ describe("SpacePanel", () => {
       { id: "a", title: "A", lines: [{ text: "原有", indent: 0 }], collapsed: false },
     ]);
     const actions = wrapper.findAll(".space-card-actions > button").map((btn) => btn.attributes("data-testid"));
-    expect(actions).toEqual(["space-card-paste-button", "space-card-menu-button"]);
+    expect(actions).toEqual(["space-focus-button", "space-card-paste-button", "space-card-menu-button"]);
 
     await wrapper.get('[data-testid="space-card-paste-button"]').trigger("click");
     await flushPromises();
@@ -999,7 +996,7 @@ describe("SpacePanel Document Picture-in-Picture", () => {
     try {
       const cards = wrapper.findAll(".space-card");
       const actions = cards[0].findAll(".space-card-actions > button").map((btn) => btn.attributes("data-testid"));
-      expect(actions).toEqual(["space-pip-button", "space-card-paste-button", "space-card-menu-button"]);
+      expect(actions).toEqual(["space-pip-button", "space-focus-button", "space-card-paste-button", "space-card-menu-button"]);
 
       // Pop out card A
       await cards[0].get('[data-testid="space-pip-button"]').trigger("click");
