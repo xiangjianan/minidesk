@@ -984,6 +984,32 @@ describe("SpacePanel Document Picture-in-Picture", () => {
     wrapper.unmount();
   });
 
+  it("shows the phone indicator beside the floating title only for the quick capture target", async () => {
+    const pip = createPipMock();
+    const restorePip = installDocumentPip(vi.fn().mockResolvedValue(pip.window));
+    const wrapper = mountSpacePanel([
+      { id: "a", title: "A", lines: [], collapsed: false },
+      { id: "b", title: "B", lines: [], collapsed: false },
+    ], "a", { inboxNoteTarget: "a" });
+
+    try {
+      const cards = wrapper.findAll(".space-card");
+      await cards[0].get('[data-testid="space-pip-button"]').trigger("click");
+      await flushPromises();
+      const title = pip.doc.querySelector(".space-pip-head .space-card-title-group")!;
+      expect(title.querySelector('[data-testid="inbox-note-indicator"]')?.getAttribute("title")).toBe("手机速记");
+
+      await cards[1].get('[data-testid="space-pip-button"]').trigger("click");
+      await flushPromises();
+      expect(pip.doc.querySelector('.space-pip-head [data-testid="inbox-note-indicator"]')).toBeNull();
+      await wrapper.setProps({ inboxNoteTarget: "b" });
+      expect(pip.doc.querySelector('.space-pip-head [data-testid="inbox-note-indicator"]')).not.toBeNull();
+    } finally {
+      wrapper.unmount();
+      restorePip();
+    }
+  });
+
   it("pops out a single group from its top-right button, shows a clickable placeholder in place, syncs edits, and returns on click", async () => {
     const pip = createPipMock();
     const requestWindow = vi.fn().mockResolvedValue(pip.window);

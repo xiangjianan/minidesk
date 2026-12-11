@@ -1642,6 +1642,13 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
           <span v-if="pipSpace.backgroundColor" class="space-card-dot" aria-hidden="true" />
           <span class="space-card-title-group">
             <span class="space-card-title">{{ pipSpace.title }}</span>
+            <Smartphone
+              v-if="pipSpace.id === inboxNoteTarget"
+              class="inbox-target-icon"
+              :aria-label="uiText.app.inboxPair"
+              :title="uiText.app.inboxPair"
+              data-testid="inbox-note-indicator"
+            />
           </span>
           <div class="space-card-actions" @click.stop @contextmenu.stop>
             <button
