@@ -168,6 +168,7 @@ function syncMirrorScroll(event: Event): void {
 }
 
 let isUnmounted = false;
+let pasteScrollFrame = 0;
 let editorRevision = 0;
 let textDragPreview: HTMLElement | null = null;
 
@@ -192,6 +193,7 @@ onMounted(() => {
   window.addEventListener("blur", handleWindowBlur);
 });
 onUnmounted(() => {
+  if (pasteScrollFrame) cancelAnimationFrame(pasteScrollFrame);
   cancelToolbarMenuClose();
   isUnmounted = true;
   clearTextDragPreview();
@@ -896,7 +898,23 @@ async function appendSmartPaste(): Promise<void> {
 function scrollToEnd(): void {
   const target = textareaRef.value;
   if (!target) return;
-  const behavior = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+  const scroll = (element: HTMLElement, top: number) => {
+    if (pasteScrollFrame) cancelAnimationFrame(pasteScrollFrame);
+    const start = element.scrollTop;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || start === top) {
+      element.scrollTop = top;
+      pasteScrollFrame = 0;
+      return;
+    }
+    let startTime: number | undefined;
+    const tick = (now: number) => {
+      startTime ??= now;
+      const progress = Math.min((now - startTime) / 220, 1);
+      element.scrollTop = start + (top - start) * (1 - (1 - progress) ** 3);
+      pasteScrollFrame = progress < 1 ? requestAnimationFrame(tick) : 0;
+    };
+    pasteScrollFrame = requestAnimationFrame(tick);
+  };
   if (props.autoGrow) {
     target.scrollTop = 0;
     if (mirrorRef.value) mirrorRef.value.scrollTop = 0;
@@ -908,14 +926,12 @@ function scrollToEnd(): void {
       if (targetRect.bottom > view.bottom - 12) {
         const maxScroll = Math.max(0, scrollContainer.scrollHeight - scrollContainer.clientHeight);
         const top = Math.max(0, Math.min(maxScroll, scrollContainer.scrollTop + (targetRect.bottom - view.bottom + 16)));
-        if (typeof scrollContainer.scrollTo === "function") scrollContainer.scrollTo({ top, behavior });
-        else scrollContainer.scrollTop = top;
+        scroll(scrollContainer, top);
       }
     }
     return;
   }
-  if (typeof target.scrollTo === "function") target.scrollTo({ top: target.scrollHeight, behavior });
-  else target.scrollTop = target.scrollHeight;
+  scroll(target, target.scrollHeight);
 }
 
 defineExpose({

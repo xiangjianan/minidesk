@@ -31,12 +31,20 @@ describe("TextPanel", () => {
     Object.defineProperty(container, "clientHeight", { value: 200 });
     container.getBoundingClientRect = () => ({ bottom: 200 }) as DOMRect;
     wrapper.get("textarea").element.getBoundingClientRect = () => ({ bottom: 500 }) as DOMRect;
-    const scrollTo = vi.fn();
-    container.scrollTo = scrollTo;
+    let frame!: FrameRequestCallback;
+    const raf = vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => { frame = callback; return 1; });
+    const cancel = vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
     (wrapper.vm as unknown as { scrollToEnd: () => void }).scrollToEnd();
-    expect(scrollTo).toHaveBeenCalledWith({ top: 316, behavior: "smooth" });
+    frame(100);
+    frame(210);
+    expect(container.scrollTop).toBeGreaterThan(0);
+    expect(container.scrollTop).toBeLessThan(316);
+    frame(320);
+    expect(container.scrollTop).toBe(316);
     wrapper.unmount();
     container.remove();
+    raf.mockRestore();
+    cancel.mockRestore();
   });
   /** 注入 navigator.clipboard mock 并在结束后恢复——泄漏会破坏同文件里
    *  「无 async clipboard 时保留原生菜单」的既有用例。 */
