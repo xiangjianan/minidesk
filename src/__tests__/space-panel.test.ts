@@ -355,10 +355,12 @@ describe("SpacePanel", () => {
     Object.assign(navigator, { clipboard: { readText: vi.fn().mockResolvedValue("新内容") } });
     const wrapper = mountSpacePanel([{ id: "a", title: "A", lines: [{ text: "原有", indent: 0 }], collapsed: true }]);
     try {
-      await wrapper.get('[data-testid="space-card-paste-button"]').trigger("click");
-      expect(wrapper.emitted("toggleCollapse")?.[0]).toEqual(["a", false]);
+      const click = wrapper.get('[data-testid="space-card-paste-button"]').trigger("click");
       await wrapper.setProps({ spaces: [{ id: "a", title: "A", lines: [{ text: "原有", indent: 0 }], collapsed: false }] });
-      await vi.advanceTimersByTimeAsync(250);
+      await click;
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(wrapper.emitted("toggleCollapse")?.[0]).toEqual(["a", false]);
       expect((wrapper.emitted("update")?.at(-1)?.[1] as { text: string }[]).map((line) => line.text)).toEqual(["原有", "新内容"]);
     } finally { wrapper.unmount(); vi.useRealTimers(); }
   });

@@ -562,11 +562,11 @@ function measureCaretLineRect(
   return null;
 }
 
-function findScrollableAncestor(element: HTMLElement): HTMLElement | null {
+function findScrollableAncestor(element: HTMLElement, allowUnfilled = false): HTMLElement | null {
   let parent = element.parentElement;
   while (parent) {
     const overflowY = getComputedStyle(parent).overflowY;
-    if (/auto|scroll/.test(overflowY) && parent.scrollHeight > parent.clientHeight + 1) {
+    if (/auto|scroll/.test(overflowY) && (allowUnfilled || parent.scrollHeight > parent.clientHeight + 1)) {
       return parent;
     }
     parent = parent.parentElement;
@@ -898,11 +898,11 @@ async function appendSmartPaste(): Promise<void> {
 function scrollToEnd(): void {
   const target = textareaRef.value;
   if (!target) return;
-  const scroll = (element: HTMLElement, top: number) => {
+  const scroll = (element: HTMLElement, getTop: () => number) => {
     if (pasteScrollFrame) cancelAnimationFrame(pasteScrollFrame);
     const start = element.scrollTop;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || start === top) {
-      element.scrollTop = top;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      element.scrollTop = getTop();
       pasteScrollFrame = 0;
       return;
     }
@@ -910,7 +910,7 @@ function scrollToEnd(): void {
     const tick = (now: number) => {
       startTime ??= now;
       const progress = Math.min((now - startTime) / 220, 1);
-      element.scrollTop = start + (top - start) * (1 - (1 - progress) ** 3);
+      element.scrollTop = start + (getTop() - start) * (1 - (1 - progress) ** 3);
       pasteScrollFrame = progress < 1 ? requestAnimationFrame(tick) : 0;
     };
     pasteScrollFrame = requestAnimationFrame(tick);
@@ -919,19 +919,20 @@ function scrollToEnd(): void {
     target.scrollTop = 0;
     if (mirrorRef.value) mirrorRef.value.scrollTop = 0;
     if (selectionMirrorRef.value) selectionMirrorRef.value.scrollTop = 0;
-    const scrollContainer = findScrollableAncestor(target);
+    const scrollContainer = findScrollableAncestor(target, true);
     if (scrollContainer) {
-      const targetRect = target.getBoundingClientRect();
-      const view = scrollContainer.getBoundingClientRect();
-      if (targetRect.bottom > view.bottom - 12) {
+      scroll(scrollContainer, () => {
+        const targetRect = target.getBoundingClientRect();
+        const view = scrollContainer.getBoundingClientRect();
         const maxScroll = Math.max(0, scrollContainer.scrollHeight - scrollContainer.clientHeight);
-        const top = Math.max(0, Math.min(maxScroll, scrollContainer.scrollTop + (targetRect.bottom - view.bottom + 16)));
-        scroll(scrollContainer, top);
-      }
+        return targetRect.bottom > view.bottom - 12
+          ? Math.max(0, Math.min(maxScroll, scrollContainer.scrollTop + targetRect.bottom - view.bottom + 16))
+          : scrollContainer.scrollTop;
+      });
     }
     return;
   }
-  scroll(target, target.scrollHeight);
+  scroll(target, () => target.scrollHeight);
 }
 
 defineExpose({

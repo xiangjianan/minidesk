@@ -583,9 +583,6 @@ async function runPasteOnSpace(spaceId: string, mode: "paste" | "smart-paste"): 
     clearCardClosing(spaceId);
     emit("toggleCollapse", spaceId, false);
     await nextTick();
-    if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-      await new Promise<void>((resolve) => window.setTimeout(resolve, MOTION_DURATION_MEDIUM + 20));
-    }
   }
   const panel = getTextPanel(spaceId);
   if (!panel) return;
