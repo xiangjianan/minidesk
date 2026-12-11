@@ -2909,15 +2909,6 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color > .sp
   outline: none;
 }
 
-.workbench-shell .space-card-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  flex-shrink: 0;
-  color: var(--muted);
-  font-size: 11px;
-}
-
 .workbench-shell .space-card-actions {
   display: inline-flex;
   align-items: center;

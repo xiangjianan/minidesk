@@ -202,8 +202,6 @@ const {
   },
 });
 
-const dirtyNotebookIds = ref<Set<string>>(new Set());
-
 const {
   saveStatus,
   textSaveTimer,
@@ -232,16 +230,7 @@ const {
   onMerged: (savedImages) => {
     activeWorkspace.value.images = mergeVisibleImages(savedImages as StoredImage[], activeWorkspace.value.images);
   },
-  onSaved: (savedState) => {
-    const remaining = new Set(dirtyNotebookIds.value);
-    for (const workspace of state.workspaces) {
-      const savedWorkspace = savedState.workspaces.find((item) => item.id === workspace.id);
-      for (const space of workspace.spaces) {
-        const savedSpace = savedWorkspace?.spaces.find((item) => item.id === space.id);
-        if (savedSpace && JSON.stringify(savedSpace.lines) === JSON.stringify(space.lines)) remaining.delete(`${workspace.id}:${space.id}`);
-      }
-    }
-    dirtyNotebookIds.value = remaining;
+  onSaved: () => {
     broadcastStateSaved();
   },
   scheduleImagePayloadPrune,
@@ -988,7 +977,6 @@ function updateSpaceLines(id: string, lines: LineItem[]): void {
   const space = activeWorkspace.value.spaces.find((item) => item.id === id);
   if (!space) return;
   space.lines = lines;
-  dirtyNotebookIds.value = new Set([...dirtyNotebookIds.value, `${activeWorkspace.value.id}:${id}`]);
   bumpTextGeneration();
   syncLegacySpaceLines();
   markDirty();
@@ -4672,7 +4660,6 @@ function moveItem<T extends { id: string }>(items: T[], dragId: string, targetId
           :spaces="displaySpaces"
           :inbox-note-target="activeWorkspace.inbox?.noteTarget"
           :active-space-id="activeWorkspace.activeSpaceId"
-          :dirty-space-ids="activeWorkspace.spaces.filter(space => dirtyNotebookIds.has(`${activeWorkspace.id}:${space.id}`)).map(space => space.id)"
           :edit-space-id="pendingEditSpaceId"
           :max-columns="activeWorkspace.spaceMaxColumns ?? 1"
           :column-layouts="activeWorkspace.spaceColumnLayouts"

@@ -56,7 +56,6 @@ const props = withDefaults(defineProps<{
   spaces: WorkspaceSpace[];
   inboxNoteTarget?: string;
   activeSpaceId: string;
-  dirtySpaceIds?: string[];
   editSpaceId?: string | null;
   maxColumns?: number;
   columnLayouts?: Record<string, { id: string; column: number }[]>;
@@ -1177,15 +1176,6 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
             data-testid="inbox-note-indicator"
           />
         </span>
-        <Transition name="space-unsaved">
-          <span
-            v-if="dirtySpaceIds?.includes(focusedSpace.id)"
-            class="space-unsaved-dot"
-            :title="uiText.space.unsaved"
-            :aria-label="uiText.space.unsaved"
-          />
-        </Transition>
-
         <div class="space-card-actions" @click.stop @contextmenu.stop>
           <button
             class="icon-button space-card-action-btn"
@@ -1321,17 +1311,6 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
                     data-testid="inbox-note-indicator"
                   />
                 </span>
-
-                <div class="space-card-meta">
-                  <Transition name="space-unsaved">
-                    <span
-                      v-if="dirtySpaceIds?.includes(space.id)"
-                      class="space-unsaved-dot"
-                      :title="uiText.space.unsaved"
-                      :aria-label="uiText.space.unsaved"
-                    />
-                  </Transition>
-                </div>
 
                 <div class="space-card-actions" @click.stop @contextmenu.stop>
                   <button

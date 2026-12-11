@@ -797,29 +797,6 @@ html[data-theme="dark"] .n-modal-mask {
     transform var(--motion-medium) var(--motion-ease);
 }
 
-.space-unsaved-dot {
-  position: absolute;
-  /* Center on the 8px rounded corner, at approximately 45 degrees. */
-  inset-inline-end: -0.5px;
-  top: -0.5px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--primary);
-  pointer-events: none;
-}
-
-.space-unsaved-enter-active, .space-unsaved-leave-active {
-  transition: opacity var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease);
-}
-.space-unsaved-enter-from, .space-unsaved-leave-to {
-  opacity: 0;
-  transform: scale(0.65);
-}
-@media (prefers-reduced-motion: reduce) {
-  .space-unsaved-enter-active, .space-unsaved-leave-active { transition: none; }
-}
-
 button.space-tab {
   border: 0;
   background: transparent;
