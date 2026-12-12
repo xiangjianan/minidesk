@@ -3035,7 +3035,7 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color > .sp
 
 .workbench-shell .space-card-body {
   height: auto;
-  min-height: 50px;
+  min-height: 128px;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -3073,7 +3073,7 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color > .sp
   right: auto;
   grid-area: 1 / 1;
   height: auto;
-  min-height: 26px;
+  min-height: 104px;
   overflow: hidden;
 }
 
@@ -3084,7 +3084,7 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color > .sp
 .workbench-shell .space-card-body .text-editor-textarea {
   grid-area: 1 / 1;
   height: 100%;
-  min-height: 26px;
+  min-height: 104px;
   overflow: hidden;
   overscroll-behavior: auto;
 }

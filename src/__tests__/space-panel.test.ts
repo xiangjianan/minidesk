@@ -1196,7 +1196,7 @@ describe("SpacePanel Document Picture-in-Picture", () => {
     }
   });
 
-  it("sets rows=1 on auto-grow card textareas so empty notebook cards match single-row empty cards", () => {
+  it("sets rows=1 on auto-grow card textareas so CSS min-height controls the initial notebook height", () => {
     const wrapper = mountSpacePanel([
       { id: "a", title: "随手记", lines: [], collapsed: false },
     ]);

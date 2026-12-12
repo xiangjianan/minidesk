@@ -832,9 +832,9 @@ describe("workbench style contract", () => {
     expectSelectorBody(desk, ".workbench-shell .todo-empty-list + .todo-add-row", "min-height: 38px");
     expectSelectorBody(desk, ".workbench-shell .todo-empty-list + .todo-add-row", "margin: 6px 8px");
 
-    // Empty notebook card body matches the same 50px height (12px top/bottom frame padding + 26px min-height).
-    expectSelectorBody(desk, ".workbench-shell .space-card-body", "min-height: 50px");
-    expectSelectorBody(desk, ".workbench-shell .space-card-body .text-mirror:not(.text-selection-mirror)", "min-height: 26px");
-    expectSelectorBody(desk, ".workbench-shell .space-card-body .text-editor-textarea", "min-height: 26px");
+    // Empty notebook card body reserves ~4 lines of writing space (12px top/bottom frame padding + 104px min-height).
+    expectSelectorBody(desk, ".workbench-shell .space-card-body", "min-height: 128px");
+    expectSelectorBody(desk, ".workbench-shell .space-card-body .text-mirror:not(.text-selection-mirror)", "min-height: 104px");
+    expectSelectorBody(desk, ".workbench-shell .space-card-body .text-editor-textarea", "min-height: 104px");
   });
 });
