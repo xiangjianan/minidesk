@@ -551,7 +551,6 @@ html[data-theme="dark"] .n-modal-mask {
 
 .dialog-actions > .n-button,
 .notify-panel-actions > button,
-.support-footer > .n-button,
 .workspace-inbox-footer > .n-button {
   flex: 1 1 0;
   min-width: 0;
@@ -1527,84 +1526,6 @@ button.quick-button {
 .quick-dialog {
   width: min(420px, calc(100vw - 32px));
   max-width: calc(100vw - 32px);
-}
-
-.support-dialog {
-  width: min(420px, calc(100vw - 32px));
-}
-
-.support-content {
-  display: grid;
-  gap: 16px;
-}
-
-.support-description {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--app-font-size);
-  line-height: 1.6;
-}
-
-.support-section {
-  display: grid;
-  gap: 8px;
-}
-
-.support-label {
-  color: var(--foreground);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.support-amounts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.support-custom-input {
-  width: 120px;
-}
-
-.support-codes {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 20px;
-}
-
-.support-code {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  margin: 0;
-}
-
-.support-qr {
-  width: 140px;
-  height: 140px;
-  object-fit: contain;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: #fff;
-}
-
-.support-code figcaption {
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.support-thanks {
-  margin: 0;
-  text-align: center;
-  color: var(--primary);
-  font-size: 13px;
-}
-
-.support-footer {
-  display: flex;
-  justify-content: flex-end;
 }
 
 .quick-dialog .n-base-close {
@@ -2939,36 +2860,26 @@ button.todo-star-button {
   text-decoration: line-through;
 }
 
-.todo-item.is-starred .todo-input,
-.today-focus-item .today-focus-input {
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  caret-color: var(--text);
-  background: linear-gradient(90deg, #d946ef 0%, #2563eb 10%, #0f9f6e 20%, #f59e0b 30%, #ef4444 40%, #d946ef 50%, #2563eb 60%, #0f9f6e 70%, #f59e0b 80%, #ef4444 90%, #d946ef 100%);
-  background-size: 200% 100%;
-  background-repeat: repeat-x;
-  -webkit-background-clip: text;
-  background-clip: text;
-  animation: starred-text-flow 4.8s linear infinite;
+@media (prefers-reduced-motion: no-preference) {
+  .todo-input[data-just-starred],
+  .today-focus-input[data-just-starred] {
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    caret-color: var(--text);
+    background: linear-gradient(90deg, #d946ef 0%, #2563eb 10%, #0f9f6e 20%, #f59e0b 30%, #ef4444 40%, #d946ef 50%, #2563eb 60%, #0f9f6e 70%, #f59e0b 80%, #ef4444 90%, #d946ef 100%);
+    background-size: 200% 100%;
+    background-repeat: repeat-x;
+    -webkit-background-clip: text;
+    background-clip: text;
+    animation: starred-text-flow 850ms linear;
+  }
 }
 
-.todo-item.is-starred .todo-input::selection,
-.today-focus-item .today-focus-input::selection {
-  color: var(--selection-text);
-  -webkit-text-fill-color: var(--selection-text);
-  background: var(--selection-bg);
-}
+.quick-button[aria-busy="true"] { cursor: progress; opacity: .6; }
 
-.todo-item.is-starred.is-done .todo-input,
-.today-focus-item.is-done .today-focus-input {
-  text-decoration: line-through;
-  text-decoration-color: var(--muted);
-  background: linear-gradient(90deg, #e879f9 0%, #60a5fa 10%, #4ade80 20%, #fbbf24 30%, #f87171 40%, #e879f9 50%, #60a5fa 60%, #4ade80 70%, #fbbf24 80%, #f87171 90%, #e879f9 100%);
-  background-size: 200% 100%;
-  background-repeat: repeat-x;
-  -webkit-background-clip: text;
-  background-clip: text;
-  animation: starred-text-flow 4.8s linear infinite;
+[data-palette-target] {
+  outline: 2px solid var(--primary) !important;
+  outline-offset: -2px;
 }
 
 .todo-item.deadline-overdue:not(.is-done) .todo-input,
@@ -3032,13 +2943,7 @@ button.todo-star-button {
 .todo-marquee-text {
   display: block;
   flex: none;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  background: linear-gradient(90deg, #d946ef 0%, #2563eb 10%, #0f9f6e 20%, #f59e0b 30%, #ef4444 40%, #d946ef 50%, #2563eb 60%, #0f9f6e 70%, #f59e0b 80%, #ef4444 90%, #d946ef 100%);
-  background-size: 200% 100%;
-  background-clip: text;
-  -webkit-background-clip: text;
-  animation: starred-text-flow 4.8s linear infinite;
+  color: var(--text);
 }
 .is-done .todo-marquee-text {
   text-decoration: line-through;
@@ -7754,7 +7659,7 @@ html[data-theme="dark"] {
   --n-border-checked: 1px solid var(--dialog-primary) !important;
   --n-check-mark-color: var(--dialog-primary-text) !important;
 }
-:is(.dialog-actions, .workspace-inbox-footer, .support-footer, .companion-actions) > .n-button {
+:is(.dialog-actions, .workspace-inbox-footer, .companion-actions) > .n-button {
   --n-border-radius: var(--dialog-radius) !important;
   --n-color: var(--dialog-neutral) !important;
   --n-color-hover: var(--dialog-neutral-hover) !important;
@@ -7776,8 +7681,8 @@ html[data-theme="dark"] {
   color: var(--text) !important;
   box-shadow: none;
 }
-:is(.dialog-actions, .workspace-inbox-footer, .support-footer, .companion-actions) > .n-button :is(.n-button__border, .n-button__state-border) { border-radius: 10px !important; }
-:is(.dialog-actions, .workspace-inbox-footer, .support-footer, .companion-actions) > .n-button .n-button__content { color: inherit !important; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+:is(.dialog-actions, .workspace-inbox-footer, .companion-actions) > .n-button :is(.n-button__border, .n-button__state-border) { border-radius: 10px !important; }
+:is(.dialog-actions, .workspace-inbox-footer, .companion-actions) > .n-button .n-button__content { color: inherit !important; white-space: normal; overflow-wrap: anywhere; text-align: center; }
 :is(.dialog-actions, .workspace-inbox-footer, .companion-actions) > :is(.n-button--primary-type, .quick-dialog-submit, [data-testid="companion-yes"]:not(.is-danger)) {
   --n-color: var(--dialog-primary) !important;
   --n-color-hover: var(--dialog-primary-hover) !important;
@@ -7820,14 +7725,14 @@ html[data-theme="dark"] {
 .companion-actions > .n-button.is-danger :is(.n-button__border, .n-button__state-border) {
   border-color: transparent !important;
 }
-:is(.dialog-actions, .workspace-inbox-footer, .support-footer, .companion-actions) > .n-button.n-button--disabled {
+:is(.dialog-actions, .workspace-inbox-footer, .companion-actions) > .n-button.n-button--disabled {
   --n-color-disabled: var(--dialog-neutral) !important;
   --n-border-disabled: 1px solid var(--dialog-border) !important;
   --n-text-color-disabled: var(--muted) !important;
   color: var(--muted) !important;
   opacity: 0.65;
 }
-:is(.dialog-actions, .workspace-inbox-footer, .support-footer, .companion-actions) > .n-button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+:is(.dialog-actions, .workspace-inbox-footer, .companion-actions) > .n-button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 
 :is(.notify-panel-actions > .notify-panel-action, .image-editor-actions > .image-editor-cancel, .image-editor-actions > .image-editor-save) {
   min-height: 34px;
@@ -7848,7 +7753,7 @@ html[data-theme="dark"] {
 :is(.notify-panel-actions > .notify-panel-action.is-save, .image-editor-actions > .image-editor-save):hover:not(:disabled) { background: var(--dialog-primary-hover); }
 .notify-panel-actions > .notify-panel-action.is-danger { border-color: var(--dialog-danger-border); background: var(--dialog-danger-bg); color: var(--danger); }
 .notify-panel-actions > .notify-panel-action.is-danger:hover:not(:disabled) { background: var(--dialog-danger-hover); }
-:is(.dialog-actions, .workspace-inbox-footer, .support-footer, .companion-actions) > .n-button:not(.n-button--primary-type):not(.n-button--error-type):not(.quick-dialog-submit):not(.is-danger):not([data-testid="companion-yes"]) {
+:is(.dialog-actions, .workspace-inbox-footer, .companion-actions) > .n-button:not(.n-button--primary-type):not(.n-button--error-type):not(.quick-dialog-submit):not(.is-danger):not([data-testid="companion-yes"]) {
   --n-color: var(--dialog-neutral) !important;
   --n-color-hover: var(--dialog-neutral-hover) !important;
   --n-color-pressed: var(--dialog-neutral-hover) !important;

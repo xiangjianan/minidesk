@@ -933,7 +933,6 @@ describe("Naive UI component usage", () => {
       "src/App.vue",
       "src/components/QuickButtons.vue",
       "src/components/ShortcutHelp.vue",
-      "src/components/SupportAuthor.vue",
       "src/components/ImagePreview.vue",
     ];
 
@@ -949,15 +948,12 @@ describe("Naive UI component usage", () => {
     }
   });
 
-  it("uses a slightly stronger gradient for completed pinned reminders", () => {
+  it("keeps completed pinned reminders muted and struck through", () => {
     const styles = read("src/styles.css");
-    const rule = styles.match(/\.todo-item\.is-starred\.is-done \.todo-input,[\s\S]*?\.today-focus-item\.is-done \.today-focus-input\s*\{([\s\S]*?)\}/)?.[1] ?? "";
-
-    expect(rule).toContain("#e879f9");
-    expect(rule).toContain("#60a5fa");
-    expect(rule).toContain("#4ade80");
-    expect(rule).toContain("#fbbf24");
-    expect(rule).toContain("#f87171");
+    const rule = styles.split(".today-focus-item.is-done .today-focus-input {")[1].split("}")[0];
+    expect(rule).toContain("color: var(--muted)");
+    expect(rule).toContain("text-decoration: line-through");
+    expect(rule).not.toContain("gradient");
   });
 
   it("routes about information through a dialog and suggestions to GitHub", () => {

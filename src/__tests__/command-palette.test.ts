@@ -52,6 +52,12 @@ describe("CommandPalette", () => {
     expect(document.querySelector('[data-command-id="space:sp-1"]')).not.toBeNull();
     expect(document.querySelector('[data-command-id="ws:ws-writing"]')).not.toBeNull();
 
+    input.value = "发布时间";
+    input.dispatchEvent(new Event("input"));
+    await nextTick();
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(wrapper.emitted("selectSpace")).toEqual([["sp-1", "发布时间"]]);
+
     // Search for reminder and execute with Enter.
     input.value = "周报";
     input.dispatchEvent(new Event("input"));
@@ -62,7 +68,7 @@ describe("CommandPalette", () => {
 
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     await nextTick();
-    expect(wrapper.emitted("close")).toHaveLength(1);
+    expect(wrapper.emitted("close")).toHaveLength(2);
     expect(wrapper.emitted("selectTodo")).toEqual([["today", "t-1"]]);
   });
 

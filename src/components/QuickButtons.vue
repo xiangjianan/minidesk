@@ -56,6 +56,7 @@ import { createDragAutoScroll, findDragScrollContainer } from "../utils/dragScro
 import HighlightText from "./HighlightText.vue";
 
 const props = withDefaults(defineProps<{
+  pendingApiIds?: ReadonlySet<string>;
   title: string;
   buttons: QuickButton[];
   tags?: QuickTag[];
@@ -1219,7 +1220,7 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
           >
             <div class="quick-tag-clip">
             <MemoTransitionGroup
-              :memo="[buttonContentSignatures[group.id], compact, group.buttons.some(button => button.id === draggingId) ? draggingId : null, globalSearchQuery, uiText]"
+              :memo="[buttonContentSignatures[group.id], pendingApiIds, compact, group.buttons.some(button => button.id === draggingId) ? draggingId : null, globalSearchQuery, uiText]"
               :css="false"
               tag="div"
               class="quick-buttons"
@@ -1239,6 +1240,8 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
                 class="quick-button"
                 :class="{ 'is-hidden': button.hidden, 'is-copy': button.type === 'text', 'is-api': button.type === 'api', 'is-app': button.type === 'app', 'is-dragging': draggingId === button.id, 'is-menu-selected': menu?.id === button.id }"
                 :data-id="button.id"
+                :disabled="pendingApiIds?.has(button.id)"
+                :aria-busy="pendingApiIds?.has(button.id) || undefined"
                 :title="button.title"
                 type="button"
                 draggable="true"

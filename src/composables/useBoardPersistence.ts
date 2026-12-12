@@ -1,3 +1,4 @@
+import { getImagePayloadId } from "../state/images";
 import { ref } from "vue";
 import { saveStateWithConflictCheck } from "../state/storage";
 import type { SaveScope, SaveStateOptions } from "../state/storage";
@@ -26,7 +27,7 @@ export interface BoardPersistenceDeps {
   onMerged: (savedImages: unknown[]) => void;
   /** Save succeeded: broadcast to other tabs. */
   onSaved: (savedState: BoardState) => void;
-  /** Schedule IndexedDB payload pruning (skipped for text-only flushes). */
+  /** Schedule IndexedDB payload pruning when image references change. */
   scheduleImagePayloadPrune: () => void;
   /** Bubble celebration for explicit saves (not debounced auto-saves). */
   showSaveBubble: () => void;
@@ -38,6 +39,18 @@ export interface BoardPersistenceDeps {
  * conflict handling, and the saved/saving/dirty status indicator.
  */
 export function useBoardPersistence(deps: BoardPersistenceDeps) {
+  const payloadIds = (board: BoardState) =>
+    new Set(board.workspaces.flatMap(workspace => workspace.images.map(getImagePayloadId)));
+  let savedPayloadIds = payloadIds(deps.state);
+
+  function checkImageReferences(board: BoardState, schedule = true): void {
+    const nextIds = payloadIds(board);
+    if (nextIds.size !== savedPayloadIds.size || [...nextIds].some(id => !savedPayloadIds.has(id))) {
+      savedPayloadIds = nextIds;
+      if (schedule) deps.scheduleImagePayloadPrune();
+    }
+  }
+
   const saveStatus = ref<SaveStatusKind>("saved");
   const textSaveTimer = ref<number | undefined>();
   const todoSaveTimer = ref<number | undefined>();
@@ -151,9 +164,7 @@ export function useBoardPersistence(deps: BoardPersistenceDeps) {
     }
     deps.onSaved(result.state);
     markSavedSoon();
-    // Payload pruning only matters when image sets may have changed; a text/todo
-    // debounce flush cannot orphan a payload, so skip the IndexedDB sweep.
-    if (scope !== "text") deps.scheduleImagePayloadPrune();
+    checkImageReferences(result.state);
     return true;
   }
 
@@ -200,6 +211,7 @@ export function useBoardPersistence(deps: BoardPersistenceDeps) {
 
   return {
     saveStatus,
+    checkImageReferences,
     textSaveTimer,
     todoSaveTimer,
     scheduleTextSave,

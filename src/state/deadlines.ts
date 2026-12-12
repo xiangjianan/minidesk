@@ -239,7 +239,6 @@ function getDisplayTimeLabel(date: Date, language: AppLanguage = DEFAULT_LANGUAG
 
 function getCompactTimeLabel(date: Date): string {
   const hour = String(date.getHours()).padStart(2, "0");
-  if (date.getMinutes() === 0) return hour;
   return `${hour}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
 

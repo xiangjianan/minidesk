@@ -1808,19 +1808,12 @@ describe("TodoPanel", () => {
     expect(overdue).toContain("animation: none");
   });
 
-  it("applies a flowing multicolor text effect to starred reminders", () => {
+  it("limits the reminder gradient to a short star gesture", () => {
     const styles = readFileSync(resolve(__dirname, "../styles.css"), "utf8");
-
-    expect(styles).toContain("@keyframes starred-text-flow");
-    expect(styles).toMatch(/\.todo-item\.is-starred \.todo-input,[\s\S]*?\.today-focus-item \.today-focus-input\s*\{[\s\S]*?linear-gradient/s);
-    expect(styles).toMatch(/\.todo-item\.is-starred \.todo-input,[\s\S]*?background-size: 200% 100%/s);
-    expect(styles).toMatch(/\.todo-item\.is-starred \.todo-input,[\s\S]*?background-repeat: repeat-x/s);
-    expect(styles).toMatch(/\.todo-item\.is-starred \.todo-input,[\s\S]*?animation: starred-text-flow/s);
-    expect(styles).toMatch(/\.todo-item\.is-starred\.is-done \.todo-input,[\s\S]*?\.today-focus-item\.is-done \.today-focus-input\s*\{[\s\S]*?linear-gradient/s);
-    expect(styles).toMatch(/\.todo-item\.is-starred\.is-done \.todo-input,[\s\S]*?text-decoration: line-through/s);
-    expect(styles).toMatch(/\.todo-item\.is-starred\.is-done \.todo-input,[\s\S]*?animation: starred-text-flow/s);
-    expect(styles).toMatch(/@keyframes starred-text-flow\s*\{[\s\S]*?background-position: 0% 50%[\s\S]*?background-position: -100% 50%/s);
-    expect(styles).toMatch(/\.todo-item\.is-starred \.todo-input::selection,[\s\S]*?\.today-focus-item \.today-focus-input::selection\s*\{[\s\S]*?-webkit-text-fill-color: var\(--selection-text\)/s);
+    expect(styles).toContain(".todo-input[data-just-starred]");
+    expect(styles).toContain(".today-focus-input[data-just-starred]");
+    expect(styles).toContain("animation: starred-text-flow 850ms linear;");
+    expect(styles).not.toContain(".todo-item.is-starred .todo-input,");
   });
 
   it("uses an inset soft background for the reminder editing state", () => {
@@ -1864,14 +1857,14 @@ describe("TodoPanel", () => {
       });
       try {
         expect(wrapper.findAll(".todo-deadline-label").map((item) => item.text())).toEqual([
-          "今天 09",
-          "今天 18",
-          "后天 18",
-          "6/2 18",
-          "今天 09",
-          "今天 18",
-          "后天 18",
-          "6/2 18",
+          "今天 09:00",
+          "今天 18:00",
+          "后天 18:00",
+          "6/2 18:00",
+          "今天 09:00",
+          "今天 18:00",
+          "后天 18:00",
+          "6/2 18:00",
         ]);
         expect(wrapper.findAll(".todo-item")[0].classes()).toContain("deadline-overdue");
         expect(wrapper.findAll(".todo-item")[1].classes()).toContain("deadline-due-soon");
@@ -2103,13 +2096,13 @@ describe("TodoPanel", () => {
     });
 
     try {
-      expect(wrapper.find(".todo-item .todo-deadline-label").text()).toBe("今天 10");
+      expect(wrapper.find(".todo-item .todo-deadline-label").text()).toBe("今天 10:00");
 
       vi.setSystemTime(new Date(2026, 4, 25, 10, 0, 31));
       await vi.advanceTimersByTimeAsync(60_000);
       await wrapper.vm.$nextTick();
 
-      expect(wrapper.find(".todo-item .todo-deadline-label").text()).toBe("今天 10");
+      expect(wrapper.find(".todo-item .todo-deadline-label").text()).toBe("今天 10:00");
     } finally {
       wrapper.unmount();
       vi.useRealTimers();
@@ -2145,26 +2138,26 @@ describe("TodoPanel", () => {
       vi.setSystemTime(new Date(2026, 4, 25, 9, 59));
       wrapper = mountPanel();
 
-      expect(wrapper.get(".todo-deadline-label").text()).toBe("今天 10");
+      expect(wrapper.get(".todo-deadline-label").text()).toBe("今天 10:00");
 
       vi.setSystemTime(new Date(2026, 4, 25, 10, 1));
       window.dispatchEvent(new Event("focus"));
       await wrapper.vm.$nextTick();
 
-      expect(wrapper.get(".todo-deadline-label").text()).toBe("今天 10");
+      expect(wrapper.get(".todo-deadline-label").text()).toBe("今天 10:00");
       wrapper.unmount();
       wrapper = undefined;
 
       vi.setSystemTime(new Date(2026, 4, 25, 9, 59));
       wrapper = mountPanel();
 
-      expect(wrapper.get(".todo-deadline-label").text()).toBe("今天 10");
+      expect(wrapper.get(".todo-deadline-label").text()).toBe("今天 10:00");
 
       vi.setSystemTime(new Date(2026, 4, 25, 10, 1));
       document.dispatchEvent(new Event("visibilitychange"));
       await wrapper.vm.$nextTick();
 
-      expect(wrapper.get(".todo-deadline-label").text()).toBe("今天 10");
+      expect(wrapper.get(".todo-deadline-label").text()).toBe("今天 10:00");
     } finally {
       wrapper?.unmount();
       visibilityStateSpy.mockRestore();
@@ -2204,8 +2197,8 @@ describe("TodoPanel", () => {
     });
 
     try {
-      expect(wrapper.find(".todo-item .todo-deadline-label").text()).toBe("今天 18");
-      expect(wrapper.find(".today-focus-item .todo-deadline-label").text()).toBe("今天 18");
+      expect(wrapper.find(".todo-item .todo-deadline-label").text()).toBe("今天 18:00");
+      expect(wrapper.find(".today-focus-item .todo-deadline-label").text()).toBe("今天 18:00");
 
       const urgencyClasses = ["deadline-overdue", "deadline-due-soon", "deadline-upcoming", "deadline-later"];
       expect(wrapper.get(".todo-item").classes()).not.toEqual(expect.arrayContaining(urgencyClasses));

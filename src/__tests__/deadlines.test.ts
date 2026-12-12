@@ -42,27 +42,27 @@ describe("notification time helpers", () => {
 
     expect(getNotifyDisplay(new Date(2026, 4, 25, 9).getTime(), now)).toEqual({
       label: "今天上午 9:00",
-      compactLabel: "今天 09",
+      compactLabel: "今天 09:00",
       urgency: "overdue",
     });
     expect(getNotifyDisplay(new Date(2026, 4, 25, 18).getTime(), now)).toEqual({
       label: "今天下午 6:00",
-      compactLabel: "今天 18",
+      compactLabel: "今天 18:00",
       urgency: "due-soon",
     });
     expect(getNotifyDisplay(new Date(2026, 4, 26, 9).getTime(), now)).toEqual({
       label: "明天上午 9:00",
-      compactLabel: "明天 09",
+      compactLabel: "明天 09:00",
       urgency: "due-soon",
     });
     expect(getNotifyDisplay(new Date(2026, 4, 27, 18).getTime(), now)).toEqual({
       label: "后天下午 6:00",
-      compactLabel: "后天 18",
+      compactLabel: "后天 18:00",
       urgency: "upcoming",
     });
     expect(getNotifyDisplay(new Date(2026, 5, 2, 18).getTime(), now)).toEqual({
       label: "6/2 下午 6:00",
-      compactLabel: "6/2 18",
+      compactLabel: "6/2 18:00",
       urgency: "later",
     });
   });
@@ -72,7 +72,7 @@ describe("notification time helpers", () => {
 
     expect(getNotifyDisplay(new Date(2026, 4, 26, 23).getTime(), now)).toEqual({
       label: "明天晚上 11:00",
-      compactLabel: "明天 23",
+      compactLabel: "明天 23:00",
       urgency: "upcoming",
     });
   });
@@ -82,17 +82,17 @@ describe("notification time helpers", () => {
 
     expect(getNotifyDisplay(new Date(2026, 4, 29, 18).getTime(), now)).toEqual({
       label: "4天后 下午 6:00",
-      compactLabel: "4天后 18",
+      compactLabel: "4天后 18:00",
       urgency: "upcoming",
     });
     expect(getNotifyDisplay(new Date(2026, 5, 1, 18).getTime(), now)).toEqual({
       label: "1周后 下午 6:00",
-      compactLabel: "1周后 18",
+      compactLabel: "1周后 18:00",
       urgency: "upcoming",
     });
     expect(getNotifyDisplay(new Date(2026, 5, 2, 18).getTime(), now)).toEqual({
       label: "6/2 下午 6:00",
-      compactLabel: "6/2 18",
+      compactLabel: "6/2 18:00",
       urgency: "later",
     });
   });
@@ -102,17 +102,17 @@ describe("notification time helpers", () => {
 
     expect(getNotifyDisplay(new Date(2026, 4, 22, 18).getTime(), now)).toEqual({
       label: "3天前 下午 6:00",
-      compactLabel: "3天前 18",
+      compactLabel: "3天前 18:00",
       urgency: "overdue",
     });
     expect(getNotifyDisplay(new Date(2026, 4, 18, 18).getTime(), now)).toEqual({
       label: "1周前 下午 6:00",
-      compactLabel: "1周前 18",
+      compactLabel: "1周前 18:00",
       urgency: "overdue",
     });
     expect(getNotifyDisplay(new Date(2026, 4, 17, 18).getTime(), now)).toEqual({
       label: "5/17 下午 6:00",
-      compactLabel: "5/17 18",
+      compactLabel: "5/17 18:00",
       urgency: "overdue",
     });
   });

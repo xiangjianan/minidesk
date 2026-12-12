@@ -922,7 +922,7 @@ html[data-theme="dark"] .workbench-shell .space-text-panel {
   }
 }
 
-/* Status marks use accent colors; pinned text keeps its flowing gradient. */
+/* Status marks use accent colors. */
 .workbench-shell .todo-star-button.is-starred { color: var(--desk-accent-amber); }
 .workbench-shell .todo-star-button.is-starred svg { fill: currentColor; }
 .workbench-shell .todo-item .todo-checkbox:checked,
@@ -930,7 +930,7 @@ html[data-theme="dark"] .workbench-shell .space-text-panel {
   border-color: var(--desk-accent-emerald);
   background: var(--desk-accent-emerald);
 }
-.workbench-shell .todo-item.is-done:not(.is-starred) .todo-input {
+.workbench-shell .todo-item.is-done .todo-input {
   color: var(--muted);
   -webkit-text-fill-color: var(--muted);
 }
@@ -1610,7 +1610,6 @@ button.quick-type-segment.is-active .n-icon {
 /* Unified right-aligned modal dialog actions across the entire app. */
 .dialog-actions,
 .workspace-inbox-footer,
-.support-footer,
 .n-dialog__action.dialog-actions {
   display: flex;
   align-items: center;
@@ -1620,7 +1619,6 @@ button.quick-type-segment.is-active .n-icon {
 
 .dialog-actions > .n-button,
 .workspace-inbox-footer > .n-button,
-.support-footer > .n-button,
 .n-dialog__action.dialog-actions > .n-button {
   flex: 0 0 auto;
   min-width: 78px;

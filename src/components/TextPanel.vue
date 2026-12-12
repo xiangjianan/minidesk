@@ -1530,6 +1530,7 @@ function restoreSelection(textarea: HTMLTextAreaElement, selection: { start: num
         :draggable="canDragSelectedText"
         spellcheck="false"
         @input="update"
+        @palette-reveal="revealCaretInTextarea($event.currentTarget as HTMLTextAreaElement)"
         @keydown="handleKeydown"
         @mouseup="rememberCaret"
         @pointerdown="handlePointerDown"

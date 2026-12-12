@@ -124,11 +124,11 @@ import {
 } from "./state/storage";
 import type { ImagePlacementHint, ImageReplacementHint, SaveScope } from "./state/storage";
 import { appendContinuingListFormat } from "./utils/textEditor";
+import { setStickySelection } from "./utils/caret";
 import { MOTION_DURATION_MEDIUM } from "./state/motion";
 import type { AppLanguage, BoardState, CompanionGifTheme, DraggedTodo, GuideKey, ImagePasteFeedback, ImagePasteRequest, LineItem, QuickApiBodyType, QuickApiHeader, QuickApiMethod, QuickButton, QuickButtonType, StoredImage, TodoItem, TodoListConfig, TodoListId, TodoPeriod, TodoStarChange, WorkspaceData, WorkspaceInbox, WorkspaceMoveTarget, WorkspaceSpace, ZoneKey } from "./types";
 
 const ShortcutHelp = defineAsyncComponent(() => import("./components/ShortcutHelp.vue"));
-const SupportAuthor = defineAsyncComponent(() => import("./components/SupportAuthor.vue"));
 // 配对弹窗含 qrcode 依赖，异步加载避免二维码库进主包；v-if + :key 用法与同步组件一致。
 const WorkspaceInboxDialog = defineAsyncComponent(() => import("./components/WorkspaceInboxDialog.vue"));
 
@@ -204,6 +204,7 @@ const {
 
 const {
   saveStatus,
+  checkImageReferences,
   textSaveTimer,
   todoSaveTimer,
   scheduleTextSave,
@@ -470,48 +471,81 @@ const pendingClearPayloadIds = new Set<string>();
 const shortcutHelpVisible = ref(false);
 const commandPaletteVisible = ref(false);
 
+const flashTimers = new WeakMap<HTMLElement, number>();
+function flashTarget(target: HTMLElement, attribute = "data-palette-target"): void {
+  window.clearTimeout(flashTimers.get(target));
+  target.setAttribute(attribute, "");
+  flashTimers.set(target, window.setTimeout(() => target.removeAttribute(attribute), 900));
+}
+
+function revealPaletteTarget(target: HTMLElement): void {
+  target.scrollIntoView?.({ block: "center", inline: "nearest" });
+  flashTarget(target);
+}
+
 function runQuickButtonFromPalette(id: string): void {
-  if (!activeWorkspace.value.zoneVisibility.notes) {
-    toggleActiveWorkspaceZone("notes");
+  const workspace = activeWorkspace.value;
+  const button = workspace.quickButtons.find(item => item.id === id);
+  if (!button || pendingApiIds.value.has(id)) return;
+  const tag = workspace.quickTags.find(item => item.id === button.tagId);
+  if (!workspace.zoneVisibility.notes || (tag ? tag.collapsed : workspace.quickOtherCollapsed)) {
+    workspace.zoneVisibility.notes = true;
+    if (tag) tag.collapsed = false;
+    else workspace.quickOtherCollapsed = false;
+    persistNow();
   }
-  const el = document.querySelector<HTMLElement>(`.quick-button[data-id="${CSS.escape(id)}"]`) ?? undefined;
-  void handleQuickButton(id, el);
-}
-
-function selectTodoFromPalette(period: string, id: string): void {
-  if (!activeWorkspace.value.zoneVisibility.tasks) {
-    toggleActiveWorkspaceZone("tasks");
-  }
+  const findButton = () => document.querySelector<HTMLElement>(`.quick-button[data-id="${cssAttrValue(id)}"]`);
+  // Keep clipboard and window.open inside the user gesture.
+  void handleQuickButton(id, findButton() ?? undefined);
   void nextTick(() => {
-    const input = document.querySelector<HTMLInputElement>(
-      `.todo-input[data-period="${CSS.escape(period)}"][data-todo-id="${CSS.escape(id)}"]`,
-    );
-    if (!input) return;
-    input.scrollIntoView({ block: "center", behavior: "smooth" });
-    input.click();
-    input.focus({ preventScroll: true });
+    const target = findButton();
+    if (target) revealPaletteTarget(target);
   });
 }
 
-function selectSpaceFromPalette(id: string): void {
-  if (!activeWorkspace.value.zoneVisibility.workspace) {
-    toggleActiveWorkspaceZone("workspace");
+async function selectTodoFromPalette(period: string, id: string): Promise<void> {
+  const workspace = activeWorkspace.value;
+  const list = workspace.todoLists.find(item => item.id === period);
+  const todo = workspace.todos[period]?.find(item => item.id === id);
+  if (!list || !todo) return;
+  if (!workspace.zoneVisibility.tasks || list.collapsed || (todo.done && !workspace.showCompletedTodos[period])) {
+    workspace.zoneVisibility.tasks = true;
+    list.collapsed = false;
+    if (todo.done) workspace.showCompletedTodos[period] = true;
+    persistNow();
   }
-  const space = activeWorkspace.value.spaces.find((item) => item.id === id);
-  if (space && space.collapsed !== false) {
-    space.collapsed = false;
-  }
+  await nextTick();
+  const input = getTodoInput(period, id);
+  if (!input) return;
+  input.click();
+  input.focus({ preventScroll: true });
+  revealPaletteTarget(input.closest<HTMLElement>(".todo-item") ?? input);
+}
+
+async function selectSpaceFromPalette(id: string, query: string): Promise<void> {
+  const workspace = activeWorkspace.value;
+  const space = workspace.spaces.find(item => item.id === id);
+  if (!space) return;
+  workspace.zoneVisibility.workspace = true;
+  space.collapsed = false;
   activateSpace(id);
-  void nextTick(() => {
-    const textarea = document.querySelector<HTMLTextAreaElement>(
-      `.workspace-panel [data-space-card-id="${cssAttrValue(id)}"] .text-editor-textarea`,
-    ) ?? document.querySelector<HTMLTextAreaElement>(".workspace-panel .text-editor-textarea");
-    textarea?.click();
-    textarea?.focus({ preventScroll: true });
-  });
+  await nextTick();
+  const textarea = document.querySelector<HTMLTextAreaElement>(
+    `.workspace-panel [data-space-card-id="${cssAttrValue(id)}"] .text-editor-textarea`,
+  );
+  if (!textarea) return;
+  textarea.click();
+  await nextTick();
+  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+  if (!textarea.isConnected || document.activeElement !== textarea) return;
+  revealPaletteTarget(textarea.closest<HTMLElement>(".space-card") ?? textarea);
+  const offset = query ? textarea.value.toLowerCase().indexOf(query) : -1;
+  if (offset >= 0) {
+    setStickySelection(textarea, offset, offset + query.length);
+    textarea.dispatchEvent(new Event("palette-reveal"));
+  }
 }
 const aboutVisible = ref(false);
-const supportDialogVisible = ref(false);
 const updateCheckVisible = ref(false);
 const updateChecking = ref(false);
 const isMobileBlocked = ref(getInitialMobileBlocked());
@@ -1813,7 +1847,7 @@ async function persistImageReplacement(
   }
   broadcastStateSaved();
   markSavedSoon();
-  scheduleImagePayloadPrune();
+  checkImageReferences(result.state);
   return true;
 }
 
@@ -1982,6 +2016,7 @@ async function applyExternalStoredState(raw?: string): Promise<void> {
       }
     }
     Object.assign(state, nextState);
+    checkImageReferences(nextState, false);
     resetTextGenerationBaseline();
     applyTheme();
     lastUndoSnapshot.value = createUndoSnapshot();
@@ -2969,7 +3004,20 @@ async function copyQuickText(id: string, anchor?: HTMLElement): Promise<void> {
   await copyQuickValue(button.title, anchor);
 }
 
+const pendingApiIds = ref(new Set<string>());
 async function callQuickApi(button: QuickButton, anchor?: HTMLElement): Promise<void> {
+  if (pendingApiIds.value.has(button.id)) return;
+  pendingApiIds.value = new Set(pendingApiIds.value).add(button.id);
+  try {
+    await requestQuickApi(button, anchor);
+  } finally {
+    const remaining = new Set(pendingApiIds.value);
+    remaining.delete(button.id);
+    pendingApiIds.value = remaining;
+  }
+}
+
+async function requestQuickApi(button: QuickButton, anchor?: HTMLElement): Promise<void> {
   showBubbleText(getQuickApiInvokedMessage(button.title), anchor, { explicit: true, hideCompanionAfter: true }, 2200);
   try {
     const response = await fetch(normalizeLink(button.value), buildQuickApiRequest(button));
@@ -3366,8 +3414,15 @@ function toggleTodoStar(change: TodoStarChange): void {
   const todo = getTodos(period).find((item) => item.id === id);
   if (!todo) return;
   if (!starred && !todo.starred) return;
+  const newlyStarred = starred && !todo.starred;
   activeWorkspace.value.todos = starTodo(activeWorkspace.value.todos, period, id, starred);
   persistNow();
+  if (newlyStarred) {
+    void nextTick(() => {
+      const selector = `input[data-period="${cssAttrValue(period)}"][data-todo-id="${cssAttrValue(id)}"]`;
+      document.querySelectorAll<HTMLInputElement>(selector).forEach(input => flashTarget(input, "data-just-starred"));
+    });
+  }
 }
 
 function updateTodoNotify(period: TodoPeriod, id: string, notifyAt: number | undefined, anchor?: HTMLElement): void {
@@ -4520,7 +4575,6 @@ function moveItem<T extends { id: string }>(items: T[], dragId: string, targetId
           @clear-data="clearData"
           @about="about"
           @suggest="suggestIssue"
-          @support="supportDialogVisible = true"
           @shortcut-help="shortcutHelpVisible = true"
           @check-update="manualCheckUpdate"
           @language="updateLanguage"
@@ -4569,6 +4623,7 @@ function moveItem<T extends { id: string }>(items: T[], dragId: string, targetId
 
       <template #notes>
         <QuickButtons
+          :pending-api-ids="pendingApiIds"
           :title="titles['quick-title']"
           :tags="activeWorkspace.quickTags"
           :buttons="activeWorkspace.quickButtons"
@@ -4841,7 +4896,6 @@ function moveItem<T extends { id: string }>(items: T[], dragId: string, targetId
       @export-workspace="exportCurrentWorkspace()"
       @open-shortcut-help="shortcutHelpVisible = true"
     />
-    <SupportAuthor :show="supportDialogVisible" :language="state.language" @close="supportDialogVisible = false" />
     <NModal :show="exampleDialogVisible && !isMobileBlocked" :auto-focus="false" :mask-closable="false" :closable="false" preset="card" class="workspace-dialog-modal" :title="EXAMPLE_DESKTOP_TEXT[state.language].title" style="width: min(440px, calc(100vw - 32px))">
       <p>{{ EXAMPLE_DESKTOP_TEXT[state.language].description }}</p>
       <template #footer>

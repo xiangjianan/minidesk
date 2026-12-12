@@ -71,7 +71,7 @@ const emit = defineEmits<{
   close: [];
   runQuickButton: [id: string];
   selectTodo: [period: string, id: string];
-  selectSpace: [id: string];
+  selectSpace: [id: string, query: string];
   switchWorkspace: [id: string];
   setTheme: [theme: ThemeMode];
   toggleZone: [zone: ZoneKey];
@@ -131,7 +131,9 @@ function findMatchingNoteSnippet(space: WorkspaceSpace, needle: string): string 
     return first.length > 60 ? `${first.slice(0, 60)}…` : first;
   }
   const hit = nonEmpty.find((line) => line.toLowerCase().includes(needle)) ?? nonEmpty[0];
-  return hit.length > 60 ? `${hit.slice(0, 60)}…` : hit;
+  const offset = Math.max(0, hit.toLowerCase().indexOf(needle) - 20);
+  const end = offset + Math.max(60, needle.length + 20);
+  return (offset ? "…" : "") + hit.slice(offset, end) + (hit.length > end ? "…" : "");
 }
 
 function matchesQuery(needle: string, ...fields: Array<string | undefined>): boolean {
@@ -191,15 +193,14 @@ const allItems = computed<PaletteItem[]>(() => {
   // 3. Notebooks
   const matchedNotes: PaletteItem[] = [];
   for (const space of props.spaces) {
-    const bodyText = space.lines.map((line) => line.text).join(" ");
-    if (!matchesQuery(needle, space.title, bodyText)) continue;
+    if (!matchesQuery(needle, space.title) && !space.lines.some(line => matchesQuery(needle, line.text))) continue;
     matchedNotes.push({
       id: `space:${space.id}`,
       group: "notes",
       title: space.title,
       subtitle: findMatchingNoteSnippet(space, needle),
       icon: NotesAreaIcon,
-      run: () => emit("selectSpace", space.id),
+      run: () => emit("selectSpace", space.id, needle),
     });
   }
   items.push(...(needle ? matchedNotes.slice(0, 6) : matchedNotes.slice(0, 3)));
