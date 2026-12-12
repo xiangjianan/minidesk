@@ -102,6 +102,7 @@ import { loadAiEnabled, loadAiPrivacyConsent, saveAiEnabled, saveAiPrivacyConsen
 import { polishClipboardText } from "./sync/polishClient";
 import type { PolishKind, PolishResult, PolishStyle, PolishTodoItem } from "./sync/polishClient";
 import type { SmartPastePhase } from "./utils/smartPaste";
+import { getDocumentPictureInPictureApi } from "./utils/documentPip";
 import { copyTextToClipboard } from "./utils/clipboard";
 import { binaryStringToBytes } from "./utils/base64";
 import { observeMediaQuery } from "./utils/mediaQuery";
@@ -2993,7 +2994,7 @@ async function handleQuickButton(id: string, anchor?: HTMLElement): Promise<void
 }
 
 async function copyQuickValue(value: string, anchor?: HTMLElement): Promise<void> {
-  const copied = await copyTextToClipboard(value, shouldBlockBoardEffects);
+  const copied = await copyTextToClipboard(value, shouldBlockBoardEffects, anchor?.ownerDocument.defaultView ?? undefined);
   if (shouldBlockBoardEffects()) return;
   if (copied) {
     showBubbleText(getQuickTextCopiedMessage(value), anchor, { explicit: true, hideCompanionAfter: true }, 4000);
@@ -3369,7 +3370,9 @@ function focusTodoInput(period: TodoPeriod, id: string): void {
 }
 
 function getTodoInputs(period: TodoPeriod): HTMLInputElement[] {
-  return Array.from(document.querySelectorAll<HTMLInputElement>(".todo-input"))
+  const pipDocument = getDocumentPictureInPictureApi()?.window?.document;
+  const documents = pipDocument ? [document, pipDocument] : [document];
+  return documents.flatMap(doc => Array.from(doc.querySelectorAll<HTMLInputElement>(".todo-input")))
     .filter((item) => item.dataset.testid === `todo-input-${period}`);
 }
 
@@ -4635,6 +4638,7 @@ function moveItem<T extends { id: string }>(items: T[], dragId: string, targetId
 
       <template #notes>
         <QuickButtons
+          :workspace-id="state.activeWorkspaceId"
           :fullscreen-id="activeWorkspace.fullscreenGroups?.quick ?? null"
           @update:fullscreen-id="updateFullscreenGroup('quick', $event)"
           :pending-api-ids="pendingApiIds"
@@ -4675,6 +4679,7 @@ function moveItem<T extends { id: string }>(items: T[], dragId: string, targetId
 
       <template #tasks>
         <TodoPanel
+          :workspace-id="state.activeWorkspaceId"
           :fullscreen-id="activeWorkspace.fullscreenGroups?.todos ?? null"
           @update:fullscreen-id="updateFullscreenGroup('todos', $event)"
           :todo-lists="displayTodoLists"

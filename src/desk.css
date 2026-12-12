@@ -3594,3 +3594,35 @@ html[data-theme="dark"] .workbench-shell.workbench-shell :is(.space-card, .space
 .workbench-shell .todo-panel.is-group-fullscreen .todo-list-scrollbar::-webkit-scrollbar {
   width: var(--scrollbar-size);
 }
+
+body.pip-body .group-pip-root {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+}
+
+.group-pip-title {
+  flex: none;
+  padding: 10px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workbench-shell .group-pip-root > :is(.quick-tag-content, .todo-list-shell) {
+  flex: 1;
+  min-height: 0;
+}
+
+.workbench-shell .group-pip-root :is(.quick-tag-clip, .todo-list-scrollbar) {
+  overflow-y: auto;
+  min-height: 0;
+}

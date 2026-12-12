@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useGroupPip } from "../composables/useGroupPip";
 import { beginDragDelete } from "../utils/dragDelete";
 import { QuickAreaIcon as FlashOutline } from "../utils/areaIcons";
 import SmartPasteIcon from "./SmartPasteIcon.vue";
@@ -30,6 +31,7 @@ import {
   CircleHelp as HelpCircleOutline,
   Link as LinkOutline,
   Maximize2,
+  PictureInPicture2,
   Minimize2,
   Maximize2 as ResizeOutline,
   ArrowLeftRight as SwapHorizontalOutline,
@@ -56,6 +58,7 @@ import { createDragAutoScroll, findDragScrollContainer } from "../utils/dragScro
 import HighlightText from "./HighlightText.vue";
 
 const props = withDefaults(defineProps<{
+  workspaceId?: string;
   pendingApiIds?: ReadonlySet<string>;
   title: string;
   buttons: QuickButton[];
@@ -384,6 +387,10 @@ const areaMenuOptions = computed<DropdownOption[]>(() => [
   { label: props.compact ? uiText.value.quick.largeButtons : uiText.value.quick.compactButtons, key: "toggle-compact", icon: renderIcon(ResizeOutline) },
   { ...guideMenuOption.value, icon: renderIcon(HelpCircleOutline) },
 ]);
+const { pipSupported, pipId, pipTarget, togglePip, closePip } = useGroupPip(
+  () => props.workspaceId, () => groupedButtons.value, "quick-tag-group",
+);
+
 const menuOptions = computed<DropdownOption[]>(() => {
   if (menu.value?.tagId && !menu.value.id) {
     const tag = props.tags.find(item => item.id === menu.value?.tagId);
@@ -392,6 +399,11 @@ const menuOptions = computed<DropdownOption[]>(() => {
     return [
       { label: uiText.value.common.rename, key: "edit-tag", icon: renderIcon(CreateOutline) },
       buildCardColorMenuOption(tag?.backgroundColor, uiText.value),
+      ...(pipSupported ? [{
+        label: pipId.value === tag?.id ? uiText.value.space.returnFromPopOut : uiText.value.space.popOut,
+        key: "toggle-pip",
+        icon: renderIcon(PictureInPicture2),
+      }] : []),
       {
         label: isFocusedTarget ? uiText.value.common.exitFullscreen : uiText.value.common.fullscreen,
         key: isFocusedTarget ? "exit-focus-tag" : "focus-tag",
@@ -667,6 +679,10 @@ function handleMenuSelect(key: string): void {
   }
   if (key === "edit-tag" && tagId) {
     void listCreateDialog.value?.open(anchor, props.tags.find(tag => tag.id === tagId));
+    return;
+  }
+  if (key === "toggle-pip" && tagId) {
+    void togglePip(tagId);
     return;
   }
   if (key === "focus-tag" && tagId) {
@@ -1212,11 +1228,16 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
               <NIcon :component="Ellipsis" />
             </button>
           </div>
+          <button v-if="pipId === group.id" type="button" class="space-pip-placeholder" @click.stop="closePip">
+            {{ uiText.space.floatingPlaceholder }}
+          </button>
+          <Teleport :disabled="pipId !== group.id" :to="pipId === group.id ? pipTarget : 'body'">
+            <div v-if="pipId === group.id" class="group-pip-title">{{ group.title }}</div>
           <div
             class="quick-tag-content"
-            :class="{ 'is-collapsed': group.collapsed && !isGroupFocused(group.id) }"
-            :aria-hidden="group.collapsed && !isGroupFocused(group.id)"
-            :inert="group.collapsed && !isGroupFocused(group.id)"
+            :class="{ 'is-collapsed': group.collapsed && !isGroupFocused(group.id) && pipId !== group.id }"
+            :aria-hidden="group.collapsed && !isGroupFocused(group.id) && pipId !== group.id"
+            :inert="group.collapsed && !isGroupFocused(group.id) && pipId !== group.id"
           >
             <div class="quick-tag-clip">
             <MemoTransitionGroup
@@ -1274,12 +1295,13 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
             </button>
             </div>
           </div>
+          </Teleport>
         </section>
         </TransitionGroup>
       </div>
     </NScrollbar>
 
-    <ContextMenu v-if="menu" :x="menu.x" :y="menu.y" :options="menuOptions"
+    <ContextMenu v-if="menu" :to="pipTarget?.contains(menu.anchor ?? null) ? pipTarget : undefined" :x="menu.x" :y="menu.y" :options="menuOptions"
       :polish-labels="true"
       @select="handleMenuSelect" @clickoutside="exclusiveMenu.handleClickOutside" />
 

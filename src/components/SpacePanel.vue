@@ -634,7 +634,7 @@ const menuOptions = computed<DropdownOption[]>(() => {
       icon: renderIcon(PictureInPicture2),
     }] : []),
     {
-      label: isFocusedTarget ? uiText.value.space.exitFocus : uiText.value.space.focus,
+      label: isFocusedTarget ? uiText.value.common.exitFullscreen : uiText.value.common.fullscreen,
       key: isFocusedTarget ? "exit-focus" : "focus",
       icon: renderIcon(isFocusedTarget ? Minimize2 : Maximize2),
     },
@@ -1354,8 +1354,8 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
             class="icon-button space-card-action-btn"
             type="button"
             data-testid="space-exit-focus"
-            :aria-label="uiText.space.exitFocus"
-            :title="uiText.space.exitFocus"
+            :aria-label="uiText.common.exitFullscreen"
+            :title="uiText.common.exitFullscreen"
             @mousedown.prevent
             @click="exitFocus"
           >
@@ -1516,8 +1516,8 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
                     class="icon-button space-card-action-btn"
                     type="button"
                     data-testid="space-focus-button"
-                    :aria-label="uiText.space.focus"
-                    :title="uiText.space.focus"
+                    :aria-label="uiText.common.fullscreen"
+                    :title="uiText.common.fullscreen"
                     @mousedown.prevent
                     @click="enterFocus(space.id)"
                   >

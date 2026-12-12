@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useGroupPip } from "../composables/useGroupPip";
 import { beginDragDelete } from "../utils/dragDelete";
 import { RemindersAreaIcon as CheckboxOutline } from "../utils/areaIcons";
 import SmartPasteIcon from "./SmartPasteIcon.vue";
@@ -26,6 +27,7 @@ import {
   Link as LinkOutline,
   LayoutGrid as GridOutline,
   Maximize2,
+  PictureInPicture2,
   Minimize2,
   Bell as NotificationsOutline,
   Scissors as CutOutline,
@@ -87,6 +89,7 @@ import { computePanelColumnCount, normalizeTodoMaxColumns, TODO_COLUMN_LIMIT_OPT
 import { MOTION_DURATION_MEDIUM, MOTION_EASE } from "../state/motion";
 
 const props = withDefaults(defineProps<{
+  workspaceId?: string;
   todoLists?: TodoListConfig[];
   inboxTodoListId?: string;
   maxColumns?: number;
@@ -431,6 +434,10 @@ function columnLimitMenu(): DropdownOption {
   };
 }
 
+const { pipSupported, pipId, pipTarget, togglePip, closePip } = useGroupPip(
+  () => props.workspaceId, () => effectiveTodoLists.value, "todo-section",
+);
+
 const menuOptions = computed<DropdownOption[]>(() => {
   if (menu.value?.sectionActions) {
     const list = getListById(menu.value.period);
@@ -439,6 +446,11 @@ const menuOptions = computed<DropdownOption[]>(() => {
     return [
       { label: uiText.value.common.rename, key: "edit-list", icon: renderIcon(CreateOutline) },
       buildCardColorMenuOption(list.backgroundColor, uiText.value),
+      ...(pipSupported ? [{
+        label: pipId.value === list.id ? uiText.value.space.returnFromPopOut : uiText.value.space.popOut,
+        key: "toggle-pip",
+        icon: renderIcon(PictureInPicture2),
+      }] : []),
       {
         label: isFocusedTarget ? uiText.value.common.exitFullscreen : uiText.value.common.fullscreen,
         key: isFocusedTarget ? "exit-focus-list" : "focus-list",
@@ -1173,7 +1185,7 @@ const HOVER_SCROLL_PAUSE_END = 760;
 
 function startHoverScroll(input: HTMLInputElement | null): void {
   if (!input) return;
-  if (document.activeElement === input) return;
+  if (input.ownerDocument.activeElement === input) return;
   const overflow = input.scrollWidth - input.clientWidth;
   if (overflow <= 1) return;
   stopHoverScroll(input);
@@ -1223,7 +1235,7 @@ function startHoverScroll(input: HTMLInputElement | null): void {
   let origin = 0;
 
   const tick = (now: number) => {
-    if (cancelled || !input.isConnected || document.activeElement === input) return;
+    if (cancelled || !input.isConnected || input.ownerDocument.activeElement === input) return;
     if (!origin) origin = now;
     const t = (now - origin) % cycle;
     let x: number;
@@ -1262,7 +1274,7 @@ function stopHoverScroll(input: HTMLInputElement | null): void {
   }
   input.classList.remove("is-marquee");
   // Don't yank the scroll position while the user is actively editing.
-  if (document.activeElement === input) return;
+  if (input.ownerDocument.activeElement === input) return;
   input.scrollLeft = 0;
 }
 
@@ -1758,6 +1770,11 @@ async function handleMenuSelect(key: string): Promise<void> {
     if (list) await listCreateDialogRef.value?.open(anchor, list);
     return;
   }
+  if (key === "toggle-pip") {
+    closeMenu();
+    void togglePip(period);
+    return;
+  }
   if (key === "focus-list") {
     enterListFocus(period);
     return;
@@ -1826,7 +1843,7 @@ async function handleMenuSelect(key: string): Promise<void> {
     closeMenu();
     if (!todo || todo.done || !selection.text) return;
     const stale = () => isUnmounted || props.todoLists !== landingLists || getTodoById(period, id) !== todo || todo.done || todo.text !== selection.baseline;
-    if (!await copyTextToClipboard(selection.text, stale) || stale()) return;
+    if (!await copyTextToClipboard(selection.text, stale, anchor?.ownerDocument.defaultView ?? undefined) || stale()) return;
     const nextText = selection.baseline.slice(0, selection.start) + selection.baseline.slice(selection.end);
     lastTodoSelections.delete(todoKey(period, id));
     editingTodoKey.value = todoKey(period, id);
@@ -2069,14 +2086,18 @@ async function copyTextSelection(target: HTMLTextAreaElement | HTMLInputElement)
   await copySelection(target, range);
 }
 
+function todoClipboardWindow(period: TodoPeriod): Window | undefined {
+  return pipId.value === period ? pipTarget.value?.ownerDocument.defaultView ?? undefined : undefined;
+}
+
 async function copyTodoText(period: TodoPeriod, id: string): Promise<void> {
   const text = getTodoById(period, id)?.text ?? "";
   if (!text) return;
-  await copyTextToClipboard(text);
+  await copyTextToClipboard(text, undefined, todoClipboardWindow(period));
 }
 
 async function pasteTodosFromClipboard(period: TodoPeriod): Promise<void> {
-  const probe = await probeClipboardForTextPaste();
+  const probe = await probeClipboardForTextPaste(todoClipboardWindow(period));
   if (probe.kind !== "text") {
     notifyClipboardPasteProbe(probe.kind, period);
     return;
@@ -2094,7 +2115,7 @@ async function pasteTodoAtCaret(
   selection: { start: number; end: number; baseline: string },
 ): Promise<void> {
   const landingLists = props.todoLists;
-  const probe = await probeClipboardForTextPaste();
+  const probe = await probeClipboardForTextPaste(todoClipboardWindow(period));
   if (isUnmounted || props.todoLists !== landingLists) return;
   if (probe.kind !== "text") {
     notifyClipboardPasteProbe(probe.kind, period);
@@ -2115,7 +2136,7 @@ async function pasteTodoAtCaret(
 
 /** 右键某条提醒时的「粘贴」：把剪贴板全文拆成多条新提醒，插到该条（afterId）下方。 */
 async function pasteTodosAfter(period: TodoPeriod, afterId: string): Promise<void> {
-  const probe = await probeClipboardForTextPaste();
+  const probe = await probeClipboardForTextPaste(todoClipboardWindow(period));
   if (probe.kind !== "text") {
     notifyClipboardPasteProbe(probe.kind, period);
     return;
@@ -2175,7 +2196,7 @@ function handleTodoSelection(period: TodoPeriod, id: string, event: Event): void
   // 仅当输入框仍持焦点（用户正在拖选）才进入编辑态并重申焦点：浏览器在失焦后
   // 还会补发迟到的 select 事件（如点击图片打开预览之后），此时重夺焦点会让
   // 预览的空格/快捷键打在复活的选区上——选中文字被一个空格替换。
-  if (editingTodoKey.value === key || document.activeElement !== input) return;
+  if (editingTodoKey.value === key || input.ownerDocument.activeElement !== input) return;
   editingTodoKey.value = key;
   void nextTick(() => {
     input.focus({ preventScroll: true });
@@ -2196,7 +2217,7 @@ function collapseSelection(input: HTMLInputElement, caret: number): void {
   const position = clampCaret(caret, input.value.length);
   input.setSelectionRange(position, position);
   window.setTimeout(() => {
-    if (document.activeElement === input) input.setSelectionRange(position, position);
+    if (input.ownerDocument.activeElement === input) input.setSelectionRange(position, position);
   });
 }
 
@@ -2581,11 +2602,16 @@ onUnmounted(() => focusRegionAnimation?.cancel());
         ><span class="todo-overdue-badge-label">{{ formatOverdueBadgeCount(getListOverdueCount(list.id)) }}</span></span>
         </div>
 
+        <button v-if="pipId === list.id" type="button" class="space-pip-placeholder" @click.stop="closePip">
+          {{ uiText.space.floatingPlaceholder }}
+        </button>
+        <Teleport :disabled="pipId !== list.id" :to="pipId === list.id ? pipTarget : 'body'">
+          <div v-if="pipId === list.id" class="group-pip-title">{{ list.title }}</div>
         <div
           class="todo-list-shell"
-          :class="{ 'is-hidden': list.collapsed && !isListFullscreen(list.id) }"
-          :aria-hidden="list.collapsed && !isListFullscreen(list.id)"
-          :inert="list.collapsed && !isListFullscreen(list.id)"
+          :class="{ 'is-hidden': list.collapsed && !isListFullscreen(list.id) && pipId !== list.id }"
+          :aria-hidden="list.collapsed && !isListFullscreen(list.id) && pipId !== list.id"
+          :inert="list.collapsed && !isListFullscreen(list.id) && pipId !== list.id"
           @click="handleListClick($event, list.id)"
         >
           <div class="todo-list-scrollbar">
@@ -2726,6 +2752,7 @@ onUnmounted(() => focusRegionAnimation?.cancel());
           </button>
           </div>
         </div>
+        </Teleport>
       </section>
       </Teleport>
     </div>
@@ -2885,7 +2912,7 @@ onUnmounted(() => focusRegionAnimation?.cancel());
         <NButton type="primary" :disabled="presetEditor?.group === 'time' ? !presetTimeDraft : presetDurationMinutes === null" @click="savePreset">{{ uiText.common.save }}</NButton>
       </div>
     </NModal>
-    <ContextMenu v-if="menu" :x="menu.x" :y="menu.y" :options="menuOptions"
+    <ContextMenu v-if="menu" :to="pipTarget?.contains(menu.anchor ?? null) ? pipTarget : undefined" :x="menu.x" :y="menu.y" :options="menuOptions"
       :polish-labels="true"
       @select="handleMenuSelect" @clickoutside="exclusiveMenu.handleClickOutside" />
   </section>
