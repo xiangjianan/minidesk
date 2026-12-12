@@ -819,4 +819,22 @@ describe("workbench style contract", () => {
     expectSelectorBody(desk, ".workbench-shell .todo-panel.is-group-fullscreen .todo-section.is-group-focused > .todo-list-shell > .todo-list-scrollbar", "overflow-y: auto");
     expectSelectorBody(desk, ".workbench-shell .todo-panel.is-group-fullscreen > .todo-content-scroll:not([data-focus-morph-overlay]) .todo-focus-region", "display: none");
   });
+
+  it("aligns empty card body heights and inline add rows across images, quick buttons, reminders, and notebooks", () => {
+    const desk = readFileSync(resolve(__dirname, "../desk.css"), "utf8");
+
+    // Image, quick-action, and empty reminder cards share a 50px body (38px button + 6px top/bottom margin).
+    expectSelectorBody(desk, ".workbench-shell .image-group-clip > button.image-empty-hint", "min-height: 38px");
+    expectSelectorBody(desk, ".workbench-shell .image-group-clip > button.image-empty-hint", "margin: 6px 8px");
+    expectSelectorBody(desk, ".workbench-shell .image-group-clip > button.image-empty-hint", "justify-content: flex-start");
+    expectSelectorBody(desk, ".workbench-shell button.quick-add-row", "min-height: 38px");
+    expectSelectorBody(desk, ".workbench-shell button.quick-add-row", "margin: 6px 8px");
+    expectSelectorBody(desk, ".workbench-shell .todo-empty-list + .todo-add-row", "min-height: 38px");
+    expectSelectorBody(desk, ".workbench-shell .todo-empty-list + .todo-add-row", "margin: 6px 8px");
+
+    // Empty notebook card body matches the same 50px height (12px top/bottom frame padding + 26px min-height).
+    expectSelectorBody(desk, ".workbench-shell .space-card-body", "min-height: 50px");
+    expectSelectorBody(desk, ".workbench-shell .space-card-body .text-mirror:not(.text-selection-mirror)", "min-height: 26px");
+    expectSelectorBody(desk, ".workbench-shell .space-card-body .text-editor-textarea", "min-height: 26px");
+  });
 });

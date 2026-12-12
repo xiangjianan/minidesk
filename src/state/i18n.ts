@@ -867,7 +867,7 @@ export const UI_TEXT = {
       copyImage: "复制图片",
       deleteImage: "删除图片",
       paste: "粘贴",
-      addImage: "新增图片",
+      addImage: "添加图片",
     },
     space: {
       menu: "记事本菜单",

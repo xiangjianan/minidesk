@@ -727,8 +727,12 @@ html[data-theme="dark"] .workbench-shell .space-text-panel {
   background: var(--desk-row-hover);
   color: var(--primary);
 }
+.workbench-shell .todo-empty-list + .todo-add-row {
+  min-height: 38px;
+  margin: 6px 8px;
+}
 .workbench-shell .todo-add-row .n-icon { flex-shrink: 0; font-size: 16px; display: flex; align-items: center; justify-content: center; }
-.workbench-shell :is(.todo-add-row, .todo-heading-add-button, .quick-tag-add-button, .quick-add-row):active {
+.workbench-shell :is(.todo-add-row, .todo-heading-add-button, .quick-tag-add-button, .quick-add-row, .image-empty-hint):active {
   transform: none;
 }
 
@@ -1451,13 +1455,37 @@ html[data-theme="dark"] .quick-color-custom-preview {
 /* Match the in-flow list inset while a reminder fades out. */
 .workbench-shell .todo-list > .todo-move-leave-active { left: 8px; right: 8px; }
 
-/* Keep empty-image hint comfortably padded inside its group card. */
+/* Match the inline add row rhythm of quick actions and reminders when an image group is empty. */
 .workbench-shell .image-group-clip > button.image-empty-hint {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
   width: calc(100% - 16px);
-  margin: 8px;
-  padding: 14px 10px;
-  font-size: 12px;
-  line-height: 1.5;
+  min-height: 38px;
+  margin: 6px 8px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: color-mix(in srgb, var(--muted) 82%, transparent);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-align: start;
+}
+.workbench-shell .image-group-clip > button.image-empty-hint .n-icon {
+  flex-shrink: 0;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.workbench-shell .image-empty-hint-label {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* A quiet message for an entirely cleared workbench. */
@@ -1516,19 +1544,17 @@ html[data-theme="dark"] .quick-color-custom-preview {
 }
 
 button.image-empty-hint {
-  border: 1px dashed transparent;
-  border-radius: 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
   background: transparent;
   cursor: pointer;
   pointer-events: auto;
-  padding: 16px 12px;
-  transition: background-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease);
+  transition: background-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
 }
 
 button.image-empty-hint:hover,
 button.image-empty-hint:focus-visible {
   background: var(--desk-row-hover);
-  border-color: color-mix(in srgb, var(--primary) 26%, var(--line-subtle));
   color: var(--primary);
 }
 
@@ -1619,7 +1645,7 @@ button.quick-type-segment.is-active .n-icon {
   justify-content: flex-start;
   gap: 6px;
   width: calc(100% - 16px);
-  min-height: 36px;
+  min-height: 38px;
   margin: 6px 8px;
   padding: 6px 10px;
   border: 1px solid transparent;
@@ -3009,7 +3035,7 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color > .sp
 
 .workbench-shell .space-card-body {
   height: auto;
-  min-height: 96px;
+  min-height: 50px;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -3047,7 +3073,7 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color > .sp
   right: auto;
   grid-area: 1 / 1;
   height: auto;
-  min-height: 72px;
+  min-height: 26px;
   overflow: hidden;
 }
 
@@ -3058,7 +3084,7 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color > .sp
 .workbench-shell .space-card-body .text-editor-textarea {
   grid-area: 1 / 1;
   height: 100%;
-  min-height: 72px;
+  min-height: 26px;
   overflow: hidden;
   overscroll-behavior: auto;
 }

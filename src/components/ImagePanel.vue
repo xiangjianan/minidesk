@@ -1398,8 +1398,13 @@ function handleImageDragWheel(event: WheelEvent): void {
                 v-if="group.images.length === 0"
                 type="button"
                 class="workbench-empty-hint image-empty-hint"
+                :aria-label="uiText.images.addImage"
+                :title="uiText.images.emptyHint.replace(/\n/g, ' ')"
                 @click.stop="openLocalFilePicker(group.id, $event.currentTarget as HTMLElement)"
-              >{{ uiText.images.emptyHint }}</button>
+              >
+                <NIcon :component="AddOutline" />
+                <span class="image-empty-hint-label">{{ uiText.images.addImage }}</span>
+              </button>
               <TransitionGroup :name="groupFocusMorph.isMorphing.value ? undefined : 'image-reorder'" tag="div" class="image-list" @before-leave="positionLeavingImage">
                 <div
                   v-for="(image, index) in group.images"
