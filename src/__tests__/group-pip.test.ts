@@ -26,6 +26,18 @@ it.each([
     await flushPromises();
     expect(pip.document.querySelector(content)).toBe(original);
     if (focus === "focus-list") {
+      const count = () => pip.document.querySelectorAll(".todo-input").length;
+      const before = count();
+      pip.document.querySelector<HTMLElement>(".todo-list-scrollbar")!.click();
+      await flushPromises();
+      expect(count()).toBe(before + 1);
+      expect(pip.document.activeElement?.classList.contains("todo-input")).toBe(true);
+      const input = pip.document.activeElement as HTMLInputElement;
+      input.value = "悬浮窗提醒";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.closest<HTMLElement>(".todo-item")!.click();
+      await nextTick();
+      expect(count()).toBe(before + 1);
       pip.document.querySelector<HTMLButtonElement>(".todo-add-row")!.click();
       await flushPromises();
       expect(pip.document.activeElement?.classList.contains("todo-input")).toBe(true);

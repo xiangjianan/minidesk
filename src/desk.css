@@ -3607,6 +3607,10 @@ body.pip-body .group-pip-root {
   overflow: hidden;
 }
 
+.group-pip-root.quick-tag-group {
+  container-type: inline-size;
+}
+
 .group-pip-title {
   flex: none;
   padding: 10px 12px;

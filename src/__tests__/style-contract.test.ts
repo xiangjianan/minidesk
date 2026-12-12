@@ -488,6 +488,7 @@ describe("workbench style contract", () => {
     expectSelectorBody(desk, ".workbench-shell button.quick-button", "min-height: 44px");
     expectSelectorBody(desk, ".workbench-shell button.quick-button", "padding: 8px 12px");
     expectSelectorBody(desk, ".workbench-shell button.quick-button", "min-height var(--motion-medium) var(--motion-ease)");
+    expectSelectorBody(desk, ".group-pip-root.quick-tag-group", "container-type: inline-size");
     expectSelectorBody(desk, ".workbench-shell .quick-block.is-compact .quick-buttons", "display: flex");
     expectSelectorBody(desk, ".workbench-shell .quick-block.is-compact .quick-buttons", "flex-wrap: wrap");
     expectSelectorBody(desk, ".workbench-shell .quick-block.is-compact button.quick-button", "width: fit-content");

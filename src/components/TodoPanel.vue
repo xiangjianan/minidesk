@@ -847,7 +847,7 @@ function handleListClick(event: MouseEvent, period: TodoPeriod): void {
     filledInput.blur();
     return;
   }
-  if (isListFullscreen(period)) emit("create", period);
+  if (isListFullscreen(period) || pipId.value === period) emit("create", period);
 }
 
 /**
