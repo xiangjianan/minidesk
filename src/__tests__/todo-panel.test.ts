@@ -1812,7 +1812,8 @@ describe("TodoPanel", () => {
     const styles = readFileSync(resolve(__dirname, "../styles.css"), "utf8");
     expect(styles).toContain(".todo-input[data-just-starred]");
     expect(styles).toContain(".today-focus-input[data-just-starred]");
-    expect(styles).toContain("animation: starred-text-flow 850ms linear;");
+    expect(styles).toContain("animation: starred-text-flow 2s linear, starred-text-fade 2s ease-in-out;");
+    expect(styles).toContain("20%, 70% { color: transparent; }");
     expect(styles).not.toContain(".todo-item.is-starred .todo-input,");
   });
 

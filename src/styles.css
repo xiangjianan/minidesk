@@ -2863,15 +2863,19 @@ button.todo-star-button {
 @media (prefers-reduced-motion: no-preference) {
   .todo-input[data-just-starred],
   .today-focus-input[data-just-starred] {
-    color: transparent;
-    -webkit-text-fill-color: transparent;
+    -webkit-text-fill-color: currentColor;
     caret-color: var(--text);
     background: linear-gradient(90deg, #d946ef 0%, #2563eb 10%, #0f9f6e 20%, #f59e0b 30%, #ef4444 40%, #d946ef 50%, #2563eb 60%, #0f9f6e 70%, #f59e0b 80%, #ef4444 90%, #d946ef 100%);
     background-size: 200% 100%;
     background-repeat: repeat-x;
     -webkit-background-clip: text;
     background-clip: text;
-    animation: starred-text-flow 850ms linear;
+    animation: starred-text-flow 2s linear, starred-text-fade 2s ease-in-out;
+  }
+
+  /* The implicit endpoints use the normal text color over the clipped gradient. */
+  @keyframes starred-text-fade {
+    20%, 70% { color: transparent; }
   }
 }
 

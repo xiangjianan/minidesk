@@ -472,10 +472,10 @@ const shortcutHelpVisible = ref(false);
 const commandPaletteVisible = ref(false);
 
 const flashTimers = new WeakMap<HTMLElement, number>();
-function flashTarget(target: HTMLElement, attribute = "data-palette-target"): void {
+function flashTarget(target: HTMLElement, attribute = "data-palette-target", duration = 900): void {
   window.clearTimeout(flashTimers.get(target));
   target.setAttribute(attribute, "");
-  flashTimers.set(target, window.setTimeout(() => target.removeAttribute(attribute), 900));
+  flashTimers.set(target, window.setTimeout(() => target.removeAttribute(attribute), duration));
 }
 
 function revealPaletteTarget(target: HTMLElement): void {
@@ -3420,7 +3420,7 @@ function toggleTodoStar(change: TodoStarChange): void {
   if (newlyStarred) {
     void nextTick(() => {
       const selector = `input[data-period="${cssAttrValue(period)}"][data-todo-id="${cssAttrValue(id)}"]`;
-      document.querySelectorAll<HTMLInputElement>(selector).forEach(input => flashTarget(input, "data-just-starred"));
+      document.querySelectorAll<HTMLInputElement>(selector).forEach(input => flashTarget(input, "data-just-starred", 2100));
     });
   }
 }
