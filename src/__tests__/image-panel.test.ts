@@ -1366,11 +1366,11 @@ describe("image groups interactions", () => {
     }
   });
 
-  it("renders the empty group button with an inline add label and paste/drop tooltip", () => {
+  it("renders the empty group button with paste/drop copy and tooltip", () => {
     const wrapper = mountImagePanel([], { groups: [{ id: "g1", title: "随手贴" }] });
     try {
       const button = wrapper.get("button.image-empty-hint");
-      expect(button.get(".image-empty-hint-label").text()).toBe("添加图片");
+      expect(button.get(".image-empty-hint-label").text()).toBe("粘贴或拖入图片");
       expect(button.attributes("title")).toContain("Ctrl/⌘ + V");
     } finally {
       wrapper.unmount();

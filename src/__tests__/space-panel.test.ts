@@ -1195,4 +1195,15 @@ describe("SpacePanel Document Picture-in-Picture", () => {
       restorePip();
     }
   });
+
+  it("sets rows=1 on auto-grow card textareas so empty notebook cards match single-row empty cards", () => {
+    const wrapper = mountSpacePanel([
+      { id: "a", title: "随手记", lines: [], collapsed: false },
+    ]);
+    try {
+      expect(wrapper.get(".space-card-body textarea.text-editor-textarea").attributes("rows")).toBe("1");
+    } finally {
+      wrapper.unmount();
+    }
+  });
 });

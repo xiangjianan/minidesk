@@ -1523,6 +1523,7 @@ function restoreSelection(textarea: HTMLTextAreaElement, selection: { start: num
         v-model="text"
         class="text-editor-textarea board-textarea large-textarea"
         :class="{ 'window-unfocused': !windowHasEditorFocus }"
+        :rows="autoGrow ? 1 : undefined"
         :placeholder="placeholder"
         :readonly="!editing"
         :inputmode="editing ? 'text' : 'none'"
