@@ -20,7 +20,7 @@ import type {
   WorkspaceSpace,
 } from "../../types";
 import { normalizeSyncState } from "./shared";
-import { normalizeZoneVisibility } from "./normalize";
+import { normalizeFullscreenGroups, normalizeZoneVisibility } from "./normalize";
 
 export function getSerializableWorkspace(
   workspace: WorkspaceData,
@@ -36,6 +36,7 @@ export function getSerializableWorkspace(
     workspaceLines: cloneLines(workspace.workspaceLines),
     storageLines: cloneLines(workspace.storageLines),
     spaces: cloneSpaces(workspace.spaces),
+    ...normalizeFullscreenGroups(workspace.fullscreenGroups, workspace),
     activeSpaceId: workspace.spaces.some((space) => space.id === workspace.activeSpaceId)
       ? workspace.activeSpaceId
       : workspace.spaces[0]?.id ?? DEFAULT_SPACE_ID,

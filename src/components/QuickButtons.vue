@@ -192,7 +192,7 @@ const groupedButtons = computed(() => {
 // Quick actions always use one column, including legacy pinned tag layouts.
 const panelRef = ref<HTMLElement | null>(null);
 const stickyCollapse = createStickyCollapseController();
-const focusedGroupId = ref<string | null>(null);
+const focusedGroupId = defineModel<string | null>("fullscreenId", { default: null });
 const groupFocusMorph = createGroupFocusMorph({
   getPanel: () => panelRef.value,
   getStage: () => panelRef.value?.querySelector<HTMLElement>('.quick-buttons-scrollbar:not([aria-hidden="true"])') ?? null,
@@ -261,7 +261,7 @@ watch(groupedButtons, (groups) => {
     groupFocusMorph.cleanup();
     focusedGroupId.value = null;
   }
-});
+}, { immediate: true });
 
 const columnCount = 1;
 // Group visible groups into explicit column buckets by their pinned `column`.

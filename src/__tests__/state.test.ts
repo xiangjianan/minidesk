@@ -27,6 +27,26 @@ import {
 import type { BoardState } from "../types";
 
 describe("state compatibility", () => {
+  it("restores fullscreen groups per workspace and drops missing groups", () => {
+    const state = defaultState();
+    const workspace = state.workspaces[0];
+    const ids = {
+      images: workspace.imageGroups[0].id,
+      quick: workspace.quickTags[0].id,
+      todos: workspace.todoLists[0].id,
+      spaces: workspace.spaces[0].id,
+    };
+    workspace.fullscreenGroups = ids;
+    state.workspaces.push(defaultWorkspace("second"));
+    const saved = getSerializableState(state);
+    const restored = normalizeImportedState(saved);
+    expect(restored.workspaces[0].fullscreenGroups).toEqual(ids);
+    expect(restored.workspaces[1].fullscreenGroups).toBeUndefined();
+    expect(normalizeWorkspaceData({ ...workspace, fullscreenGroups: { todos: "missing" } }).fullscreenGroups).toBeUndefined();
+    delete workspace.fullscreenGroups;
+    expect(getSerializableWorkspace(workspace).fullscreenGroups).toBeUndefined();
+  });
+
   it("backs up global reminder presets without including them in a workspace export", () => {
     const state = defaultState();
     state.notifyPresetTimes = ["07:15", "12:00", "15:00", "18:00", "21:00"];

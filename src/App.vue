@@ -973,6 +973,16 @@ watch(
   },
 );
 
+function updateFullscreenGroup(panel: keyof NonNullable<WorkspaceData["fullscreenGroups"]>, id: string | null): void {
+  const workspace = activeWorkspace.value;
+  const groups = { ...workspace.fullscreenGroups };
+  if (id) groups[panel] = id;
+  else delete groups[panel];
+  if (Object.keys(groups).length) workspace.fullscreenGroups = groups;
+  else delete workspace.fullscreenGroups;
+  persistNow("all", { recordCheckpoint: false });
+}
+
 function updateTitle(id: string, value: string): void {
   const title = value.trim();
   if (title) activeWorkspace.value.customTitles[id] = title;
@@ -4590,6 +4600,8 @@ function moveItem<T extends { id: string }>(items: T[], dragId: string, targetId
 
       <template #assets>
         <ImagePanel
+          :fullscreen-id="activeWorkspace.fullscreenGroups?.images ?? null"
+          @update:fullscreen-id="updateFullscreenGroup('images', $event)"
           :key="state.activeWorkspaceId"
           :title="titles['image-title']"
           :images="activeWorkspace.images"
@@ -4623,6 +4635,8 @@ function moveItem<T extends { id: string }>(items: T[], dragId: string, targetId
 
       <template #notes>
         <QuickButtons
+          :fullscreen-id="activeWorkspace.fullscreenGroups?.quick ?? null"
+          @update:fullscreen-id="updateFullscreenGroup('quick', $event)"
           :pending-api-ids="pendingApiIds"
           :title="titles['quick-title']"
           :tags="activeWorkspace.quickTags"
@@ -4661,6 +4675,8 @@ function moveItem<T extends { id: string }>(items: T[], dragId: string, targetId
 
       <template #tasks>
         <TodoPanel
+          :fullscreen-id="activeWorkspace.fullscreenGroups?.todos ?? null"
+          @update:fullscreen-id="updateFullscreenGroup('todos', $event)"
           :todo-lists="displayTodoLists"
           :inbox-todo-list-id="activeWorkspace.inbox?.todoListId"
           :max-columns="activeWorkspace.todoMaxColumns ?? 1"
@@ -4711,6 +4727,8 @@ function moveItem<T extends { id: string }>(items: T[], dragId: string, targetId
 
       <template #workspace>
         <SpacePanel
+          :fullscreen-id="activeWorkspace.fullscreenGroups?.spaces ?? null"
+          @update:fullscreen-id="updateFullscreenGroup('spaces', $event)"
           class="workspace-panel"
           :spaces="displaySpaces"
           :inbox-note-target="activeWorkspace.inbox?.noteTarget"

@@ -83,6 +83,26 @@ export function normalizeImportedState(payload: unknown): BoardState {
   };
 }
 
+export function normalizeFullscreenGroups(
+  value: unknown,
+  workspace: Pick<WorkspaceData, "imageGroups" | "quickTags" | "todoLists" | "spaces">,
+): Pick<WorkspaceData, "fullscreenGroups"> {
+  if (!isPlainObject(value)) return {};
+  const ids = value as Record<string, unknown>;
+  const fullscreenGroups: NonNullable<WorkspaceData["fullscreenGroups"]> = {};
+  const panels = {
+    images: workspace.imageGroups,
+    quick: workspace.quickTags,
+    todos: workspace.todoLists,
+    spaces: workspace.spaces,
+  };
+  for (const panel of Object.keys(panels) as Array<keyof typeof panels>) {
+    const id = ids[panel];
+    if (typeof id === "string" && panels[panel].some((group) => group.id === id)) fullscreenGroups[panel] = id;
+  }
+  return Object.keys(fullscreenGroups).length ? { fullscreenGroups } : {};
+}
+
 export function normalizeWorkspaceData(item: unknown, language: AppLanguage = DEFAULT_LANGUAGE, fallbackVisibility?: ZoneVisibility): WorkspaceData {
   const typed = isPlainObject(item) ? (item as Record<string, unknown>) : {};
   const customTitles = normalizeCustomTitles(typed.customTitles);
@@ -110,6 +130,7 @@ export function normalizeWorkspaceData(item: unknown, language: AppLanguage = DE
     workspaceLines,
     storageLines,
     spaces,
+    ...normalizeFullscreenGroups(typed.fullscreenGroups, { imageGroups, quickTags, todoLists, spaces }),
     activeSpaceId: normalizeActiveSpaceId(typed.activeSpaceId, spaces),
     imageGroups,
     images,

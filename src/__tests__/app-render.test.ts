@@ -448,6 +448,26 @@ describe("cleared example desk", () => {
   });
 });
 
+it("restores a fullscreen reminder after reload and remembers exiting it", async () => {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultState()));
+  let wrapper = mountApp();
+  try {
+    await wrapper.get(".todo-section-menu-button").trigger("click");
+    await wrapper.get('[data-key="focus-list"]').trigger("click");
+    const selector = ".todo-section.is-group-focused";
+    const id = wrapper.get(selector).attributes("data-list-id");
+    wrapper.unmount();
+    wrapper = mountApp();
+    expect(wrapper.get(selector).attributes("data-list-id")).toBe(id);
+    await wrapper.get('[data-testid="todo-list-exit-focus"]').trigger("click");
+    wrapper.unmount();
+    wrapper = mountApp();
+    expect(wrapper.find(selector).exists()).toBe(false);
+  } finally {
+    wrapper.unmount();
+  }
+});
+
 describe("App shell", () => {
   it("renders the preserved board regions and primary controls", async () => {
     const wrapper = mountApp();

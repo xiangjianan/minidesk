@@ -228,7 +228,7 @@ function getImageMenuIcon(key: ImageContextMenuKey): Component {
   return HelpCircleOutline;
 }
 
-const focusedGroupId = ref<string | null>(null);
+const focusedGroupId = defineModel<string | null>("fullscreenId", { default: null });
 const groupFocusMorph = createGroupFocusMorph({
   getPanel: () => panelRef.value,
   getStage: () => panelRef.value?.querySelector<HTMLElement>('.image-list-scrollbar:not([aria-hidden="true"])') ?? null,
@@ -309,7 +309,7 @@ watch(groupedImages, (groups) => {
     groupFocusMorph.cleanup();
     focusedGroupId.value = null;
   }
-});
+}, { immediate: true });
 
 watch(
   () => props.activePreviewId,

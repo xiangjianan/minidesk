@@ -178,6 +178,7 @@ export interface WorkspaceData {
   storageLines: LineItem[];
   spaces: WorkspaceSpace[];
   activeSpaceId: string;
+  fullscreenGroups?: Partial<Record<"images" | "quick" | "todos" | "spaces", string>>;
   imageGroups: ImageGroup[];
   images: StoredImage[];
   quickTags: QuickTag[];

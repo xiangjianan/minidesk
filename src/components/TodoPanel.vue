@@ -680,7 +680,7 @@ function computeColumnCount(width: number, listCount: number): number {
 }
 
 let isUnmounted = false;
-const fullscreenListId = ref<TodoListId | null>(null);
+const fullscreenListId = defineModel<string | null>("fullscreenId", { default: null });
 const fullscreenColumnIndex = computed<number>(() => {
   if (!fullscreenListId.value) return 0;
   const list = effectiveTodoLists.value.find((item) => item.id === fullscreenListId.value);
@@ -739,7 +739,7 @@ watch(effectiveTodoLists, (lists) => {
     listFocusMorph.cleanup();
     fullscreenListId.value = null;
   }
-});
+}, { immediate: true });
 
 onMounted(() => {
   exclusiveMenu.mount();
