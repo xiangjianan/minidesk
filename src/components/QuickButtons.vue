@@ -390,7 +390,7 @@ const areaMenuOptions = computed<DropdownOption[]>(() => [
   { ...guideMenuOption.value, icon: renderIcon(HelpCircleOutline) },
 ]);
 const { pipSupported, pipId, pipTarget, togglePip, closePip } = useGroupPip(
-  () => props.workspaceId, () => groupedButtons.value, "quick-tag-group",
+  () => props.workspaceId, () => groupedButtons.value, "quick-tag-group", getGroupColor,
 );
 
 const menuOptions = computed<DropdownOption[]>(() => {

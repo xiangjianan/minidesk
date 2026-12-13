@@ -1261,6 +1261,7 @@ html[data-theme="dark"] .workbench-shell {
 .workbench-shell .quick-tag-group[style*="--quick-list-color"]:not(.is-empty)::after {
   border-color: color-mix(in srgb, var(--quick-list-color) 20%, rgba(110, 130, 158, 0.14));
 }
+.workbench-shell .quick-tag-group[style*="--quick-list-color"] > .space-pip-head,
 .workbench-shell .quick-tag-group[style*="--quick-list-color"] > .quick-tag-heading::before {
   background: color-mix(in srgb, var(--quick-list-color) 10%, rgba(255, 255, 255, 0.90));
   border-color: color-mix(in srgb, var(--quick-list-color) 20%, rgba(110, 130, 158, 0.14));
@@ -1275,6 +1276,7 @@ html[data-theme="dark"] .workbench-shell .quick-tag-group[style*="--quick-list-c
 html[data-theme="dark"] .workbench-shell .quick-tag-group[style*="--quick-list-color"]:not(.is-empty)::after {
   border-color: color-mix(in srgb, var(--quick-list-color) 20%, rgba(210, 222, 245, 0.10));
 }
+html[data-theme="dark"] .workbench-shell .quick-tag-group[style*="--quick-list-color"] > .space-pip-head,
 html[data-theme="dark"] .workbench-shell .quick-tag-group[style*="--quick-list-color"] > .quick-tag-heading::before {
   background: color-mix(in srgb, var(--quick-list-color) 13%, rgba(36, 38, 48, 0.92));
   border-color: color-mix(in srgb, var(--quick-list-color) 20%, rgba(210, 222, 245, 0.10));
@@ -1313,6 +1315,7 @@ html[data-theme="dark"] .workbench-shell .quick-tag-group[style*="--quick-list-c
 .workbench-shell .todo-section[style*="--todo-list-color"]::after {
   border-color: color-mix(in srgb, var(--todo-list-color) 20%, rgba(110, 130, 158, 0.14));
 }
+.workbench-shell .todo-section[style*="--todo-list-color"] > .space-pip-head,
 .workbench-shell .todo-section[style*="--todo-list-color"] .todo-heading::before {
   background: color-mix(in srgb, var(--todo-list-color) 10%, rgba(255, 255, 255, 0.90));
   border-color: color-mix(in srgb, var(--todo-list-color) 20%, rgba(110, 130, 158, 0.14));
@@ -1330,6 +1333,7 @@ html[data-theme="dark"] .workbench-shell .todo-section[style*="--todo-list-color
 html[data-theme="dark"] .workbench-shell .todo-section[style*="--todo-list-color"]::after {
   border-color: color-mix(in srgb, var(--todo-list-color) 20%, rgba(210, 222, 245, 0.10));
 }
+html[data-theme="dark"] .workbench-shell .todo-section[style*="--todo-list-color"] > .space-pip-head,
 html[data-theme="dark"] .workbench-shell .todo-section[style*="--todo-list-color"] .todo-heading::before {
   background: color-mix(in srgb, var(--todo-list-color) 13%, rgba(36, 38, 48, 0.92));
   border-color: color-mix(in srgb, var(--todo-list-color) 20%, rgba(210, 222, 245, 0.10));
@@ -3249,6 +3253,10 @@ html[data-theme="dark"] .workbench-shell .space-pip-shell.has-card-color {
   background: rgba(243, 248, 255, 0.92);
   border-bottom: 1px solid rgba(38, 61, 102, 0.06);
   transition: background-color var(--motion-fast) var(--motion-ease);
+}
+
+html[data-theme="dark"] .workbench-shell .group-pip-root > .space-pip-head {
+  background: rgba(36, 38, 48, 0.92);
 }
 
 html[data-theme="dark"] .workbench-shell .space-pip-head {

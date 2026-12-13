@@ -8,7 +8,10 @@ it.each([
   [".quick-tag-menu-button", "focus-tag", ".quick-tag-content"],
   [".todo-section-menu-button", "focus-list", ".todo-list-shell"],
 ])("opens and returns the original group content through %s", async (button, focus, content) => {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultState()));
+  const state = defaultState();
+  state.workspaces[0].quickTags[0].backgroundColor = "#ef4444";
+  state.workspaces[0].todoLists[0].backgroundColor = "#22c55e";
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   const frame = document.createElement("iframe");
   document.body.appendChild(frame);
   const pip = frame.contentWindow!;
@@ -25,6 +28,9 @@ it.each([
     await wrapper.get(toggle).trigger("click");
     await flushPromises();
     expect(pip.document.querySelector(content)).toBe(original);
+    const root = pip.document.querySelector<HTMLElement>(".group-pip-root")!;
+    const property = focus === "focus-tag" ? "--quick-list-color" : "--todo-list-color";
+    expect(root.style.getPropertyValue(property)).toBe(focus === "focus-tag" ? "#ef4444" : "#22c55e");
     const header = pip.document.querySelector<HTMLElement>(".space-pip-head")!;
     expect(header.querySelector(".space-card-title")?.textContent).toBeTruthy();
     const actions = header.querySelectorAll("button");

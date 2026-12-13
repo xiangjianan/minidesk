@@ -1,10 +1,11 @@
-import { computed, onBeforeUnmount, shallowRef, watch } from "vue";
+import { computed, onBeforeUnmount, shallowRef, watch, watchEffect } from "vue";
 import { isDocumentPictureInPictureSupported, openDocumentPipWindow, type DocumentPipSession } from "../utils/documentPip";
 
 export function useGroupPip(
   workspaceId: () => string | undefined,
   groups: () => readonly { id: string; title?: string }[],
-  mountClass: string,
+  mountClass: "quick-tag-group" | "todo-section",
+  getColor: (id: string) => string | undefined,
 ) {
   const pipSupported = isDocumentPictureInPictureSupported();
   const current = shallowRef<{ id: string; session: DocumentPipSession } | null>(null);
@@ -51,6 +52,14 @@ export function useGroupPip(
     current.value = { id, session };
   }
 
+  watchEffect(() => {
+    if (!current.value) return;
+    const { id, session } = current.value;
+    const property = mountClass === "quick-tag-group" ? "--quick-list-color" : "--todo-list-color";
+    const color = getColor(id);
+    if (color) session.mountTarget.style.setProperty(property, color);
+    else session.mountTarget.style.removeProperty(property);
+  });
   watch(workspaceId, closePip);
   watch(() => pipId.value && find(pipId.value)?.title, title => {
     if (title === undefined && current.value) closePip();

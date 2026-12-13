@@ -436,7 +436,7 @@ function columnLimitMenu(): DropdownOption {
 }
 
 const { pipSupported, pipId, pipTarget, togglePip, closePip } = useGroupPip(
-  () => props.workspaceId, () => effectiveTodoLists.value, "todo-section",
+  () => props.workspaceId, () => effectiveTodoLists.value, "todo-section", id => getListById(id)?.backgroundColor,
 );
 
 const menuOptions = computed<DropdownOption[]>(() => {
