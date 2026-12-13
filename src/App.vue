@@ -3022,9 +3022,18 @@ async function handleQuickButton(id: string, anchor?: HTMLElement): Promise<void
 async function copyQuickValue(value: string, anchor?: HTMLElement): Promise<void> {
   const copied = await copyTextToClipboard(value, shouldBlockBoardEffects, anchor?.ownerDocument.defaultView ?? undefined);
   if (shouldBlockBoardEffects()) return;
+  // Keep the icon's timer independent of the palette highlight on the button.
+  const icon = anchor?.querySelector<HTMLElement>(".quick-button-icon");
   if (copied) {
+    if (icon) {
+      if (icon.hasAttribute("data-quick-copied") && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+        icon.animate?.([{ opacity: 0.45, transform: "scale(.85)" }, { opacity: 1, transform: "scale(1)" }], { duration: MOTION_DURATION_MEDIUM, easing: "ease-out" });
+      }
+      flashTarget(icon, "data-quick-copied", 1000);
+    }
     showBubbleText(getQuickTextCopiedMessage(value), anchor, { explicit: true, hideCompanionAfter: true }, 4000);
   } else {
+    icon?.removeAttribute("data-quick-copied");
     showBubble("quickTextCopyFailed", anchor, { explicit: true, hideCompanionAfter: true });
   }
 }

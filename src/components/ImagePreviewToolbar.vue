@@ -3,11 +3,12 @@ import { computed, onMounted, onUnmounted, ref } from "vue";
 import { NIcon } from "naive-ui";
 import { ChevronDown, ChevronUp, CircleHelp, Copy, Pencil, Trash2, X, ZoomIn, ZoomOut } from "lucide-vue-next";
 import { getUiText } from "../state/i18n";
-import { ZOOM_STEP } from "../composables/useImageTransform";
+import { MAX_SCALE, MIN_SCALE, ZOOM_STEP } from "../composables/useImageTransform";
 import type { AppLanguage } from "../types";
 
 const props = withDefaults(defineProps<{
   language?: AppLanguage;
+  scale: number;
   canNavigatePrevious: boolean;
   canNavigateNext: boolean;
   canEdit?: boolean;
@@ -29,7 +30,7 @@ onUnmounted(() => document.removeEventListener("click", closeHelpOnOutsideClick,
 </script>
 
 <template>
-  <div class="preview-actions image-preview-actions" role="toolbar" aria-orientation="vertical" :aria-label="uiText.preview.help">
+  <div class="preview-actions image-preview-actions" role="toolbar" aria-orientation="vertical" :aria-label="uiText.preview.help" @keydown.enter.stop>
     <div class="preview-toolbar-group">
     <button
       type="button"
@@ -44,12 +45,12 @@ onUnmounted(() => document.removeEventListener("click", closeHelpOnOutsideClick,
       </NIcon>
     </button>
     <div class="preview-toolbar-divider" role="separator" aria-orientation="horizontal"></div>
-    <button type="button" class="preview-toolbar-button preview-zoom-button is-zoom-in" :aria-label="uiText.preview.zoomIn" :title="uiText.preview.zoomIn" @click.stop.prevent="emit('zoom', ZOOM_STEP)">
+    <button type="button" class="preview-toolbar-button preview-zoom-button is-zoom-in" :disabled="scale >= MAX_SCALE" :aria-label="uiText.preview.zoomIn" :title="uiText.preview.zoomIn" @click.stop.prevent="emit('zoom', ZOOM_STEP)">
       <NIcon size="18">
         <ZoomIn />
       </NIcon>
     </button>
-    <button type="button" class="preview-toolbar-button preview-zoom-button is-zoom-out" :aria-label="uiText.preview.zoomOut" :title="uiText.preview.zoomOut" @click.stop.prevent="emit('zoom', -ZOOM_STEP)">
+    <button type="button" class="preview-toolbar-button preview-zoom-button is-zoom-out" :disabled="scale <= MIN_SCALE" :aria-label="uiText.preview.zoomOut" :title="uiText.preview.zoomOut" @click.stop.prevent="emit('zoom', -ZOOM_STEP)">
       <NIcon size="18">
         <ZoomOut />
       </NIcon>

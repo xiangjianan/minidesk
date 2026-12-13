@@ -146,7 +146,7 @@ html[data-theme="dark"] .workbench-shell,
   width: 20px;
   height: 20px;
   border-radius: 5px;
-  background: transparent;
+  background: color-mix(in srgb, currentColor 9%, transparent);
   color: var(--desk-zone-accent);
   font-size: 14px;
 }
@@ -264,6 +264,30 @@ html[data-theme="dark"] .workbench-shell,
 }
 .quick-button-content { display: flex; flex-direction: column; min-width: 0; gap: 0; transition: gap var(--motion-medium) var(--motion-ease); }
 .workbench-shell .quick-button-label { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Swap the glyph in place so compact actions keep the same width. */
+.quick-button-icon::after {
+  content: "";
+  position: absolute;
+  width: .72em;
+  height: .39em;
+  border-left: 2px solid var(--ok);
+  border-bottom: 2px solid var(--ok);
+  transform: translateY(-.1em) rotate(-45deg) scale(.8);
+  opacity: 0;
+}
+.quick-button-icon[data-quick-copied] svg { opacity: 0; }
+.quick-button-icon[data-quick-copied]::after {
+  transform: translateY(-.1em) rotate(-45deg);
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .quick-button-icon svg,
+  .quick-button-icon::after {
+    transition: opacity var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease);
+  }
+  .quick-api-spinner { animation: inbox-sync-spin .85s linear infinite; }
+}
 
 .workbench-shell .todo-heading {
   min-height: var(--desk-group-heading-height);
@@ -410,6 +434,41 @@ html[data-theme="dark"] .workbench-shell,
 }
 .workbench-shell .todo-input { font-size: 14px; }
 .workbench-shell .todo-section.is-collapsed { flex-shrink: 0; }
+
+/* Give text the first line when a deadline would consume most of a narrow row. */
+.workbench-shell :is(.todo-list, .today-focus-list) {
+  container-type: inline-size;
+}
+
+@container (max-width: 272px) {
+  .workbench-shell .todo-section.is-compact .todo-item.has-notify,
+  .workbench-shell .today-focus-item.has-notify {
+    grid-template-rows: 30px 22px;
+    height: 58px;
+    min-height: 58px;
+    padding-block: 3px;
+  }
+  .workbench-shell .todo-item.has-notify {
+    grid-template-columns: 22px 32px minmax(0, 1fr) auto 26px;
+    --deadline-start: 3;
+  }
+  .workbench-shell .today-focus-item.has-notify {
+    grid-template-columns: 24px minmax(0, 1fr) auto 26px;
+    --deadline-start: 2;
+  }
+  .workbench-shell :is(.todo-item, .today-focus-item).has-notify .todo-star-button {
+    grid-area: 1 / -2;
+  }
+  .workbench-shell .todo-section.is-compact .todo-item.has-notify .todo-deadline-slot,
+  .workbench-shell .today-focus-item.has-notify .todo-deadline-slot {
+    grid-area: 2 / var(--deadline-start) / 3 / -1;
+    justify-self: start;
+    height: 22px;
+    min-height: 22px;
+    padding-inline-start: 9px;
+  }
+  .workbench-shell .has-notify .todo-deadline-label { font-size: 12px; }
+}
 
 /* Give the notebook a subtle tint while keeping it distinct from the desk. */
 .workbench-shell .space-text-panel {
@@ -925,11 +984,6 @@ html[data-theme="dark"] .workbench-shell .space-text-panel {
 /* Status marks use accent colors. */
 .workbench-shell .todo-star-button.is-starred { color: var(--desk-accent-amber); }
 .workbench-shell .todo-star-button.is-starred svg { fill: currentColor; }
-.workbench-shell .todo-item .todo-checkbox:checked,
-.workbench-shell .today-focus-item .todo-checkbox:checked {
-  border-color: var(--desk-accent-emerald);
-  background: var(--desk-accent-emerald);
-}
 .workbench-shell .todo-item.is-done .todo-input {
   color: var(--muted);
   -webkit-text-fill-color: var(--muted);
@@ -1105,7 +1159,7 @@ html[data-theme="dark"] .workbench-shell .space-text-panel {
 
 .workbench-shell .todo-add-row {
   border: 1px solid transparent;
-  color: color-mix(in srgb, var(--muted) 82%, transparent);
+  color: var(--muted);
   justify-content: flex-start;
   gap: 6px;
   padding: 6px 10px;
@@ -1152,6 +1206,20 @@ html[data-theme="dark"] .workbench-shell .space-text-panel {
 
 html[data-theme="dark"] .workbench-shell {
   --desk-zone-accent: #a1bad7;
+}
+
+/* Keep the button stationary while the glyph reacts to a press. */
+.workbench-shell :is(.header-actions, .workbench-command-actions, .desk-zone-heading, .todo-heading-actions, .image-group-heading, .quick-tag-heading, .space-card-actions) .icon-button > .n-icon,
+.workbench-shell :is(.todo-add-row, .quick-add-row, .quick-tag-add-button, .image-empty-hint) > .n-icon {
+  transition: scale var(--motion-medium) var(--motion-ease);
+}
+.workbench-shell :is(.header-actions, .workbench-command-actions, .desk-zone-heading, .todo-heading-actions, .image-group-heading, .quick-tag-heading, .space-card-actions) .icon-button:enabled:active > .n-icon,
+.workbench-shell :is(.todo-add-row, .quick-add-row, .quick-tag-add-button, .image-empty-hint):active > .n-icon {
+  scale: .88;
+  transition-duration: 80ms;
+}
+.workbench-shell :is(.todo-add-row, .quick-add-row, .image-empty-hint) > .n-icon {
+  color: var(--desk-zone-accent);
 }
 
 /* Shared compact rhythm for all four zone header actions and group heading actions. */
@@ -1236,13 +1304,12 @@ html[data-theme="dark"] .workbench-shell {
   margin-inline-end: 2px;
 }
 
-/* Briefly mark newly pasted items without shifting their layout. */
+/* Ease the cue away once, leaving custom group colors intact. */
 .workbench-shell :is(.quick-button, .todo-item).is-paste-highlighted {
-  animation: pasted-item-flash 1s ease-in-out 2;
+  animation: pasted-item-flash 960ms ease-out;
 }
 @keyframes pasted-item-flash {
-  0%, 100% { background-color: var(--card); }
-  25% { background-color: color-mix(in srgb, var(--primary) 24%, var(--card)); }
+  0%, 18% { background-color: color-mix(in srgb, var(--primary) 18%, var(--card)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .workbench-shell :is(.quick-button, .todo-item).is-paste-highlighted {
@@ -1472,7 +1539,7 @@ html[data-theme="dark"] .quick-color-custom-preview {
   border: 1px solid transparent;
   border-radius: 8px;
   background: transparent;
-  color: color-mix(in srgb, var(--muted) 82%, transparent);
+  color: var(--muted);
   font: inherit;
   font-size: 13px;
   line-height: 1.4;
@@ -1542,6 +1609,13 @@ html[data-theme="dark"] .quick-color-custom-preview {
   }
 }
 
+/* Collapsed groups still show their size without revealing the toolbar. */
+.workbench-shell .quick-tag-heading:has(.quick-tag-collapse-button.is-collapsed) .quick-tag-count,
+.workbench-shell .image-group.is-collapsed .image-group-count,
+.workbench-shell .todo-section.is-collapsed .todo-count {
+  opacity: 1;
+}
+
 /* 2. Image card hover micro-actions & actionable empty hint. */
 .workbench-shell .image-card {
   position: relative;
@@ -1556,8 +1630,7 @@ button.image-empty-hint {
   transition: background-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
 }
 
-button.image-empty-hint:hover,
-button.image-empty-hint:focus-visible {
+.workbench-shell .image-group-clip > button.image-empty-hint:is(:hover, :focus-visible) {
   background: var(--desk-row-hover);
   color: var(--primary);
 }
@@ -1653,7 +1726,7 @@ button.quick-type-segment.is-active .n-icon {
   border: 1px solid transparent;
   border-radius: 8px;
   background: transparent;
-  color: color-mix(in srgb, var(--muted) 82%, transparent);
+  color: var(--muted);
   font: inherit;
   font-size: 13px;
   cursor: pointer;

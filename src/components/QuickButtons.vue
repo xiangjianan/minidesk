@@ -31,6 +31,7 @@ import {
   Eye as EyeOutline,
   CircleHelp as HelpCircleOutline,
   Link as LinkOutline,
+  LoaderCircle,
   Maximize2,
   PictureInPicture2,
   Minimize2,
@@ -1296,7 +1297,8 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
                 @drop.stop.prevent="handleQuickButtonDrop($event, button.id, group.id)"
                 @dragend="draggingId = null"
               >
-                <NIcon v-if="button.type === 'text'" class="quick-button-icon" :component="CopyOutline" />
+                <NIcon v-if="pendingApiIds?.has(button.id)" class="quick-button-icon quick-api-spinner" :component="LoaderCircle" />
+                <NIcon v-else-if="button.type === 'text'" class="quick-button-icon" :component="CopyOutline" />
                 <NIcon v-else-if="button.type === 'api'" class="quick-button-icon" :component="CloudUploadOutline" />
                 <NIcon v-else-if="button.type === 'app'" class="quick-button-icon" :component="AppsOutline" />
                 <NIcon v-else class="quick-button-icon" :component="LinkOutline" />

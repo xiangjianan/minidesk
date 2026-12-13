@@ -1699,6 +1699,7 @@ button.quick-button {
 
 .todo-content-scroll > .todo-focus-region > .today-focus-section {
   max-height: 25vh;
+  scroll-padding-top: var(--desk-group-heading-height, 38px);
   margin: 6px 0 12px;
   border: 1px solid var(--line-section);
   border-radius: var(--radius);
@@ -1904,6 +1905,9 @@ button.quick-button {
 .todo-list-shell > .todo-list-scrollbar {
   min-height: 0;
   overflow: hidden;
+  /* Fullscreen scrolls here instead of .todo-column. Anchoring the old
+     first visible row would undo the scroll when the row above it moves. */
+  overflow-anchor: none;
 }
 
 .todo-section.is-compact .todo-list {
@@ -2729,53 +2733,91 @@ button.todo-star-button {
   margin-left: 0;
 }
 
-/* Native per-row checkbox (replaced NCheckbox instances: one Vue component per
-   todo row was measurable overhead on dense boards). Drawn as a transparent
-   circle: bare ring at rest, green fill + white check when done. */
+/* The smallest checkbox column is 24px. Keep the whole native hit area
+   stationary and animate only the ring and tick inside it. */
 .todo-item .todo-checkbox,
 .today-focus-item .todo-checkbox {
+  --todo-check-color: var(--desk-accent-emerald, #22c55e);
   justify-self: center;
+  display: grid;
+  place-items: center;
   appearance: none;
   -webkit-appearance: none;
-  width: 15px;
-  height: 15px;
+  width: 24px;
+  height: 24px;
   margin: 0;
-  /* 0.5px renders as a hairline on hi-dpi screens (snaps to 1px on 1x). */
-  border: 0.5px solid color-mix(in srgb, var(--foreground) 38%, transparent);
-  border-radius: 50%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
   background: transparent;
+  box-shadow: none;
   cursor: pointer;
-  transition:
-    background-color var(--motion-fast) var(--motion-ease),
-    border-color var(--motion-fast) var(--motion-ease);
 }
 
-.todo-item .todo-checkbox:checked,
-.today-focus-item .todo-checkbox:checked {
-  border-color: #22c55e;
-  background: #22c55e;
-}
-
-.todo-item .todo-checkbox:checked::after,
-.today-focus-item .todo-checkbox:checked::after {
+.todo-checkbox::before,
+.todo-checkbox::after {
   content: "";
-  display: block;
-  width: 8px;
-  height: 4.5px;
-  margin: 3px auto 0;
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.todo-checkbox::before {
+  width: 16px;
+  height: 16px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 45%, transparent);
+  border-radius: 50%;
+}
+
+.todo-checkbox:hover::before {
+  border-color: var(--todo-check-color);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--todo-check-color) 12%, transparent);
+}
+
+.todo-checkbox:focus-visible::before {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.todo-checkbox:checked::before {
+  border-color: var(--todo-check-color);
+  background-color: var(--todo-check-color);
+}
+
+.todo-checkbox::after {
+  width: 9px;
+  height: 5px;
+  margin-top: -2px;
   border: solid #fff;
-  border-width: 0 0 1.5px 1.5px;
+  border-width: 0 0 2px 2px;
+  opacity: 0;
   transform: rotate(-45deg);
 }
 
-.today-focus-item .todo-checkbox {
-  justify-self: center;
-  margin-left: 0;
+.todo-checkbox:checked::after {
+  opacity: 1;
 }
 
-.todo-item.is-done .todo-checkbox,
-.today-focus-item.is-done .todo-checkbox {
-  opacity: 0.78;
+@media (prefers-reduced-motion: no-preference) {
+  .todo-checkbox::before {
+    transition:
+      background-color var(--motion-fast) var(--motion-ease),
+      border-color var(--motion-fast) var(--motion-ease),
+      box-shadow var(--motion-fast) var(--motion-ease),
+      transform var(--motion-fast) var(--motion-ease);
+  }
+
+  .todo-checkbox:active::before {
+    transform: scale(0.9);
+  }
+
+  .todo-checkbox::after {
+    transition: opacity var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease);
+  }
+
+  .todo-checkbox:not(:checked)::after {
+    transform: rotate(-45deg) scale(0.65);
+  }
 }
 
 .todo-item .n-checkbox-box--checked,
@@ -7885,10 +7927,15 @@ button.preview-toolbar-button:focus-visible:not(:disabled),
 /* Keep glyph advances unchanged so the textarea caret stays aligned with its mirror. */
 .text-mirror .mark-bold { text-shadow: 0.6px 0 currentColor, -0.6px 0 currentColor; }
 .text-selection-mirror .is-selected.mark-bold:not([class*="mark-highlight-"]) { text-shadow: 0.6px 0 var(--selection-text), -0.6px 0 var(--selection-text); }
-.selection-toolbar { position: fixed; z-index: 10050; display: flex; align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--border); border-radius: 9px; background: var(--material-elevated); box-shadow: 0 4px 18px #0003; }
+.selection-toolbar { position: fixed; z-index: 10050; display: flex; width: max-content; max-width: calc(100vw - 16px); align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--border); border-radius: 9px; background: var(--material-elevated); box-shadow: 0 4px 18px #0003; }
 .selection-toolbar button { display: inline-flex; align-items: center; gap: 5px; min-width: 32px; height: 30px; padding: 0 7px; border: 0; border-radius: 5px; background: transparent; color: var(--text); cursor: pointer; white-space: nowrap; }
 .selection-toolbar button:hover, .selection-toolbar button:focus-visible { background: color-mix(in srgb, var(--text) 10%, transparent); }
 .selection-toolbar-icon { width: 16px; height: 16px; }
+.selection-toolbar button span { overflow: hidden; text-overflow: ellipsis; }
+@media (prefers-reduced-motion: no-preference) {
+  .selection-toolbar { animation: selection-toolbar-in 120ms var(--motion-ease); }
+  @keyframes selection-toolbar-in { from { opacity: 0; } }
+}
 
 .selection-color-icon { display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; font-size: 13px; font-weight: 700; line-height: 1; }
 .selection-background-icon { color: var(--text); background: var(--mark-highlight-amber); border-radius: 3px; }

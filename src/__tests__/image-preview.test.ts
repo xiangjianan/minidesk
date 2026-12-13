@@ -499,6 +499,50 @@ describe("ImagePreview", () => {
     wrapper.unmount();
   });
 
+  it("leaves Enter to the focused preview action without firing the editor shortcut", async () => {
+    const wrapper = mount(ImagePreview, {
+      props: { images: [{ id: "a", src: "data:image/png;base64,one", createdAt: 1 }], activeId: "a" },
+      global: { stubs: { Modal: modalStub, NModal: modalStub } },
+    });
+    try {
+      for (const selector of [".is-zoom-in", ".is-zoom-out", ".is-copy", ".is-delete", '[data-testid="preview-help"]']) {
+        const action = wrapper.get(`.preview-toolbar-button${selector}`);
+        const event = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+        action.element.dispatchEvent(event);
+        await nextTick();
+        expect(event.defaultPrevented).toBe(false);
+        expect(wrapper.find(".image-editor").exists()).toBe(false);
+      }
+      await wrapper.get(".image-preview").trigger("keydown", { key: "Enter" });
+      expect(wrapper.find(".image-editor").exists()).toBe(true);
+    } finally { wrapper.unmount(); }
+  });
+
+  it("disables only the zoom action at its limit and resets on navigation", async () => {
+    const wrapper = mount(ImagePreview, {
+      props: { images: [
+        { id: "a", src: "data:image/png;base64,one", createdAt: 1 },
+        { id: "b", src: "data:image/png;base64,two", createdAt: 2 },
+      ], activeId: "a" },
+      global: { stubs: { Modal: modalStub, NModal: modalStub } },
+    });
+    try {
+      const zoomIn = wrapper.get<HTMLButtonElement>(".is-zoom-in");
+      const zoomOut = wrapper.get<HTMLButtonElement>(".is-zoom-out");
+      for (let i = 0; i < 7; i++) await zoomOut.trigger("click");
+      expect(zoomOut.element.disabled).toBe(true);
+      expect(zoomIn.element.disabled).toBe(false);
+      const stage = wrapper.get(".preview-stage").element;
+      for (let i = 0; i < 47; i++) stage.dispatchEvent(new WheelEvent("wheel", { ctrlKey: true, deltaY: -1 }));
+      await nextTick();
+      expect(zoomIn.element.disabled).toBe(true);
+      expect(zoomOut.element.disabled).toBe(false);
+      await wrapper.setProps({ activeId: "b" });
+      expect(zoomIn.element.disabled).toBe(false);
+      expect(zoomOut.element.disabled).toBe(false);
+    } finally { wrapper.unmount(); }
+  });
+
   it("renders a liquid floating toolbar with navigation zoom delete and close actions", async () => {
     vi.useFakeTimers();
     const wrapper = mount(ImagePreview, {

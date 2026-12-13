@@ -1012,6 +1012,10 @@ function getTodoInputIdentity(input: HTMLInputElement): { period: TodoPeriod; id
   return { period: period as TodoPeriod, id };
 }
 
+function revealTodoRow(input: HTMLInputElement | undefined): void {
+  input?.closest(".todo-item, .today-focus-item")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
 function handleTodoArrowKey(event: KeyboardEvent, period: TodoPeriod, todo: TodoItem, allowReorder = false): void {
   if (isImeComposing(event)) return;
   const direction: -1 | 1 | 0 = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
@@ -1034,6 +1038,7 @@ function handleTodoArrowKey(event: KeyboardEvent, period: TodoPeriod, todo: Todo
   }
   void nextTick(() => {
     target.focus({ preventScroll: true });
+    revealTodoRow(target);
     restoreTodoCaret(target, caret);
   });
 }
@@ -1058,6 +1063,12 @@ function handleTodoReorder(event: KeyboardEvent, input: HTMLInputElement, period
   if (!target) return;
   event.preventDefault();
   const caret = input.selectionStart ?? input.value.length;
+  // 在换序动画开始前把目标位置带入视口，动画中的当前行仍在旧位置。
+  // 用 dataset 匹配，避免把导入数据中可能含引号等特殊字符的 id 拼进选择器。
+  const list = input.closest(".todo-list");
+  const findInput = (id: string) => Array.from(list?.querySelectorAll<HTMLInputElement>("input.todo-input") ?? [])
+    .find((candidate) => candidate.dataset.todoId === id);
+  revealTodoRow(findInput(target.targetId));
   if (!todo.done) editingTodoKey.value = todoKey(period, todo.id);
   emitTodoMove({ period, id: todo.id }, period, target.targetId);
   // ++ 必须放在 emitTodoMove 之后：该链路同步穿到 persistNow 的
@@ -1066,10 +1077,7 @@ function handleTodoReorder(event: KeyboardEvent, input: HTMLInputElement, period
   // blur 最早也发生在 handler 返回后的 flush 里，这里上闸足够早。
   todoReorderBlurGuard++;
   void nextTick(() => {
-    // 不把 todo.id 拼进选择器字符串：特殊字符会产生 SyntaxError（jsdom 无
-    // CSS.escape 可用），改为逐个比对 dataset.todoId，天然免疫任意 id 字符。
-    const moved = Array.from(todoSectionRefs.get(period)?.querySelectorAll<HTMLInputElement>("input.todo-input") ?? [])
-      .find((candidate) => candidate.dataset.todoId === todo.id) ?? input;
+    const moved = findInput(todo.id) ?? input;
     if (!todo.done) editingTodoKey.value = todoKey(period, todo.id);
     moved.focus({ preventScroll: true });
     restoreTodoCaret(moved, caret);

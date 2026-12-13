@@ -515,7 +515,7 @@ function isPreviewShortcutKey(event: KeyboardEvent): boolean {
               />
             </Transition>
           </div>
-          <ImagePreviewToolbar :language="language" :can-navigate-previous="canNavigatePrevious"
+          <ImagePreviewToolbar :language="language" :scale="scale" :can-navigate-previous="canNavigatePrevious"
             :can-navigate-next="canNavigateNext" :can-edit="canEdit"
             @navigate="navigateFromToolbar" @zoom="adjustZoom" @copy="active && emit('copy', active.id)" @edit="openEditor"
             @delete="deleteActive" @close="requestClose" />

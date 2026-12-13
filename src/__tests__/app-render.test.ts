@@ -4734,6 +4734,45 @@ describe("App shell", () => {
     }
   });
 
+  it("marks only a successful quick copy, refreshing the check on repeat without disturbing the palette outline", async () => {
+    vi.useFakeTimers();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ quickButtons: [
+      { id: "a", title: "第一条", value: "A", type: "text" },
+      { id: "b", title: "第二条", value: "B", type: "text" },
+    ] }));
+    const previousClipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    const pending = createDeferred<void>();
+    const writeText = vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    const wrapper = mountApp();
+    try {
+      const [a, b] = wrapper.findAll(".quick-button");
+      a.element.setAttribute("data-palette-target", "");
+      await a.trigger("click");
+      expect(a.find("[data-quick-copied]").exists()).toBe(false);
+      pending.resolve();
+      await vi.advanceTimersByTimeAsync(600);
+      expect(a.find("[data-quick-copied]").exists()).toBe(true);
+      expect(b.find("[data-quick-copied]").exists()).toBe(false);
+      await a.trigger("click");
+      await vi.advanceTimersByTimeAsync(600);
+      expect(a.find("[data-quick-copied]").exists()).toBe(true);
+      await vi.advanceTimersByTimeAsync(450);
+      expect(a.find("[data-quick-copied]").exists()).toBe(false);
+      expect(a.attributes("data-palette-target")).toBe("");
+
+      writeText.mockRejectedValueOnce(new Error("clipboard blocked"));
+      await b.trigger("click");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(b.find("[data-quick-copied]").exists()).toBe(false);
+    } finally {
+      wrapper.unmount();
+      vi.useRealTimers();
+      if (previousClipboard) Object.defineProperty(navigator, "clipboard", previousClipboard);
+      else Reflect.deleteProperty(navigator, "clipboard");
+    }
+  });
+
   it("expands a collapsed quick list and briefly highlights its pasted button", async () => {
     const wrapper = mountApp();
     try {
@@ -5101,6 +5140,7 @@ describe("App shell", () => {
       await wrapper.get(".quick-button").trigger("click");
       await wrapper.vm.$nextTick();
 
+      expect(wrapper.find('.quick-button[aria-busy="true"]:disabled .quick-api-spinner').exists()).toBe(true);
       expect(fetchMock).toHaveBeenCalledWith(
         "https://api.example.test/users",
         expect.objectContaining({
@@ -5123,6 +5163,8 @@ describe("App shell", () => {
       await vi.advanceTimersByTimeAsync(200);
       await wrapper.vm.$nextTick();
 
+      expect(wrapper.find(".quick-api-spinner").exists()).toBe(false);
+      expect(wrapper.get(".quick-button").attributes("disabled")).toBeUndefined();
       const message = wrapper.get('[data-testid="companion-confirm"]').text();
       expect(message).toContain("201");
       expect(message).toMatch(/调用成功|正常响应/);

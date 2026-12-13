@@ -121,6 +121,53 @@ describe("TextPanel", () => {
     wrapper.unmount();
   });
 
+  it("keeps the toolbar in view and away from the selected lines as the notebook scrolls and resizes", async () => {
+    const column = document.createElement("div");
+    column.style.overflowY = "auto";
+    document.body.append(column);
+    const wrapper = mount(TextPanel, {
+      attachTo: column,
+      props: { titleId: "title", title: "Notes", lines: [{ text: "hello", indent: 0 }], autoGrow: true },
+      global: { stubs: { Dropdown: menuDropdownStub, NDropdown: menuDropdownStub } },
+    });
+    try {
+      const textarea = wrapper.get("textarea").element;
+      column.getBoundingClientRect = () => new DOMRect(0, 100, window.innerWidth, 300);
+      textarea.getBoundingClientRect = () => new DOMRect(0, 0, window.innerWidth, 800);
+      textarea.focus();
+      textarea.setSelectionRange(1, 4);
+      await wrapper.get("textarea").trigger("select");
+      await flushPromises();
+      const toolbar = document.querySelector<HTMLElement>(".selection-toolbar")!;
+      const selected = wrapper.get(".text-selection-mirror .is-selected").element;
+      let y = 110;
+      selected.getBoundingClientRect = () => new DOMRect(window.innerWidth - 30, y, 20, 20);
+      toolbar.getBoundingClientRect = () => new DOMRect(0, 0, 124, 40);
+      window.dispatchEvent(new Event("resize"));
+      expect(toolbar.style.left).toBe(`${window.innerWidth - 124 - 8}px`);
+      expect(toolbar.style.top).toBe("138px");
+      toolbar.querySelector("button")!.dispatchEvent(new MouseEvent("mouseenter"));
+      await wrapper.vm.$nextTick();
+      expect(wrapper.find('[data-key="format-highlight-rose"]').exists()).toBe(true);
+      y = 250;
+      column.dispatchEvent(new Event("scroll"));
+      await wrapper.vm.$nextTick();
+      expect(toolbar.style.top).toBe("202px");
+      expect(wrapper.find('[data-key="format-highlight-rose"]').exists()).toBe(false);
+      y = 40;
+      column.dispatchEvent(new Event("scroll"));
+      expect(toolbar.style.visibility).toBe("hidden");
+      y = 280;
+      textarea.dispatchEvent(new Event("scroll"));
+      expect(toolbar.style.visibility).not.toBe("hidden");
+      expect(toolbar.style.top).toBe("232px");
+      expect([textarea.selectionStart, textarea.selectionEnd]).toEqual([1, 4]);
+    } finally {
+      wrapper.unmount();
+      column.remove();
+    }
+  });
+
   it("hides the selection toolbar when a context menu opens, including delayed selection events", async () => {
     const wrapper = mount(TextPanel, {
       attachTo: document.body,

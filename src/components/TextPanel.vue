@@ -75,7 +75,8 @@ const committedText = ref(initialEditorState.text);
 const mirrorRef = ref<HTMLElement | null>(null);
 const selectionMirrorRef = ref<HTMLElement | null>(null);
 const baseMirrorSegments = computed(() => buildMirrorSegments(text.value, editorMarks.value));
-const selectionToolbar = ref<{ x: number; y: number } | null>(null);
+const showSelectionToolbar = ref(false);
+const toolbarElement = ref<HTMLElement | null>(null);
 const visibleSelection = ref<{ start: number; end: number } | null>(null);
 const mirrorSegments = computed(() => {
   const selection = visibleSelection.value;
@@ -671,7 +672,7 @@ function handleFocus(event: FocusEvent): void {
 
 function handleBlur(event: FocusEvent): void {
   focused.value = false;
-  selectionToolbar.value = null;
+  showSelectionToolbar.value = false;
   syncVisibleSelection(event.currentTarget as HTMLTextAreaElement);
   if (editing.value) update();
   editing.value = false;
@@ -983,22 +984,59 @@ function unlockTextareaForMobileKeyboard(textarea: HTMLTextAreaElement, caret: n
 
 function updateSelectionToolbar(): void {
   const textarea = textareaRef.value;
-  if (!textarea || (menu.value && !toolbarMenuKind.value) || getOwnerDocument().activeElement !== textarea || !hasSelection(textarea)) {
-    selectionToolbar.value = null;
-    return;
-  }
-  nextTick(() => {
-    if ((menu.value && !toolbarMenuKind.value) || getOwnerDocument().activeElement !== textarea || !hasSelection(textarea)) {
-      selectionToolbar.value = null;
+  showSelectionToolbar.value = Boolean(textarea && getOwnerDocument().activeElement === textarea
+    && hasSelection(textarea) && (!menu.value || toolbarMenuKind.value));
+}
+
+// Only the active selection tracks layout, in its own document (including PiP).
+watch(toolbarElement, (toolbar, _, onCleanup) => {
+  const textarea = textareaRef.value;
+  const mirror = selectionMirrorRef.value;
+  if (!toolbar || !textarea || !mirror) return;
+  const win = textarea.ownerDocument.defaultView ?? window;
+  const column = findScrollableAncestor(textarea, true);
+  const heading = textarea.closest(".space-card")?.querySelector(".space-card-head");
+  const spans = mirror.getElementsByClassName("is-selected");
+  const gap = 8;
+
+  const position = () => {
+    const first = spans[0]?.getClientRects()[0] ?? spans[0]?.getBoundingClientRect();
+    const last = spans[spans.length - 1]?.getBoundingClientRect();
+    const frame = textarea.getBoundingClientRect();
+    const clip = column?.getBoundingClientRect();
+    const top = Math.max(0, frame.top, clip?.top ?? 0, heading?.getBoundingClientRect().bottom ?? 0);
+    const bottom = Math.min(win.innerHeight, frame.bottom, clip?.bottom ?? win.innerHeight);
+    if (!first || !last || top >= bottom || last.bottom <= top || first.top >= bottom) {
+      toolbar.style.visibility = "hidden";
       return;
     }
-    const selected = selectionMirrorRef.value?.querySelector<HTMLElement>(".is-selected");
-    const rect = selected?.getBoundingClientRect();
-    const frame = textarea.getBoundingClientRect();
-    const y = rect && rect.height ? Math.max(frame.top, rect.top) : frame.top;
-    selectionToolbar.value = { x: Math.max(8, Math.min(getOwnerWindow().innerWidth - 260, rect?.left || frame.left)), y: Math.max(8, y - 48) };
+    const { width, height } = toolbar.getBoundingClientRect();
+    const left = Math.max(gap, Math.min(first.left, win.innerWidth - width - gap));
+    const above = first.top - height - gap;
+    const below = last.bottom + gap;
+    const y = above < top && below + height <= bottom ? below : Math.max(gap, above);
+    Object.assign(toolbar.style, { left: `${left}px`, top: `${y}px`, visibility: "visible" });
+  };
+
+  function onLayoutChange(): void {
+    if (toolbarMenuKind.value) closeMenu();
+    position();
+  }
+  const stop = watch(visibleSelection, position, { immediate: true, flush: "post" });
+  const resize = win.ResizeObserver && new win.ResizeObserver(position);
+  resize?.observe(textarea);
+  resize?.observe(toolbar);
+  textarea.addEventListener("scroll", onLayoutChange);
+  column?.addEventListener("scroll", onLayoutChange);
+  win.addEventListener("resize", onLayoutChange);
+  onCleanup(() => {
+    stop();
+    resize?.disconnect();
+    textarea.removeEventListener("scroll", onLayoutChange);
+    column?.removeEventListener("scroll", onLayoutChange);
+    win.removeEventListener("resize", onLayoutChange);
   });
-}
+}, { flush: "post" });
 
 let toolbarMenuCloseTimer: ReturnType<typeof setTimeout> | undefined;
 function cancelToolbarMenuClose(): void {
@@ -1065,11 +1103,11 @@ function syncVisibleSelection(textarea: HTMLTextAreaElement): void {
   const start = textarea.selectionStart;
   const end = textarea.selectionEnd;
   visibleSelection.value = start < end ? { start, end } : null;
-  if (start === end) selectionToolbar.value = null;
+  if (start === end) showSelectionToolbar.value = false;
 }
 
 function openTextMenu(event: MouseEvent): void {
-  selectionToolbar.value = null;
+  showSelectionToolbar.value = false;
   const rawTarget = event.target;
   const target = rawTarget === textareaRef.value
     ? (textareaRef.value ?? undefined)
@@ -1083,7 +1121,6 @@ function openTextMenu(event: MouseEvent): void {
   event.preventDefault();
   event.stopPropagation();
   toolbarMenuKind.value = null;
-  selectionToolbar.value = null;
   if (target && hasSelection(target)) rememberTextSelection(target);
   exclusiveMenu.notifyOpen(event, { replacingExistingMenu: Boolean(menu.value) });
   menu.value = {
@@ -1549,7 +1586,7 @@ function restoreSelection(textarea: HTMLTextAreaElement, selection: { start: num
       />
     </div>
     <Teleport :to="portalTarget">
-      <div v-if="selectionToolbar" class="selection-toolbar" :style="{ left: `${selectionToolbar.x}px`, top: `${selectionToolbar.y}px` }" @mousedown.prevent @mouseenter="cancelToolbarMenuClose" @mouseleave="scheduleToolbarMenuClose">
+      <div v-if="showSelectionToolbar" ref="toolbarElement" class="selection-toolbar" @mousedown.prevent @mouseenter="cancelToolbarMenuClose" @mouseleave="scheduleToolbarMenuClose">
         <button type="button" :aria-label="uiText.common.highlight" :title="uiText.common.highlight" @mouseenter="openToolbarMenu($event, 'highlight')" @click="openToolbarMenu($event, 'highlight')"><span class="selection-color-icon selection-background-icon" aria-hidden="true">A</span></button>
         <button type="button" :aria-label="uiText.common.textColor" :title="uiText.common.textColor" @mouseenter="openToolbarMenu($event, 'color')" @click="openToolbarMenu($event, 'color')"><span class="selection-color-icon selection-foreground-icon" aria-hidden="true">A</span></button>
         <button type="button" :aria-label="uiText.common.bold" :title="uiText.common.bold" @mouseenter="closeColorMenu" @click="toolbarBold"><Bold :size="16" /></button>

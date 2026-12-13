@@ -1817,6 +1817,20 @@ describe("TodoPanel", () => {
     expect(styles).not.toContain(".todo-item.is-starred .todo-input,");
   });
 
+  it("keeps the reminder checkbox hit area larger than its visible ring in both lists", () => {
+    const styles = readFileSync(resolve(__dirname, "../styles.css"), "utf8");
+    for (const selector of [".todo-item .todo-checkbox", ".today-focus-item .todo-checkbox"]) {
+      const hitArea = ruleBodies(styles, selector).join("\n");
+      expect(hitArea).toContain("width: 24px");
+      expect(hitArea).toContain("height: 24px");
+      expect(hitArea).toContain("background: transparent");
+    }
+    const ring = ruleBodies(styles, ".todo-checkbox::before").join("\n");
+    expect(ring).toContain("width: 16px");
+    expect(ring).toContain("height: 16px");
+    expect(ruleBodies(styles, ".todo-checkbox:focus-visible::before").join("\n")).toContain("var(--ring)");
+  });
+
   it("uses an inset soft background for the reminder editing state", () => {
     const styles = readFileSync(resolve(__dirname, "../styles.css"), "utf8");
     const editingRule = styles.match(/\.today-focus-item\.is-editing,[\s\S]*?\.todo-item\.is-editing\s*\{(?<body>[^}]*)\}/)?.groups?.body ?? "";
@@ -3632,7 +3646,14 @@ describe("TodoPanel", () => {
     wrapper.unmount();
   });
 
-  it("moves focus between reminders with ArrowUp and ArrowDown", async () => {
+  it("reserves the sticky focus heading and prevents fullscreen reordering from undoing keyboard scrolling", () => {
+    const styles = readFileSync(resolve(__dirname, "../styles.css"), "utf8");
+    expect(ruleBodies(styles, ".todo-content-scroll > .todo-focus-region > .today-focus-section").join("\n"))
+      .toContain("scroll-padding-top: var(--desk-group-heading-height");
+    expect(ruleBodies(styles, ".todo-list-shell > .todo-list-scrollbar").join("\n")).toContain("overflow-anchor: none");
+  });
+
+  it.each([false, true])("keeps the full row in view with ArrowUp and ArrowDown (fullscreen %s)", async (fullscreen) => {
     const wrapper = mount(TodoPanel, {
       attachTo: document.body,
       props: {
@@ -3657,11 +3678,19 @@ describe("TodoPanel", () => {
       },
     });
 
+    if (fullscreen) {
+      await wrapper.get('.todo-section[data-list-id="morning"] .todo-section-menu-button').trigger("click");
+      await wrapper.get('[data-key="focus-list"]').trigger("click");
+      expect(wrapper.get(".todo-panel").classes()).toContain("is-group-fullscreen");
+    }
     const inputs = wrapper.findAll("input.todo-input");
+    const middleRow = inputs[1].element.closest<HTMLElement>(".todo-item")!;
+    middleRow.scrollIntoView = vi.fn();
 
     await inputs[0].trigger("keydown", { key: "ArrowDown" });
     await nextTick();
     expect(document.activeElement).toBe(inputs[1].element);
+    expect(middleRow.scrollIntoView).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
 
     await inputs[1].trigger("keydown", { key: "ArrowDown" });
     await nextTick();
@@ -3670,6 +3699,7 @@ describe("TodoPanel", () => {
     await inputs[2].trigger("keydown", { key: "ArrowUp" });
     await nextTick();
     expect(document.activeElement).toBe(inputs[1].element);
+    expect(middleRow.scrollIntoView).toHaveBeenCalledTimes(2);
 
     wrapper.unmount();
   });
@@ -3700,11 +3730,14 @@ describe("TodoPanel", () => {
 
     const inputs = wrapper.findAll("input.today-focus-input");
     expect(inputs).toHaveLength(2);
+    const destination = inputs[1].element.closest<HTMLElement>(".today-focus-item")!;
+    destination.scrollIntoView = vi.fn();
 
     await inputs[0].trigger("keydown", { key: "ArrowDown" });
     await nextTick();
 
     expect(document.activeElement).toBe(inputs[1].element);
+    expect(destination.scrollIntoView).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
     wrapper.unmount();
   });
 
@@ -5124,9 +5157,12 @@ describe("TodoPanel 编辑快捷键", () => {
       noon: [], evening: [],
     });
     const input = wrapper.get('[data-testid="todo-input-morning"]');
+    const destination = wrapper.get<HTMLElement>('.todo-item[data-todo-id="todo-2"]').element;
+    destination.scrollIntoView = vi.fn();
     await input.trigger("click");
     await nextTick();
     await input.trigger("keydown", { key: "ArrowDown", ctrlKey: true });
+    expect(destination.scrollIntoView).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
     expect(wrapper.emitted("move")?.[0]).toEqual([{ period: "morning", id: "todo-1" }, "morning", "todo-2"]);
     wrapper.unmount();
   });

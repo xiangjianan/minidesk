@@ -1,8 +1,8 @@
 import { computed, ref } from "vue";
 import { clamp } from "../utils/math";
 
-const MIN_SCALE = 0.3;
-const MAX_SCALE = 5;
+export const MIN_SCALE = 0.3;
+export const MAX_SCALE = 5;
 export const ZOOM_STEP = 0.1;
 const DOUBLE_CLICK_SCALE = 2;
 
