@@ -2892,6 +2892,29 @@ describe("App shell", () => {
     }
   });
 
+  it("pastes images into the fullscreen group by default and respects an explicit destination", async () => {
+    stubMatchMedia(false);
+    const state = defaultState();
+    const workspace = state.workspaces[0];
+    workspace.imageGroups.push({ id: "second", title: "草稿", collapsed: false });
+    workspace.fullscreenGroups = { images: "second" };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const wrapper = mountApp();
+    const file = new File(["photo"], "clipboard.png", { type: "image/png" });
+    const paste = new Event("paste", { cancelable: true }) as ClipboardEvent;
+    Object.defineProperty(paste, "clipboardData", { value: { items: [{ type: file.type, getAsFile: () => file }] } });
+    try {
+      await flushPromises();
+      document.dispatchEvent(paste);
+      const images = () => loadState().workspaces[0].images;
+      await vi.waitFor(() => expect(images()).toHaveLength(1));
+      expect(images()[0].groupId).toBe("second");
+      wrapper.getComponent(ImagePanel).vm.$emit("dropFiles", [file], undefined, undefined, workspace.imageGroups[0].id);
+      await vi.waitFor(() => expect(images()).toHaveLength(2));
+      expect(images().map(image => image.groupId)).toContain(workspace.imageGroups[0].id);
+    } finally { wrapper.unmount(); }
+  });
+
   it("captures all clipboard image files synchronously before saving them in order", async () => {
     stubMatchMedia(false);
     const wrapper = mountApp();

@@ -2165,7 +2165,7 @@ function showPayloadSaveError(error: unknown, anchor?: HTMLElement): void {
   }
 }
 
-function resolveTargetImageGroupId(groupId?: string): string {
+function resolveTargetImageGroupId(groupId = activeWorkspace.value.fullscreenGroups?.images): string {
   const groups = activeWorkspace.value.imageGroups;
   if (groupId && groups.some((group) => group.id === groupId)) return groupId;
   return groups[0]?.id ?? DEFAULT_IMAGE_GROUP_ID;
