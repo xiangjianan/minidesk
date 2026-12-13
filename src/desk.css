@@ -3611,16 +3611,6 @@ body.pip-body .group-pip-root {
   container-type: inline-size;
 }
 
-.group-pip-title {
-  flex: none;
-  padding: 10px 12px;
-  font-size: 14px;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .workbench-shell .group-pip-root > :is(.quick-tag-content, .todo-list-shell) {
   flex: 1;
   min-height: 0;

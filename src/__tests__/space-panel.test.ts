@@ -1043,7 +1043,16 @@ describe("SpacePanel Document Picture-in-Picture", () => {
       expect(pipShell?.classList.contains("has-card-color")).toBe(true);
       const pipActions = Array.from(pip.doc.querySelectorAll<HTMLButtonElement>(".space-pip-head .space-card-actions > button"))
         .map((btn) => btn.dataset.testid);
-      expect(pipActions).toEqual(["space-pip-paste-button", "space-pip-return-button"]);
+      expect(pipActions).toEqual(["space-pip-paste-button", "space-pip-return-button", "space-pip-menu-button"]);
+      const pipMenu = pip.doc.querySelector<HTMLButtonElement>('[data-testid="space-pip-menu-button"]')!;
+      pipMenu.click();
+      await flushPromises();
+      expect(wrapper.get('[data-key="toggle-pip"]').text()).toBe("收回悬浮窗");
+      pipMenu.click();
+      await flushPromises();
+      pip.doc.querySelector(".space-pip-head")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true }));
+      await flushPromises();
+      expect(wrapper.get('[data-key="focus"]').text()).toBe("全屏显示");
       const pipTextarea = pip.doc.querySelector<HTMLTextAreaElement>("textarea");
       expect(pipTextarea?.value).toBe("npm test");
 

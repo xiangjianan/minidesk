@@ -3,6 +3,7 @@ import { useGroupPip } from "../composables/useGroupPip";
 import { beginDragDelete } from "../utils/dragDelete";
 import { QuickAreaIcon as FlashOutline } from "../utils/areaIcons";
 import SmartPasteIcon from "./SmartPasteIcon.vue";
+import GroupPipHeader from "./GroupPipHeader.vue";
 import ContextMenu from "./ContextMenu.vue";
 import QuickListDialog from "./QuickListDialog.vue";
 import MemoTransitionGroup from "./MemoTransitionGroup";
@@ -106,6 +107,7 @@ const emit = defineEmits<{
 }>();
 
 const dialogOpen = ref(false);
+const dialogTarget = ref<HTMLElement>();
 const titleInput = ref<InstanceType<typeof NInput> | null>(null);
 const listCreateDialog = ref<InstanceType<typeof QuickListDialog> | null>(null);
 const editingId = ref<string | undefined>();
@@ -451,7 +453,7 @@ const menuOptions = computed<DropdownOption[]>(() => {
 });
 
 function openAdd(anchor?: HTMLElement, tagTitle = "", tagId?: string): void {
-  if (anchor === document.activeElement) anchor.blur();
+  if (anchor && anchor === anchor.ownerDocument.activeElement) anchor.blur();
   editingId.value = undefined;
   form.title = "";
   form.value = "";
@@ -463,11 +465,12 @@ function openAdd(anchor?: HTMLElement, tagTitle = "", tagId?: string): void {
   form.apiHeaders = [createHeaderRow()];
   form.apiBodyType = "none";
   form.apiBody = "";
+  dialogTarget.value = anchor && anchor.ownerDocument !== document ? anchor.ownerDocument.body : undefined;
   dialogOpen.value = true;
   if (anchor) emit("guide", "addQuick", anchor);
 }
 
-function openEdit(id: string): void {
+function openEdit(id: string, anchor?: HTMLElement): void {
   const button = props.buttons.find((item) => item.id === id);
   if (!button) return;
   editingId.value = id;
@@ -480,6 +483,7 @@ function openEdit(id: string): void {
   form.apiHeaders = createHeaderRows(button.apiHeaders);
   form.apiBodyType = button.apiBodyType ?? "none";
   form.apiBody = button.apiBody ?? "";
+  dialogTarget.value = anchor && anchor.ownerDocument !== document ? anchor.ownerDocument.body : undefined;
   dialogOpen.value = true;
   menu.value = null;
   void nextTick(() => {
@@ -649,6 +653,14 @@ function openHeaderMenu(event: MouseEvent): void {
 
 
 
+watch(pipId, () => {
+  if (menu.value?.anchor && menu.value.anchor.ownerDocument !== document) closeMenu();
+  if (dialogTarget.value) {
+    closeDialog();
+    dialogTarget.value = undefined;
+  }
+});
+
 function closeMenu(): void {
   menu.value = null;
 }
@@ -729,7 +741,7 @@ function handleMenuSelect(key: string): void {
   if (!id) return;
   if (key === "copy-text") emit("copyText", id, anchor);
   if (key === "copy-link") emit("copyLink", id, anchor);
-  if (key === "edit") openEdit(id);
+  if (key === "edit") openEdit(id, anchor);
   if (key === "toggle-hidden") {
     const btn = props.buttons.find((b) => b.id === id);
     if (btn && !btn.hidden) leavingHiddenIds.add(id);
@@ -843,7 +855,7 @@ function buildQuickDropPayload(rawText: string, groupId?: string): { title: stri
 }
 
 async function pasteQuick(tagTitle?: string, anchor?: HTMLElement): Promise<void> {
-  const probe = await probeClipboardForTextPaste();
+  const probe = await probeClipboardForTextPaste(anchor?.ownerDocument.defaultView ?? undefined);
   if (probe.kind !== "text") {
     const message = probe.kind === "image" ? uiText.value.app.pasteImageClipboard : uiText.value.app.pasteEmptyClipboard;
     emit("polishMessage", "fallback", message, anchor ?? panelRef.value ?? undefined);
@@ -1232,9 +1244,20 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
             {{ uiText.space.floatingPlaceholder }}
           </button>
           <Teleport :disabled="pipId !== group.id" :to="pipId === group.id ? pipTarget : 'body'">
-            <div v-if="pipId === group.id" class="group-pip-title">{{ group.title }}</div>
+            <GroupPipHeader
+              v-if="pipId === group.id"
+              :title="group.title"
+              :add-label="uiText.quick.addInTag"
+              :paste-label="uiText.common.paste"
+              :menu-label="uiText.quick.menu"
+              @add="openAdd($event, group.title, group.id)"
+              @paste="pasteQuick(group.title, $event)"
+              @menu="openTagMenu($event, group.id, true)"
+              @contextmenu="openTagMenu($event, group.id)"
+            />
           <div
             class="quick-tag-content"
+            @contextmenu="pipId === group.id && openTagMenu($event, group.id)"
             :class="{ 'is-collapsed': group.collapsed && !isGroupFocused(group.id) && pipId !== group.id }"
             :aria-hidden="group.collapsed && !isGroupFocused(group.id) && pipId !== group.id"
             :inert="group.collapsed && !isGroupFocused(group.id) && pipId !== group.id"
@@ -1301,12 +1324,13 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
       </div>
     </NScrollbar>
 
-    <ContextMenu v-if="menu" :to="pipTarget?.contains(menu.anchor ?? null) ? pipTarget : undefined" :x="menu.x" :y="menu.y" :options="menuOptions"
+    <ContextMenu v-if="menu" :to="pipTarget?.contains(menu.anchor ?? null) ? pipTarget.ownerDocument.body : undefined" :x="menu.x" :y="menu.y" :options="menuOptions"
       :polish-labels="true"
       @select="handleMenuSelect" @clickoutside="exclusiveMenu.handleClickOutside" />
 
     <NModal
       v-model:show="dialogOpen"
+      :to="dialogTarget"
       preset="card"
       class="quick-dialog"
       :mask-closable="false"
@@ -1370,6 +1394,7 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
         <label v-if="form.type === 'app'">
           <span>{{ uiText.quick.commonApp }}</span>
           <NSelect
+            :to="dialogTarget"
             :value="selectedAppScheme"
             class="quick-app-preset-select"
             :options="appPresetOptions"
@@ -1402,7 +1427,7 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
           </div>
           <label>
             <span>{{ uiText.quick.requestMethod }}</span>
-            <NSelect v-model:value="form.apiMethod" class="quick-api-method-select" :options="apiMethodOptions" />
+            <NSelect :to="dialogTarget" v-model:value="form.apiMethod" class="quick-api-method-select" :options="apiMethodOptions" />
           </label>
           <label>
             <span>{{ uiText.quick.requestHeaders }}</span>
@@ -1438,7 +1463,7 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
           </label>
           <label>
             <span>{{ uiText.quick.requestBodyType }}</span>
-            <NSelect v-model:value="form.apiBodyType" class="quick-api-body-type-select" :options="apiBodyTypeOptions" />
+            <NSelect :to="dialogTarget" v-model:value="form.apiBodyType" class="quick-api-body-type-select" :options="apiBodyTypeOptions" />
           </label>
           <label v-if="form.apiBodyType !== 'none'">
             <span>{{ uiText.quick.requestBody }}</span>

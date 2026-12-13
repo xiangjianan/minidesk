@@ -25,6 +25,21 @@ it.each([
     await wrapper.get(toggle).trigger("click");
     await flushPromises();
     expect(pip.document.querySelector(content)).toBe(original);
+    const header = pip.document.querySelector<HTMLElement>(".space-pip-head")!;
+    expect(header.querySelector(".space-card-title")?.textContent).toBeTruthy();
+    const actions = header.querySelectorAll("button");
+    expect(actions).toHaveLength(3);
+    expect(actions[1].title).toBe("粘贴");
+    const menuKeys = () => wrapper.findAll("[data-key]").map(item => item.attributes("data-key"));
+    for (const target of [actions[2], header, original]) {
+      if (target === actions[2]) actions[2].click();
+      else target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+      await nextTick();
+      expect(menuKeys()).toEqual(keys);
+      pip.document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      await nextTick();
+      expect(wrapper.find(toggle).exists()).toBe(false);
+    }
     if (focus === "focus-list") {
       const count = () => pip.document.querySelectorAll(".todo-input").length;
       const before = count();
@@ -50,9 +65,13 @@ it.each([
     await wrapper.get(button).trigger("click");
     await wrapper.get(toggle).trigger("click");
     await flushPromises();
+    pip.document.querySelector<HTMLButtonElement>(".space-pip-head button:last-child")!.click();
+    await nextTick();
+    expect(wrapper.find(toggle).exists()).toBe(true);
     pip.dispatchEvent(new Event("pagehide"));
     await nextTick();
     expect(wrapper.get(content).element).toBe(original);
+    expect(wrapper.find(toggle).exists()).toBe(false);
   } finally {
     wrapper.unmount();
     frame.remove();

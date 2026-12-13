@@ -3,6 +3,7 @@ import { useGroupPip } from "../composables/useGroupPip";
 import { beginDragDelete } from "../utils/dragDelete";
 import { RemindersAreaIcon as CheckboxOutline } from "../utils/areaIcons";
 import SmartPasteIcon from "./SmartPasteIcon.vue";
+import GroupPipHeader from "./GroupPipHeader.vue";
 import ContextMenu from "./ContextMenu.vue";
 import { TITLE_MAX_LENGTH } from "../state/titleLimits";
 import { installPointerSort } from "../utils/pointerSort";
@@ -1426,6 +1427,10 @@ function openHeadingActions(event: MouseEvent, period: TodoListId): void {
 
 
 
+watch(pipId, () => {
+  if (menu.value?.anchor && menu.value.anchor.ownerDocument !== document) closeMenu();
+});
+
 function closeMenu(): void {
   menu.value = null;
   selectedMenuTodoKey.value = null;
@@ -2606,9 +2611,22 @@ onUnmounted(() => focusRegionAnimation?.cancel());
           {{ uiText.space.floatingPlaceholder }}
         </button>
         <Teleport :disabled="pipId !== list.id" :to="pipId === list.id ? pipTarget : 'body'">
-          <div v-if="pipId === list.id" class="group-pip-title">{{ list.title }}</div>
+          <GroupPipHeader
+            v-if="pipId === list.id"
+            :title="list.title"
+            :add-label="uiText.desk.addReminder"
+            :paste-label="uiText.common.paste"
+            :menu-label="uiText.todo.menu"
+            @add="handleHeadingAddClick(list)"
+            @paste="pasteTodosFromClipboard(list.id)"
+            @menu="openSectionActions($event, list.id)"
+            @contextmenu="openHeadingActions($event, list.id)"
+          >
+            <Smartphone v-if="list.id === inboxTodoListId" class="inbox-target-icon" :aria-label="uiText.app.inboxPair" />
+          </GroupPipHeader>
         <div
           class="todo-list-shell"
+          @contextmenu="pipId === list.id && openSectionMenu($event, list.id)"
           :class="{ 'is-hidden': list.collapsed && !isListFullscreen(list.id) && pipId !== list.id }"
           :aria-hidden="list.collapsed && !isListFullscreen(list.id) && pipId !== list.id"
           :inert="list.collapsed && !isListFullscreen(list.id) && pipId !== list.id"
@@ -2912,7 +2930,7 @@ onUnmounted(() => focusRegionAnimation?.cancel());
         <NButton type="primary" :disabled="presetEditor?.group === 'time' ? !presetTimeDraft : presetDurationMinutes === null" @click="savePreset">{{ uiText.common.save }}</NButton>
       </div>
     </NModal>
-    <ContextMenu v-if="menu" :to="pipTarget?.contains(menu.anchor ?? null) ? pipTarget : undefined" :x="menu.x" :y="menu.y" :options="menuOptions"
+    <ContextMenu v-if="menu" :to="pipTarget?.contains(menu.anchor ?? null) ? pipTarget.ownerDocument.body : undefined" :x="menu.x" :y="menu.y" :options="menuOptions"
       :polish-labels="true"
       @select="handleMenuSelect" @clickoutside="exclusiveMenu.handleClickOutside" />
   </section>

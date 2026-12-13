@@ -1063,7 +1063,7 @@ function openCardMenu(event: MouseEvent, id: string, anchorButton?: HTMLElement)
     menu.value = { x: rect.left, y: rect.bottom, spaceId: id, anchor: anchorButton, cardMenu: true };
     return;
   }
-  menu.value = { x: event.clientX, y: event.clientY, spaceId: id, cardMenu: true };
+  menu.value = { x: event.clientX, y: event.clientY, spaceId: id, anchor: event.currentTarget as HTMLElement, cardMenu: true };
 }
 
 function openHeaderMenu(event: MouseEvent): void {
@@ -1079,7 +1079,7 @@ function openHeaderMenu(event: MouseEvent): void {
   menu.value = {
     x: event.type === "click" ? rect.left : event.clientX,
     y: event.type === "click" ? rect.bottom : event.clientY,
-    spaceId: activeSpace.value?.id ?? "",
+    spaceId: (pipMountTarget.value?.contains(anchor) ? pipSpaceId.value : activeSpace.value?.id) ?? "",
     anchor,
     cardMenu: false,
   };
@@ -1090,6 +1090,10 @@ function openStageBlankMenu(event: MouseEvent): void {
   if (target.closest(".space-card, button, input, textarea")) return;
   openHeaderMenu(event);
 }
+
+watch(pipSpaceId, () => {
+  if (menu.value?.anchor && menu.value.anchor.ownerDocument !== document) closeMenu();
+});
 
 function closeMenu(): void {
   menu.value = null;
@@ -1122,7 +1126,7 @@ function handleMenuSelect(key: string): void {
     return;
   }
   if (!current.cardMenu) {
-    const targetId = activeSpace.value?.id;
+    const targetId = current.spaceId;
     if (key === "paste" && targetId) void runPasteOnSpace(targetId, "paste");
     if (key === "smart-paste" && targetId) void runPasteOnSpace(targetId, "smart-paste");
     if (key === "guide" && current.anchor) emit("guide", "workspace", current.anchor, true);
@@ -1623,6 +1627,7 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
 
     <ContextMenu
       v-if="menu"
+      :to="pipMountTarget?.contains(menu.anchor ?? null) ? pipMountTarget.ownerDocument.body : undefined"
       :x="menu.x"
       :y="menu.y"
       :options="menuOptions"
@@ -1638,7 +1643,7 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
         :style="pipSpace.backgroundColor ? { '--space-card-color': pipSpace.backgroundColor } : undefined"
         :data-space-pip-id="pipSpace.id"
       >
-        <header class="space-pip-head">
+        <header class="space-pip-head" @contextmenu.stop.prevent="openCardMenu($event, pipSpace.id)">
           <span v-if="pipSpace.backgroundColor" class="space-card-dot" aria-hidden="true" />
           <span class="space-card-title-group">
             <span class="space-card-title">{{ pipSpace.title }}</span>
@@ -1673,15 +1678,28 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
             >
               <NIcon :component="PictureInPicture2" />
             </button>
+            <button
+              class="icon-button space-card-action-btn"
+              type="button"
+              data-testid="space-pip-menu-button"
+              :aria-label="uiText.space.menu"
+              :title="uiText.space.menu"
+              @mousedown.prevent
+              @click="openCardMenu($event, pipSpace.id, $event.currentTarget as HTMLElement)"
+            >
+              <NIcon :component="Ellipsis" />
+            </button>
           </div>
         </header>
-        <div class="space-pip-body">
+        <div class="space-pip-body" @contextmenu="openHeaderMenu">
           <TextPanel
             ref="pipTextPanelRef"
             :key="`pip-${pipSpace.id}`"
             class="space-text-panel"
             :title-id="`space-pip-${pipSpace.id}-title`"
             :title="pipSpace.title"
+            delegate-blank-context-menu
+            @blank-context-menu="openHeaderMenu"
             :lines="pipSpace.lines"
             :placeholder="uiText.desk.notesEmpty"
             :language="props.language"
