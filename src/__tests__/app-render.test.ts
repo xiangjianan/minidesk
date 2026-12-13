@@ -468,6 +468,43 @@ it("restores a fullscreen reminder after reload and remembers exiting it", async
   }
 });
 
+it("follows search results in fullscreen without changing the other areas", async () => {
+  const state = defaultState();
+  const workspace = state.workspaces[0];
+  workspace.todoLists.push({ id: "next", title: "计划", collapsed: true, compact: false });
+  workspace.todos.next = [{ id: "idea", text: "完成草稿", done: true }];
+  workspace.spaces.push({ id: "draft", title: "新文章", lines: [{ text: "第二稿", indent: 0 }], collapsed: true });
+  workspace.quickTags.push({ id: "other", title: "发布", collapsed: true, column: 0 });
+  workspace.quickButtons.push({ id: "reply", type: "text", title: "回复", value: "收到", tagId: "other", hidden: false });
+  workspace.fullscreenGroups = { todos: "morning", spaces: DEFAULT_SPACE_ID, quick: workspace.quickTags[0].id };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  const original = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  const writeText = vi.fn(async () => {});
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+  const wrapper = mountApp();
+  try {
+    async function pick(id: string) {
+      await wrapper.get('[data-testid="command-palette-trigger"]').trigger("click");
+      document.querySelector<HTMLButtonElement>(`[data-command-id="${id}"]`)!.click();
+      await flushPromises();
+    }
+    await pick("todo:next:idea");
+    expect(wrapper.get(".todo-section.is-group-focused").attributes("data-list-id")).toBe("next");
+    expect(wrapper.find(".todo-section.is-group-focused [data-palette-target]").exists()).toBe(true);
+    expect(wrapper.get(".space-focus-shell").attributes("data-space-card-id")).toBe(DEFAULT_SPACE_ID);
+    await pick("space:draft");
+    expect(wrapper.get(".space-focus-shell").attributes("data-space-card-id")).toBe("draft");
+    await pick("quick:reply");
+    expect(wrapper.get(".quick-tag-group.is-group-focused").attributes("data-tag-id")).toBe("other");
+    expect(writeText).toHaveBeenCalledWith("收到");
+    expect(loadState().workspaces[0].fullscreenGroups).toEqual({ todos: "next", spaces: "draft", quick: "other" });
+  } finally {
+    wrapper.unmount();
+    if (original) Object.defineProperty(navigator, "clipboard", original);
+    else Reflect.deleteProperty(navigator, "clipboard");
+  }
+});
+
 describe("App shell", () => {
   it("renders the preserved board regions and primary controls", async () => {
     const wrapper = mountApp();
@@ -475,7 +512,7 @@ describe("App shell", () => {
     expect(wrapper.find('[aria-label="应用导航"]').exists()).toBe(false);
     expect(wrapper.find(".workbench-rail").exists()).toBe(false);
     expect(wrapper.find('[data-testid="workbench-command-bar"]').text()).toContain("MiniDesk");
-    expect(wrapper.get('[data-testid="command-palette-trigger"]').text()).toBe("搜索");
+    expect(wrapper.get('[data-testid="command-palette-trigger"] .workbench-search-placeholder').text()).toBe("搜索");
     expect(wrapper.get(".workbench-zone-assets").attributes("aria-label")).toBe("贴图");
     expect(wrapper.get(".workbench-zone-notes").attributes("aria-label")).toBe("快捷按钮");
     expect(wrapper.get(".workbench-zone-tasks").attributes("aria-label")).toBe("提醒事项");

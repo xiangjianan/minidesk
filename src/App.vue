@@ -470,6 +470,7 @@ const pendingImagePayloadDeletions = new Map<string, number>();
 const pendingClearPayloadIds = new Set<string>();
 const shortcutHelpVisible = ref(false);
 const commandPaletteVisible = ref(false);
+const workbenchRef = ref<InstanceType<typeof WorkbenchShell> | null>(null);
 
 const flashTimers = new WeakMap<HTMLElement, number>();
 function flashTarget(target: HTMLElement, attribute = "data-palette-target", duration = 900): void {
@@ -479,8 +480,17 @@ function flashTarget(target: HTMLElement, attribute = "data-palette-target", dur
 }
 
 function revealPaletteTarget(target: HTMLElement): void {
-  target.scrollIntoView?.({ block: "center", inline: "nearest" });
   flashTarget(target);
+  target.scrollIntoView?.({ block: "center", inline: "nearest" });
+}
+
+// Searching another group while fullscreen switches only the targeted area.
+function followFullscreenResult(panel: "quick" | "todos" | "spaces", id: string | undefined): boolean {
+  const groups = activeWorkspace.value.fullscreenGroups;
+  if (!groups?.[panel] || groups[panel] === id) return false;
+  if (id) groups[panel] = id;
+  else delete groups[panel];
+  return true;
 }
 
 function runQuickButtonFromPalette(id: string): void {
@@ -488,16 +498,21 @@ function runQuickButtonFromPalette(id: string): void {
   const button = workspace.quickButtons.find(item => item.id === id);
   if (!button || pendingApiIds.value.has(id)) return;
   const tag = workspace.quickTags.find(item => item.id === button.tagId);
-  if (!workspace.zoneVisibility.notes || (tag ? tag.collapsed : workspace.quickOtherCollapsed)) {
+  const switched = followFullscreenResult("quick", tag?.id);
+  if (switched || !workspace.zoneVisibility.notes || (tag ? tag.collapsed : workspace.quickOtherCollapsed)) {
     workspace.zoneVisibility.notes = true;
     if (tag) tag.collapsed = false;
     else workspace.quickOtherCollapsed = false;
     persistNow();
   }
-  const findButton = () => document.querySelector<HTMLElement>(`.quick-button[data-id="${cssAttrValue(id)}"]`);
+  const selector = `.quick-button[data-id="${cssAttrValue(id)}"]`;
+  const findButton = () => document.querySelector<HTMLElement>(selector)
+    ?? getDocumentPictureInPictureApi()?.window?.document.querySelector<HTMLElement>(selector);
   // Keep clipboard and window.open inside the user gesture.
   void handleQuickButton(id, findButton() ?? undefined);
-  void nextTick(() => {
+  void nextTick(async () => {
+    workbenchRef.value?.revealZone("notes");
+    await nextTick();
     const target = findButton();
     if (target) revealPaletteTarget(target);
   });
@@ -508,12 +523,15 @@ async function selectTodoFromPalette(period: string, id: string): Promise<void> 
   const list = workspace.todoLists.find(item => item.id === period);
   const todo = workspace.todos[period]?.find(item => item.id === id);
   if (!list || !todo) return;
-  if (!workspace.zoneVisibility.tasks || list.collapsed || (todo.done && !workspace.showCompletedTodos[period])) {
+  const switched = followFullscreenResult("todos", period);
+  if (switched || !workspace.zoneVisibility.tasks || list.collapsed || (todo.done && !workspace.showCompletedTodos[period])) {
     workspace.zoneVisibility.tasks = true;
     list.collapsed = false;
     if (todo.done) workspace.showCompletedTodos[period] = true;
     persistNow();
   }
+  await nextTick();
+  workbenchRef.value?.revealZone("tasks");
   await nextTick();
   const input = getTodoInput(period, id);
   if (!input) return;
@@ -526,18 +544,23 @@ async function selectSpaceFromPalette(id: string, query: string): Promise<void> 
   const workspace = activeWorkspace.value;
   const space = workspace.spaces.find(item => item.id === id);
   if (!space) return;
+  followFullscreenResult("spaces", id);
   workspace.zoneVisibility.workspace = true;
   space.collapsed = false;
   activateSpace(id);
   await nextTick();
+  workbenchRef.value?.revealZone("workspace");
+  await nextTick();
   const textarea = document.querySelector<HTMLTextAreaElement>(
     `.workspace-panel [data-space-card-id="${cssAttrValue(id)}"] .text-editor-textarea`,
+  ) ?? getDocumentPictureInPictureApi()?.window?.document.querySelector<HTMLTextAreaElement>(
+    `[data-space-pip-id="${cssAttrValue(id)}"] .text-editor-textarea`,
   );
   if (!textarea) return;
   textarea.click();
   await nextTick();
   await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-  if (!textarea.isConnected || document.activeElement !== textarea) return;
+  if (!textarea.isConnected || textarea.ownerDocument.activeElement !== textarea) return;
   revealPaletteTarget(textarea.closest<HTMLElement>(".space-card") ?? textarea);
   const offset = query ? textarea.value.toLowerCase().indexOf(query) : -1;
   if (offset >= 0) {
@@ -4507,6 +4530,7 @@ function moveItem<T extends { id: string }>(items: T[], dragId: string, targetId
     <NGlobalStyle />
     <WorkbenchShell
       v-if="!isMobileBlocked"
+      ref="workbenchRef"
       :key="boardEpoch"
       :title="boardTitle"
       :slogan="boardSlogan"

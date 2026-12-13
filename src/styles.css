@@ -2882,8 +2882,18 @@ button.todo-star-button {
 .quick-button[aria-busy="true"] { cursor: progress; opacity: .6; }
 
 [data-palette-target] {
-  outline: 2px solid var(--primary) !important;
+  outline: 2px solid color-mix(in srgb, var(--primary) 65%, transparent);
   outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-palette-target] {
+    animation: palette-reveal 900ms ease-out both;
+  }
+  @keyframes palette-reveal {
+    0%, 30% { outline-color: color-mix(in srgb, var(--primary) 65%, transparent); }
+    100% { outline-color: transparent; }
+  }
 }
 
 .todo-item.deadline-overdue:not(.is-done) .todo-input,

@@ -70,6 +70,7 @@ const zoneLabels = computed<readonly string[]>(() => {
 });
 
 const uiText = computed(() => getUiText(props.language));
+const searchShortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K";
 const expandHint = computed(() => (props.language === "en" ? "Click to expand" : "点击展开"));
 
 const emit = defineEmits<{
@@ -773,6 +774,12 @@ function expandZoneToDefault(canonicalIndex: number): void {
   syncImagePreviewLeft();
 }
 
+defineExpose({
+  revealZone(zone: keyof ZoneVisibility) {
+    expandZoneToDefault(ZONE_INDEX[zone]);
+  },
+});
+
 function resetColumnWidths(): void {
   stopVisibilityAnimation();
   const metrics = readGridMetrics();
@@ -968,11 +975,15 @@ onUnmounted(() => {
               class="workbench-search-trigger"
               data-testid="command-palette-trigger"
               :aria-label="uiText.desk.quickSearch"
+              aria-haspopup="dialog"
+              aria-keyshortcuts="Control+K Meta+K"
               :title="`${uiText.desk.quickSearch} (Ctrl/⌘ + K)`"
+              @mousedown.prevent
               @click="emit('openCommandPalette')"
             >
               <NIcon :component="SearchOutline" :size="14" />
               <span class="workbench-search-placeholder">{{ uiText.desk.search }}</span>
+              <kbd aria-hidden="true">{{ searchShortcut }}</kbd>
             </button>
             <button
               type="button"
@@ -995,8 +1006,8 @@ onUnmounted(() => {
               :class="{ 'is-syncing': props.inboxSyncing }"
               :disabled="props.inboxSyncing"
               :aria-busy="props.inboxSyncing ? 'true' : undefined"
-              aria-label="同步手机速记"
-              title="同步手机速记"
+              :aria-label="uiText.app.syncInbox"
+              :title="uiText.app.syncInbox"
               data-testid="inbox-sync"
               @click="emit('syncInbox')"
             >

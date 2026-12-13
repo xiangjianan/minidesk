@@ -216,7 +216,9 @@ describe("WorkbenchShell", () => {
     expect(wrapper.get('[data-testid="workbench-command-bar"]').text()).toContain("MiniDesk");
     expect(wrapper.find(".workbench-slogan").exists()).toBe(false);
     const searchTrigger = wrapper.get('[data-testid="command-palette-trigger"]');
-    expect(searchTrigger.text()).toBe("搜索");
+    expect(searchTrigger.get(".workbench-search-placeholder").text()).toBe("搜索");
+    expect(searchTrigger.get("kbd").text()).toMatch(/^(⌘|Ctrl) K$/);
+    expect(searchTrigger.attributes("aria-keyshortcuts")).toBe("Control+K Meta+K");
     expect(searchTrigger.attributes("title")).toContain("Ctrl/⌘ + K");
     expect(wrapper.get('[data-testid="workbench-save-status"]').text()).toBe("已保存");
     expect(wrapper.get(".workbench-zone-assets").attributes("aria-label")).toBe("贴图");

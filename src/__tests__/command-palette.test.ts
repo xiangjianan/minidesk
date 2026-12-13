@@ -19,6 +19,103 @@ function buildWorkspaces(): WorkspaceData[] {
 }
 
 describe("CommandPalette", () => {
+  function openSearch(count = 12) {
+    const wrapper = mount(CommandPalette, {
+      attachTo: document.body,
+      props: {
+        show: true, language: "zh", theme: "light",
+        workspaces: buildWorkspaces(), activeWorkspaceId: "ws-main",
+        zoneVisibility: { assets: true, notes: true, tasks: true, workspace: true },
+        quickButtons: [{ id: "reply", title: "回复模板", type: "text", value: "详细说明".repeat(20) + "请确认周报内容", hidden: false }],
+        quickTags: [],
+        todoLists: [{ id: "today", title: "今天", collapsed: false, compact: true }],
+        todos: { today: Array.from({ length: count }, (_, i) => ({ id: String(i), text: `周报 ${i}`, done: false })) },
+        spaces: [{ id: "sp-1", title: "工作", lines: [{ text: "本周的周报草稿", indent: 0 }] }],
+      },
+    });
+    wrappers.push(wrapper);
+    const input = document.querySelector<HTMLInputElement>(".command-palette-input")!;
+    const type = async (value: string) => {
+      input.value = value;
+      input.dispatchEvent(new Event("input"));
+      await nextTick();
+    };
+    const key = async (key: string, shiftKey = false) => {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, shiftKey }));
+      await nextTick();
+    };
+    return { wrapper, input, type, key };
+  }
+
+  it("reveals matches beyond the preview, highlights snippets and clears without losing the selected category", async () => {
+    const { input, type, wrapper } = openSearch(50);
+    await type("周报");
+    expect(document.querySelectorAll(".command-palette-item-subtitle mark")).toHaveLength(2);
+    expect(document.querySelector('[data-command-id="todo:today:9"]')).toBeNull();
+    document.querySelector<HTMLButtonElement>('[data-show-all="todos"]')!.click();
+    await nextTick();
+    expect(document.querySelector('[data-command-id="todo:today:9"]')).not.toBeNull();
+    expect(document.querySelector('[data-command-id="quick:reply"]')).toBeNull();
+    expect(document.querySelectorAll(".command-palette-item").length).toBeLessThan(50);
+    document.querySelector<HTMLButtonElement>('[data-command-id="more:todos"]')!.click();
+    await nextTick();
+    document.querySelector<HTMLButtonElement>('[data-command-id="todo:today:49"]')!.click();
+    expect(wrapper.emitted("selectTodo")).toEqual([["today", "49"]]);
+    document.querySelector<HTMLButtonElement>(".command-palette-clear")!.click();
+    await nextTick();
+    expect(input.value).toBe("");
+    expect(document.activeElement).toBe(input);
+    expect(document.querySelector('[data-scope="todos"]')?.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("keeps keyboard selection in sync with the query, scroll position and category", async () => {
+    const { input, type, key, wrapper } = openSearch();
+    await type("周报");
+    await key("ArrowDown");
+    await key("ArrowDown");
+    const list = document.querySelector<HTMLElement>(".command-palette-results")!;
+    list.scrollTop = 220;
+    await type("周报 1");
+    expect(list.scrollTop).toBe(0);
+    expect(input.getAttribute("aria-controls")).toBe(list.id);
+    expect(document.getElementById(input.getAttribute("aria-activedescendant")!)?.dataset.commandId).toBe("todo:today:1");
+    await key("Tab");
+    expect(document.querySelector(".command-palette-empty")).not.toBeNull();
+    expect(input.hasAttribute("aria-activedescendant")).toBe(false);
+    await key("Tab", true);
+    await key("Enter");
+    expect(wrapper.emitted("selectTodo")).toEqual([["today", "1"]]);
+  });
+
+  it("restores focus when search is dismissed and starts fresh when reopened", async () => {
+    const editor = document.createElement("textarea");
+    editor.className = "text-editor-textarea";
+    editor.value = "本周草稿待确认";
+    editor.addEventListener("blur", () => {
+      editor.readOnly = true;
+      editor.setSelectionRange(0, 0);
+    });
+    editor.addEventListener("click", () => { editor.readOnly = false; });
+    document.body.append(editor);
+    editor.focus();
+    editor.setSelectionRange(2, 4);
+    const { wrapper, input, type, key } = openSearch();
+    await type("周报");
+    await key("Tab");
+    expect(document.activeElement).toBe(input);
+    expect(editor.readOnly).toBe(true);
+    await key("Escape");
+    await wrapper.setProps({ show: false });
+    await nextTick();
+    expect(document.activeElement).toBe(editor);
+    expect(editor.readOnly).toBe(false);
+    expect([editor.selectionStart, editor.selectionEnd]).toEqual([2, 4]);
+    await wrapper.setProps({ show: true });
+    await nextTick();
+    expect(document.querySelector<HTMLInputElement>(".command-palette-input")!.value).toBe("");
+    expect(document.querySelector('[data-scope="all"]')?.getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("filters quick buttons, reminders, notes, workspaces, and commands and runs via keyboard", async () => {
     const workspaces = buildWorkspaces();
     const wrapper = mount(CommandPalette, {

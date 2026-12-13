@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import type { Component } from "vue";
 import { NIcon } from "naive-ui";
 import {
   AppWindow,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  CircleX,
   Circle,
   CloudDownload,
   CloudUpload,
@@ -21,6 +24,7 @@ import {
 } from "lucide-vue-next";
 import { ImagesAreaIcon, NotesAreaIcon, QuickAreaIcon, RemindersAreaIcon } from "../utils/areaIcons";
 import { isImeComposing } from "../utils/ime";
+import { setStickySelection } from "../utils/caret";
 import HighlightText from "./HighlightText.vue";
 import { getUiText } from "../state/i18n";
 import { getWorkspaceBoardTitle } from "../state/workspaces";
@@ -37,7 +41,10 @@ import type {
   ZoneVisibility,
 } from "../types";
 
-type PaletteGroupKey = "quick" | "todos" | "notes" | "workspaces" | "commands";
+const groupKeys = ["quick", "todos", "notes", "workspaces", "commands"] as const;
+type PaletteGroupKey = typeof groupKeys[number];
+type Scope = "all" | PaletteGroupKey;
+const pageSize = 40;
 
 interface PaletteItem {
   id: string;
@@ -48,6 +55,8 @@ interface PaletteItem {
   checked?: boolean;
   done?: boolean;
   keywords?: string;
+  action?: string;
+  keepOpen?: boolean;
   run: () => void;
 }
 
@@ -81,7 +90,33 @@ const emit = defineEmits<{
 }>();
 
 const uiText = computed(() => getUiText(props.language));
+const resultId = useId();
 const query = ref("");
+const scope = ref<Scope>("all");
+const limit = ref(pageSize);
+const scopes = computed<Scope[]>(() => ["all", ...groupKeys.filter(key => key !== "workspaces" || props.workspaces.length > 1)]);
+let returnFocus: (() => void) | null = null;
+
+function rememberFocus(): (() => void) | null {
+  const target = document.activeElement;
+  if (!(target instanceof HTMLElement) || target === document.body) return null;
+  // Desk editors switch back to read-only on blur. Restore their editing
+  // state as well as the caret, without clicking arbitrary focused controls.
+  if ((target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement) &&
+    !target.readOnly && target.matches(".text-editor-textarea, .todo-input, .today-focus-input")) {
+    const start = target.selectionStart ?? 0;
+    const end = target.selectionEnd ?? start;
+    return () => {
+      if (!target.isConnected) return;
+      if (target.readOnly) target.click();
+      target.focus({ preventScroll: true });
+      void nextTick(() => {
+        if (document.activeElement === target) setStickySelection(target, start, end);
+      });
+    };
+  }
+  return () => { if (target.isConnected) target.focus({ preventScroll: true }); };
+}
 const activeIndex = ref(0);
 const composing = ref(false);
 let compositionEndedAt = 0;
@@ -112,28 +147,27 @@ function quickIcon(type: QuickButton["type"]): Component {
   return Link;
 }
 
-function summarizeValue(value: string): string {
+function matchingExcerpt(text: string, needle: string): string {
+  const offset = needle ? Math.max(0, text.toLowerCase().indexOf(needle) - 20) : 0;
+  const end = offset + Math.max(60, needle.length + 20);
+  return (offset ? "…" : "") + text.slice(offset, end) + (text.length > end ? "…" : "");
+}
+
+function summarizeValue(value: string, needle: string): string {
   const compact = value.replace(/\s+/g, " ").trim();
   if (!compact) return "";
   try {
     const url = new URL(compact);
     return url.host + (url.pathname === "/" ? "" : url.pathname);
   } catch {
-    return compact.length > 56 ? `${compact.slice(0, 56)}…` : compact;
+    return matchingExcerpt(compact, needle);
   }
 }
 
 function findMatchingNoteSnippet(space: WorkspaceSpace, needle: string): string | undefined {
-  const nonEmpty = space.lines.map((line) => line.text.trim()).filter(Boolean);
-  if (nonEmpty.length === 0) return undefined;
-  if (!needle) {
-    const first = nonEmpty[0];
-    return first.length > 60 ? `${first.slice(0, 60)}…` : first;
-  }
-  const hit = nonEmpty.find((line) => line.toLowerCase().includes(needle)) ?? nonEmpty[0];
-  const offset = Math.max(0, hit.toLowerCase().indexOf(needle) - 20);
-  const end = offset + Math.max(60, needle.length + 20);
-  return (offset ? "…" : "") + hit.slice(offset, end) + (hit.length > end ? "…" : "");
+  const hit = needle ? space.lines.find(line => matchesQuery(needle, line.text)) : undefined;
+  const line = hit ?? space.lines.find(line => line.text.trim());
+  return line && matchingExcerpt(line.text.trim(), needle);
 }
 
 function matchesQuery(needle: string, ...fields: Array<string | undefined>): boolean {
@@ -147,40 +181,38 @@ const tagTitleMap = computed(() => {
   return map;
 });
 
-const allItems = computed<PaletteItem[]>(() => {
+const matchesByGroup = computed(() => {
   const needle = normalizedQuery.value;
-  const items: PaletteItem[] = [];
+  const items: Record<PaletteGroupKey, PaletteItem[]> = { quick: [], todos: [], notes: [], workspaces: [], commands: [] };
   const cp = uiText.value.commandPalette;
 
   // 1. Quick actions
-  const matchedQuick: PaletteItem[] = [];
   for (const button of props.quickButtons) {
     if (button.hidden) continue;
     const tagTitle = button.tagId ? tagTitleMap.value.get(button.tagId) : undefined;
     if (!matchesQuery(needle, button.title, button.value, tagTitle)) continue;
-    matchedQuick.push({
+    items.quick.push({
       id: `quick:${button.id}`,
       group: "quick",
       title: button.title,
-      subtitle: [tagTitle, summarizeValue(button.value)].filter(Boolean).join(" · "),
+      subtitle: [tagTitle, summarizeValue(button.value, needle)].filter(Boolean).join(" · "),
       icon: quickIcon(button.type),
+      action: button.type === "text" ? uiText.value.common.copy : button.type === "api" ? cp.send : cp.open,
       run: () => emit("runQuickButton", button.id),
     });
   }
-  items.push(...(needle ? matchedQuick.slice(0, 8) : matchedQuick.slice(0, 4)));
 
   // 2. Reminders
-  const matchedTodos: PaletteItem[] = [];
   for (const list of props.todoLists) {
     const listItems = props.todos[list.id] ?? [];
     for (const todo of listItems) {
       const text = todo.text.trim();
       if (!text) continue;
       if (!matchesQuery(needle, text, list.title)) continue;
-      matchedTodos.push({
+      items.todos.push({
         id: `todo:${list.id}:${todo.id}`,
         group: "todos",
-        title: text,
+        title: needle && text.length > 40 ? matchingExcerpt(text, needle) : text,
         subtitle: list.title,
         icon: todo.done ? CheckCircle2 : Circle,
         done: todo.done,
@@ -188,13 +220,11 @@ const allItems = computed<PaletteItem[]>(() => {
       });
     }
   }
-  items.push(...(needle ? matchedTodos.slice(0, 8) : matchedTodos.slice(0, 4)));
 
   // 3. Notebooks
-  const matchedNotes: PaletteItem[] = [];
   for (const space of props.spaces) {
     if (!matchesQuery(needle, space.title) && !space.lines.some(line => matchesQuery(needle, line.text))) continue;
-    matchedNotes.push({
+    items.notes.push({
       id: `space:${space.id}`,
       group: "notes",
       title: space.title,
@@ -203,7 +233,6 @@ const allItems = computed<PaletteItem[]>(() => {
       run: () => emit("selectSpace", space.id, needle),
     });
   }
-  items.push(...(needle ? matchedNotes.slice(0, 6) : matchedNotes.slice(0, 3)));
 
   // 4. Other workspaces
   if (props.workspaces.length > 1) {
@@ -212,7 +241,7 @@ const allItems = computed<PaletteItem[]>(() => {
       const title = getWorkspaceBoardTitle(workspace);
       const slogan = workspace.customTitles["board-slogan"]?.trim();
       if (!matchesQuery(needle, title, slogan, "workspace 空间")) continue;
-      items.push({
+      items.workspaces.push({
         id: `ws:${workspace.id}`,
         group: "workspaces",
         title,
@@ -315,7 +344,7 @@ const allItems = computed<PaletteItem[]>(() => {
   ];
   for (const command of commands) {
     if (matchesQuery(needle, command.title, command.keywords)) {
-      items.push(command);
+      items.commands.push(command);
     }
   }
 
@@ -323,32 +352,79 @@ const allItems = computed<PaletteItem[]>(() => {
 });
 
 const groupedItems = computed(() => {
-  const order: PaletteGroupKey[] = ["quick", "todos", "notes", "workspaces", "commands"];
-  const groups: Array<{ key: PaletteGroupKey; label: string; items: Array<PaletteItem & { flatIndex: number }> }> = [];
+  if (!props.show) return [];
+  const cp = uiText.value.commandPalette;
+  const previewSize = normalizedQuery.value ? 8 : 4;
   let flatIndex = 0;
-  for (const key of order) {
-    const matched = allItems.value.filter((item) => item.group === key);
-    if (matched.length === 0) continue;
-    groups.push({
-      key,
-      label: uiText.value.commandPalette.groups[key],
-      items: matched.map((item) => ({ ...item, flatIndex: flatIndex++ })),
-    });
-  }
-  return groups;
+  return groupKeys.flatMap(key => {
+    if (scope.value !== "all" && scope.value !== key) return [];
+    const matches = matchesByGroup.value[key];
+    if (!matches.length) return [];
+    const size = scope.value === "all" && key !== "commands" ? previewSize : limit.value;
+    const visible = matches.slice(0, size);
+    const truncated = visible.length < matches.length;
+    if (truncated && scope.value !== "all") {
+      visible.push({
+        id: `more:${key}`, group: key, title: cp.more, icon: ChevronDown, action: cp.more, keepOpen: true,
+        run: () => {
+          limit.value += pageSize;
+          inputRef.value?.focus({ preventScroll: true });
+        },
+      });
+    }
+    return [{
+      key, label: cp.groups[key], total: matches.length, showAll: truncated && scope.value === "all",
+      items: visible.map(item => ({ ...item, flatIndex: flatIndex++ })),
+    }];
+  });
 });
 
 const flatOrderedItems = computed(() => groupedItems.value.flatMap((group) => group.items));
 
+const selected = computed(() => flatOrderedItems.value[activeIndex.value]);
+const actionLabel = computed(() => {
+  const item = selected.value;
+  if (!item) return "";
+  if (item.action) return item.action;
+  const cp = uiText.value.commandPalette;
+  if (item.group === "workspaces") return cp.switch;
+  return item.group === "commands" ? cp.hintSelect : cp.locate;
+});
+
+function selectScope(key: Scope): void {
+  scope.value = key;
+  inputRef.value?.focus({ preventScroll: true });
+}
+
+function clearSearch(): void {
+  query.value = "";
+  inputRef.value?.focus({ preventScroll: true });
+}
+
+watch([query, scope], () => {
+  activeIndex.value = 0;
+  limit.value = pageSize;
+  if (listRef.value) listRef.value.scrollTop = 0;
+});
+
 watch(
   () => props.show,
   async (open) => {
-    if (!open) return;
+    if (!open) {
+      returnFocus?.();
+      returnFocus = null;
+      return;
+    }
+    returnFocus = rememberFocus();
+    composing.value = false;
+    compositionEndedAt = 0;
     query.value = "";
+    scope.value = "all";
     activeIndex.value = 0;
     await nextTick();
     inputRef.value?.focus({ preventScroll: true });
   },
+  { immediate: true },
 );
 
 watch(
@@ -362,13 +438,16 @@ watch(
 function scrollActiveIntoView(): void {
   void nextTick(() => {
     const active = listRef.value?.querySelector<HTMLElement>(".command-palette-item.is-active");
-    active?.scrollIntoView({ block: "nearest" });
+    active?.scrollIntoView?.({ block: "nearest" });
   });
 }
 
 function executeItem(item: PaletteItem | undefined): void {
   if (!item) return;
-  emit("close");
+  if (!item.keepOpen) {
+    returnFocus = null;
+    emit("close");
+  }
   item.run();
 }
 
@@ -379,6 +458,13 @@ function handleInputKeydown(event: KeyboardEvent): void {
     event.preventDefault();
     event.stopPropagation();
     emit("close");
+    return;
+  }
+  if (event.key === "Tab") {
+    event.preventDefault();
+    const keys = scopes.value;
+    const next = keys.indexOf(scope.value) + (event.shiftKey ? -1 : 1);
+    selectScope(keys[(next + keys.length) % keys.length]);
     return;
   }
   if (event.key === "ArrowDown") {
@@ -437,6 +523,11 @@ onBeforeUnmount(() => window.removeEventListener("keydown", handleBackdropKeydow
               ref="inputRef"
               v-model="query"
               type="text"
+              role="combobox"
+              aria-expanded="true"
+              aria-autocomplete="list"
+              :aria-controls="resultId"
+              :aria-activedescendant="selected ? `${resultId}-${activeIndex}` : undefined"
               class="command-palette-input"
               data-testid="command-palette-input"
               :placeholder="uiText.commandPalette.placeholder"
@@ -447,6 +538,17 @@ onBeforeUnmount(() => window.removeEventListener("keydown", handleBackdropKeydow
               @compositionend="handleCompositionEnd"
               @keydown="handleInputKeydown"
             />
+            <button
+              v-if="query"
+              class="command-palette-clear"
+              type="button"
+              :aria-label="uiText.commandPalette.clear"
+              :title="uiText.commandPalette.clear"
+              @mousedown.prevent
+              @click="clearSearch"
+            >
+              <NIcon :component="CircleX" :size="16" />
+            </button>
             <button
               type="button"
               class="command-palette-kbd"
@@ -459,22 +561,48 @@ onBeforeUnmount(() => window.removeEventListener("keydown", handleBackdropKeydow
             </button>
           </div>
 
-          <div ref="listRef" class="command-palette-results" role="listbox" :aria-label="uiText.commandPalette.title">
-            <p v-if="groupedItems.length === 0" class="command-palette-empty" data-testid="command-palette-empty">
-              {{ uiText.commandPalette.empty }}
-            </p>
-            <section v-for="group in groupedItems" :key="group.key" class="command-palette-group">
-              <h3 class="command-palette-group-title">{{ group.label }}</h3>
+          <div class="command-palette-scopes" role="group" :aria-label="uiText.commandPalette.hintCategory" @mousedown.prevent>
+            <button
+              v-for="key in scopes"
+              :key="key"
+              type="button"
+              :data-scope="key"
+              :aria-pressed="scope === key"
+              @click="selectScope(key)"
+            >{{ key === "all" ? uiText.commandPalette.all : uiText.commandPalette.groups[key] }}</button>
+          </div>
+
+          <div v-if="!groupedItems.length" class="command-palette-empty" role="status">
+            <p data-testid="command-palette-empty">{{ uiText.commandPalette.empty }}</p>
+            <button v-if="scope !== 'all'" type="button" @mousedown.prevent @click="selectScope('all')">
+              {{ uiText.commandPalette.searchAll }}
+            </button>
+          </div>
+          <div :id="resultId" ref="listRef" class="command-palette-results" role="listbox" :aria-label="uiText.commandPalette.title">
+            <section v-for="group in groupedItems" :key="group.key" class="command-palette-group" role="group" :aria-label="group.label">
+              <div class="command-palette-group-header">
+                <h3 class="command-palette-group-title">{{ group.label }} <span>{{ group.total }}</span></h3>
+                <button
+                  v-if="group.showAll"
+                  type="button"
+                  :data-show-all="group.key"
+                  @mousedown.prevent
+                  @click="selectScope(group.key)"
+                >{{ uiText.commandPalette.showAll }}<NIcon :component="ChevronRight" :size="12" /></button>
+              </div>
               <button
                 v-for="item in group.items"
                 :key="item.id"
                 type="button"
                 role="option"
+                :id="`${resultId}-${item.flatIndex}`"
+                tabindex="-1"
                 class="command-palette-item"
                 :class="{ 'is-active': item.flatIndex === activeIndex, 'is-done': item.done }"
                 :aria-selected="item.flatIndex === activeIndex"
                 :data-command-id="item.id"
-                @mouseenter="activeIndex = item.flatIndex"
+                @mousemove="activeIndex = item.flatIndex"
+                @mousedown.prevent
                 @click="executeItem(item)"
               >
                 <span class="command-palette-item-icon" aria-hidden="true">
@@ -482,7 +610,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", handleBackdropKeydow
                 </span>
                 <span class="command-palette-item-text">
                   <HighlightText class="command-palette-item-title" :text="item.title" :query="query" />
-                  <span v-if="item.subtitle" class="command-palette-item-subtitle">{{ item.subtitle }}</span>
+                  <HighlightText v-if="item.subtitle" class="command-palette-item-subtitle" :text="item.subtitle" :query="query" />
                 </span>
                 <span v-if="item.checked" class="command-palette-item-check" aria-hidden="true">
                   <NIcon :component="Check" :size="14" />
@@ -493,8 +621,9 @@ onBeforeUnmount(() => window.removeEventListener("keydown", handleBackdropKeydow
 
           <div class="command-palette-footer" aria-hidden="true">
             <span><kbd>↑</kbd><kbd>↓</kbd> {{ uiText.commandPalette.hintNavigate }}</span>
-            <span><kbd>↵</kbd> {{ uiText.commandPalette.hintSelect }}</span>
+            <span><kbd>Tab</kbd> {{ uiText.commandPalette.hintCategory }}</span>
             <span><kbd>Esc</kbd> {{ uiText.commandPalette.hintClose }}</span>
+            <span v-if="selected" class="command-palette-action">{{ actionLabel }} <kbd>↵</kbd></span>
           </div>
         </div>
       </div>
