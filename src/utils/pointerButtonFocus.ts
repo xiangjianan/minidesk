@@ -2,12 +2,14 @@
 export function trackPointerButtonFocus(root: Document): () => void {
   let pointerButton: HTMLButtonElement | null = null;
   const buttonSelector = 'button, input[type="button"], input[type="submit"], input[type="reset"], [role="button"]';
+  // Editing the board skips its many row actions. Dialog choices can opt in.
+  const shouldSkip = (button: Element) => !button.hasAttribute("data-tab-stop") && button.getAttribute("tabindex") !== "-1";
   const skipButtons = (node: ParentNode) => {
-    if (node instanceof Element && node.matches(buttonSelector) && node.getAttribute("tabindex") !== "-1") {
+    if (node instanceof Element && node.matches(buttonSelector) && shouldSkip(node)) {
       node.setAttribute("tabindex", "-1");
     }
     node.querySelectorAll(buttonSelector).forEach((button) => {
-      if (button.getAttribute("tabindex") !== "-1") button.setAttribute("tabindex", "-1");
+      if (shouldSkip(button)) button.setAttribute("tabindex", "-1");
     });
   };
   skipButtons(root);

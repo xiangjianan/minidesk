@@ -19,6 +19,7 @@ import SpacePanel from "./components/SpacePanel.vue";
 import TodoPanel from "./components/TodoPanel.vue";
 import { normalizeSpaceMaxColumns, normalizeTodoMaxColumns, resolveTodoColumns } from "./state/columns";
 import { normalizeQuickColor } from "./state/quickColors";
+import WelcomeChoices from "./components/WelcomeChoices.vue";
 import WorkbenchShell from "./components/WorkbenchShell.vue";
 import WorkspaceSwitcher from "./components/WorkspaceSwitcher.vue";
 import { getCompanionGifSrc, getCompanionNotificationIconSrc } from "./state/companionGifThemes";
@@ -3926,6 +3927,10 @@ function suggestIssue(): void {
 function handleGlobalKeydown(event: KeyboardEvent): void {
   if (isMobileBlocked.value) return;
   if (event.defaultPrevented) return;
+  if (exampleDialogVisible.value && (event.ctrlKey || event.metaKey) && ["k", "/"].includes(event.key.toLowerCase())) {
+    event.preventDefault();
+    return;
+  }
   if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k") {
     event.preventDefault();
     commandPaletteVisible.value = !commandPaletteVisible.value;
@@ -4944,14 +4949,18 @@ function moveItem<T extends { id: string }>(items: T[], dragId: string, targetId
       @export-workspace="exportCurrentWorkspace()"
       @open-shortcut-help="shortcutHelpVisible = true"
     />
-    <NModal :show="exampleDialogVisible && !isMobileBlocked" :auto-focus="false" :mask-closable="false" :closable="false" preset="card" class="workspace-dialog-modal" :title="EXAMPLE_DESKTOP_TEXT[state.language].title" style="width: min(440px, calc(100vw - 32px))">
-      <p>{{ EXAMPLE_DESKTOP_TEXT[state.language].description }}</p>
-      <template #footer>
-        <div class="dialog-actions">
-          <NButton :disabled="exampleLoading" data-testid="skip-example-desktop" @click="skipExampleDesktop">{{ EXAMPLE_DESKTOP_TEXT[state.language].skip }}</NButton>
-          <NButton type="primary" :loading="exampleLoading" data-testid="load-example-desktop" @click="loadExampleDesktop">{{ EXAMPLE_DESKTOP_TEXT[state.language].load }}</NButton>
-        </div>
-      </template>
+    <NModal
+      :show="exampleDialogVisible && !isMobileBlocked"
+      :mask-closable="false"
+      :closable="false"
+      :close-on-esc="!exampleLoading"
+      preset="card"
+      class="workspace-dialog-modal"
+      :title="EXAMPLE_DESKTOP_TEXT[state.language].title"
+      style="width: min(474px, calc(100vw - 32px))"
+      @update:show="(show: boolean) => { if (!show && !exampleLoading) skipExampleDesktop(); }"
+    >
+      <WelcomeChoices :language="state.language" :loading="exampleLoading" @blank="skipExampleDesktop" @example="loadExampleDesktop" />
     </NModal>
     <NModal :show="exampleRepeatConfirm" preset="card" class="workspace-dialog-modal" :title="EXAMPLE_DESKTOP_TEXT[state.language].repeatTitle" style="width: min(440px, calc(100vw - 32px))" @update:show="(show: boolean) => { if (!show) exampleRepeatConfirm = false; }">
       <p>{{ EXAMPLE_DESKTOP_TEXT[state.language].repeatDescription }}</p>

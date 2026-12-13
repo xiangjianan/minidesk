@@ -44,3 +44,17 @@ it("removes existing and dynamically added buttons from the Tab order while leav
     container.remove();
   }
 });
+
+it("keeps the first-run choices in keyboard order without changing board actions", async () => {
+  const dispose = trackPointerButtonFocus(document);
+  const choices = document.createElement("div");
+  try {
+    choices.innerHTML = '<button data-tab-stop>Blank</button><button data-tab-stop>Example</button><button>Ordinary</button>';
+    document.body.append(choices);
+    await Promise.resolve();
+    expect(Array.from(choices.querySelectorAll("button"), button => button.tabIndex)).toEqual([0, 0, -1]);
+  } finally {
+    dispose();
+    choices.remove();
+  }
+});

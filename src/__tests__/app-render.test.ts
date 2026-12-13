@@ -386,6 +386,23 @@ beforeEach(() => {
 });
 
 describe("example desk entry", () => {
+  it("keeps search out of the welcome screen and lets Escape choose a blank desk", async () => {
+    const wrapper = mountApp();
+    try {
+      const choice = wrapper.get('[data-testid="skip-example-desktop"]');
+      expect(choice.attributes("data-tab-stop")).toBeDefined();
+      expect(wrapper.get('[data-testid="load-example-desktop"]').attributes("data-tab-stop")).toBeDefined();
+      await choice.trigger("keydown", { key: "k", metaKey: true });
+      expect(document.querySelector(".command-palette-dialog")).toBeNull();
+      const dialog = wrapper.findAllComponents(modalStub).find(modal => modal.props("title") === "欢迎使用 Mini Desk")!;
+      dialog.vm.$emit("update:show", false);
+      await nextTick();
+      expect(wrapper.find(".welcome-choices").exists()).toBe(false);
+      expect(loadState().workspaces).toHaveLength(1);
+      expect(localStorage.getItem(STORAGE_KEY)).toBeTruthy();
+    } finally { wrapper.unmount(); }
+  });
+
   it("loads after starting blank, confirms another copy, and keeps renamed examples recognizable", async () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultState()));
     const wrapper = mountApp();
