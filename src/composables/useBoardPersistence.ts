@@ -18,7 +18,7 @@ export interface BoardPersistenceDeps {
   state: BoardState;
   clientId: string;
   /** Called before each save attempt (records undo checkpoints). */
-  onBeforeSave: () => void;
+  onBeforeSave: (scope?: SaveScope) => void;
   /** Conflict path: show the toast + mark dirty. */
   onConflict: () => void;
   /** The browser rejected a write; leave edits pending for a later retry. */
@@ -91,10 +91,15 @@ export function useBoardPersistence(deps: BoardPersistenceDeps) {
     void persistPendingText();
   }
 
-  function resetTextGenerationBaseline(): void {
+  function cancelEditTimers(): void {
     window.clearTimeout(textSaveTimer.value);
     textSaveTimer.value = undefined;
-    flushTodoSave();
+    window.clearTimeout(todoSaveTimer.value);
+    todoSaveTimer.value = undefined;
+  }
+
+  function resetTextGenerationBaseline(): void {
+    cancelEditTimers();
     savedTextGeneration = textEditGeneration;
   }
 
@@ -121,7 +126,7 @@ export function useBoardPersistence(deps: BoardPersistenceDeps) {
   function persistNow(scope: SaveScope = "all", options: PersistOptions = {}): boolean {
     // 专注计时等高频保存跳过快照：每分钟一条快照会以 50 条/8MB 上限挤掉真实撤销
     // 历史，且 Ctrl+Z 会把计时器回滚到上一个 checkpoint。
-    if (options.recordCheckpoint !== false) deps.onBeforeSave();
+    if (options.recordCheckpoint !== false) deps.onBeforeSave(scope);
     markSaving();
     // A direct save supersedes any pending debounced todo/text save: it persists
     // the whole in-memory state anyway, so retire the timers and adopt the current
@@ -130,11 +135,7 @@ export function useBoardPersistence(deps: BoardPersistenceDeps) {
     // edit injected mid-save (e.g. re-entrant from a storage spy) must stay dirty.
     const generationAtSave = textEditGeneration;
     const supersededPendingEdit = generationAtSave !== savedTextGeneration;
-    if (supersededPendingEdit) {
-      window.clearTimeout(textSaveTimer.value);
-      textSaveTimer.value = undefined;
-      flushTodoSave();
-    }
+    if (supersededPendingEdit) cancelEditTimers();
     let result: ReturnType<typeof saveStateWithConflictCheck>;
     try {
       result = saveStateWithConflictCheck(deps.state, {

@@ -60,10 +60,12 @@ export function updateTodoText(
   id: string,
   text: string,
 ): TodoMap {
-  const next = cloneTodoMap(todos);
-  const todo = next[period]?.find((item) => item.id === id);
-  if (todo) todo.text = text;
-  return next;
+  const list = todos[period];
+  const index = list?.findIndex(item => item.id === id) ?? -1;
+  if (index < 0 || list[index].text === text) return todos;
+  const next = list.slice();
+  next[index] = { ...list[index], text };
+  return { ...todos, [period]: next };
 }
 
 export function completeTodo(

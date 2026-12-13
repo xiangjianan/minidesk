@@ -1131,6 +1131,19 @@ describe("todo behavior", () => {
     expect(completed.custom[1].notifyAt).toBe(new Date(2026, 4, 25, 9).getTime());
   });
 
+  it("retains untouched lists and rows while editing one reminder", () => {
+    const todos = {
+      first: [{ id: "a", text: "A", done: false }, { id: "b", text: "B", done: false }],
+      other: [{ id: "c", text: "C", done: true }],
+    };
+    const next = updateTodoText(todos, "first", "a", "new");
+    expect(todos.first[0].text).toBe("A");
+    expect(next.first[0].text).toBe("new");
+    expect(next.first[1]).toBe(todos.first[1]);
+    expect(next.other).toBe(todos.other);
+    expect(updateTodoText(next, "first", "a", "new")).toBe(next);
+  });
+
   it("treats missing todo list ids as no-ops", () => {
     const todos = { custom: [{ id: "a", text: "A", done: false }] };
 

@@ -57,9 +57,9 @@ export function getSerializableWorkspace(
     todos: cloneTodos(workspace.todos, todoLists),
     quickTags: cloneQuickTags(workspace.quickTags),
     quickButtons: workspace.quickButtons.map((button) => {
-      if (options.omitQuickButtonClicks !== true) return { ...button };
       const next: QuickButton = { ...button };
-      delete next.clicks;
+      if (button.apiHeaders) next.apiHeaders = button.apiHeaders.map(header => ({ ...header }));
+      if (options.omitQuickButtonClicks) delete next.clicks;
       return next;
     }),
     quickOtherCollapsed: workspace.quickOtherCollapsed,
@@ -71,7 +71,7 @@ export function getSerializableWorkspace(
     spaceMaxColumns: normalizeSpaceMaxColumns(workspace.spaceMaxColumns),
     spaceColumnLayouts: normalizeTodoColumnLayouts(workspace.spaceColumnLayouts, workspace.spaces),
     ...(normalizeZoneWidthRatios(workspace.zoneWidthRatios) ? { zoneWidthRatios: normalizeZoneWidthRatios(workspace.zoneWidthRatios) } : {}),
-    todoListOrder: workspace.todoListOrder ?? workspace.todoLists.map((list) => list.id),
+    todoListOrder: workspace.todoListOrder?.slice() ?? workspace.todoLists.map((list) => list.id),
     todoColumnLayouts: normalizeTodoColumnLayouts(workspace.todoColumnLayouts ?? (workspace.todoLayoutManual ? { 1: workspace.todoLists.map((list) => ({ id: list.id, column: 0 })) } : {}), workspace.todoLists),
     zoneVisibility: normalizeZoneVisibility(workspace.zoneVisibility),
     ...(workspace.inbox && !options.omitInbox ? { inbox: { ...workspace.inbox } } : {}),
@@ -181,7 +181,7 @@ function getCustomCompanionGifStoredState(
 }
 
 export function cloneLines(lines: LineItem[]): LineItem[] {
-  return lines.map((line) => (line.marks?.length
+  return lines.map((line) => (line.marks
     ? { ...line, marks: line.marks.map((mark) => ({ ...mark })) }
     : { ...line }));
 }

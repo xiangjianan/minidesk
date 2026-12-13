@@ -173,6 +173,8 @@ const syncClientId = createId();
 const {
   undoSnapshots,
   lastUndoSnapshot,
+  recordTextEdit,
+  finishTextEdit,
   recordUndoCheckpoint,
   createUndoSnapshot,
   undoLastBoardChange,
@@ -181,9 +183,7 @@ const {
 } = useUndoHistory(state, {
   isMounted: () => appMounted,
   cancelPendingEdits: () => {
-    window.clearTimeout(textSaveTimer.value);
-    textSaveTimer.value = undefined;
-    flushTodoSave();
+    resetTextGenerationBaseline();
     emptyTodoRemovalTimers.forEach((timer) => window.clearTimeout(timer));
     emptyTodoRemovalTimers.clear();
   },
@@ -198,7 +198,6 @@ const {
     pendingEditTodoListId.value = null;
   },
   persistAfterRestore: () => {
-    resetTextGenerationBaseline();
     persistNow();
   },
 });
@@ -975,6 +974,7 @@ watch(
 );
 
 function updateFullscreenGroup(panel: keyof NonNullable<WorkspaceData["fullscreenGroups"]>, id: string | null): void {
+  finishTextEdit();
   const workspace = activeWorkspace.value;
   const groups = { ...workspace.fullscreenGroups };
   if (id) groups[panel] = id;
@@ -1024,7 +1024,8 @@ function updateSpaceLines(id: string, lines: LineItem[]): void {
   space.lines = lines;
   bumpTextGeneration();
   syncLegacySpaceLines();
-  markDirty();
+  recordTextEdit({ kind: "space", id, lines });
+  markDirty({ recordCheckpoint: false });
   scheduleTextSave();
 }
 
@@ -1815,6 +1816,7 @@ async function persistImageReplacement(
   replacement: StoredImage,
   expectedPayloadId: string,
 ): Promise<boolean> {
+  finishTextEdit();
   const previousSnapshot = createUndoSnapshot();
   const nextImages = activeWorkspace.value.images.map((image) => (image.id === replacement.id ? replacement : image));
   markSaving();
@@ -3383,13 +3385,12 @@ function getTodoInput(period: TodoPeriod, id: string): HTMLInputElement | undefi
 function updateTodo(period: TodoPeriod, id: string, text: string): void {
   if (!isConfiguredTodoListId(period)) return;
   cancelEmptyTodoRemoval(period, id);
-  activeWorkspace.value.todos = updateTodoText(activeWorkspace.value.todos, period, id, text);
-  // Text edits are cheap to redo but full-state saves are not (serialization +
-  // localStorage round-trip per keystroke, amplified by IME composition). Debounce
-  // through the shared text pipeline; blur/Enter/structural edits flush via
-  // persistNow, and undo snapshots still record every change.
+  const next = updateTodoText(activeWorkspace.value.todos, period, id, text);
+  if (next === activeWorkspace.value.todos) return;
+  activeWorkspace.value.todos = next;
   bumpTextGeneration();
-  markDirty();
+  recordTextEdit({ kind: "todo", period, id, text });
+  markDirty({ recordCheckpoint: false });
   scheduleTodoSave();
 }
 

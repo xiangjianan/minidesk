@@ -1,9 +1,11 @@
-import { ref } from "vue";
+import { ref, toRaw } from "vue";
 import type { Ref } from "vue";
 import { captureQuickButtonClicks, restoreQuickButtonClicks } from "../state/quickButtons";
-import { exportUndoSnapshotState, normalizeImportedState } from "../state/storage";
+import { getSerializableState, normalizeImportedState, type SaveScope } from "../state/storage";
+import { cloneLines } from "../state/storage/serialize";
+import { projectLegacySpaceLines } from "../state/workspaces";
 import { hydrateStoredImages } from "../state/images";
-import type { BoardState } from "../types";
+import type { BoardState, LineItem } from "../types";
 
 const UNDO_HISTORY_LIMIT = 50;
 // Undo snapshots are full-state JSON strings; a large board would otherwise pin
@@ -19,6 +21,16 @@ const UNDO_HISTORY_BYTE_BUDGET = 8 * 1024 * 1024;
 export interface UndoSnapshot {
   text: string;
   retainedImageIds: Set<string>;
+}
+
+type TextEdit =
+  | { kind: "todo"; period: string; id: string; text: string }
+  | { kind: "space"; id: string; lines: LineItem[] };
+
+function sameEditor(a: TextEdit, b: TextEdit): boolean {
+  if (a.id !== b.id) return false;
+  if (a.kind === "todo") return b.kind === "todo" && a.period === b.period;
+  return b.kind === "space" && a.lines.length === b.lines.length;
 }
 
 /** Host-application side effects the undo flow must orchestrate. */
@@ -38,19 +50,57 @@ export function useUndoHistory(state: BoardState, deps: UndoHistoryDeps) {
   const lastUndoSnapshot = ref<UndoSnapshot>(createUndoSnapshot());
   let restoringUndo = false;
   let undoInFlight = false;
+  let typing: { board: BoardState; edit: TextEdit } | undefined;
 
-  function createUndoSnapshot(): UndoSnapshot {
-    // 点击计数是使用分析而非可撤销内容：快照剥除 clicks，仅计数变化不产生撤销历史。
-    const text = exportUndoSnapshotState(state, { omitQuickButtonClicks: true });
-    return { text, retainedImageIds: extractRetainedImageIds(JSON.parse(text) as unknown) };
+  function snapshotBoard(): BoardState {
+    // Clone the data without tracking reactive reads across every workspace.
+    return getSerializableState(toRaw(state), { omitQuickButtonClicks: true });
   }
 
-  function recordUndoCheckpoint(): void {
+  function createUndoSnapshot(board = snapshotBoard()): UndoSnapshot {
+    return { text: JSON.stringify(board), retainedImageIds: extractRetainedImageIds(board) };
+  }
+
+  // Structural edits call persistNow *after* changing the board. Keep one isolated
+  // draft so that undoing e.g. a split can restore the text just before Enter.
+  function recordTextEdit(edit: TextEdit): void {
+    if (edit.kind === "space") edit = { ...edit, lines: cloneLines(toRaw(edit.lines)) };
+    if (typing && typing.board.activeWorkspaceId === state.activeWorkspaceId && sameEditor(typing.edit, edit)) {
+      typing.edit = edit;
+      return;
+    }
+    finishTextEdit();
+    typing = { board: snapshotBoard(), edit };
+  }
+
+  function finishTextEdit(): void {
+    if (!typing) return;
+    const { board, edit } = typing;
+    typing = undefined;
+    const workspace = board.workspaces.find(w => w.id === board.activeWorkspaceId)!;
+    if (edit.kind === "todo") {
+      const todo = workspace.todos[edit.period]?.find(t => t.id === edit.id);
+      if (todo) todo.text = edit.text;
+    } else {
+      const space = workspace.spaces.find(s => s.id === edit.id);
+      if (space) space.lines = edit.lines;
+      Object.assign(workspace, projectLegacySpaceLines(workspace.spaces));
+    }
+    pushSnapshot(createUndoSnapshot(board));
+  }
+
+  function recordUndoCheckpoint(scope?: SaveScope): void {
     if (restoringUndo) {
       lastUndoSnapshot.value = createUndoSnapshot();
       return;
     }
-    const current = createUndoSnapshot();
+    // A debounced text save already sees the final draft in the live board.
+    if (scope === "text") typing = undefined;
+    else finishTextEdit();
+    pushSnapshot(createUndoSnapshot());
+  }
+
+  function pushSnapshot(current: UndoSnapshot): void {
     if (current.text === lastUndoSnapshot.value.text) return;
     undoSnapshots.value = capUndoHistory([
       ...undoSnapshots.value,
@@ -72,6 +122,7 @@ export function useUndoHistory(state: BoardState, deps: UndoHistoryDeps) {
 
   async function undoLastBoardChange(): Promise<void> {
     if (undoInFlight || restoringUndo) return;
+    finishTextEdit();
     const snapshot = undoSnapshots.value.at(-1);
     if (!snapshot) return;
     let nextState: BoardState;
@@ -110,12 +161,15 @@ export function useUndoHistory(state: BoardState, deps: UndoHistoryDeps) {
   }
 
   function resetHistory(): void {
+    typing = undefined;
     undoSnapshots.value = [];
   }
 
   return {
     undoSnapshots,
     lastUndoSnapshot,
+    recordTextEdit,
+    finishTextEdit,
     recordUndoCheckpoint,
     createUndoSnapshot,
     undoLastBoardChange,
