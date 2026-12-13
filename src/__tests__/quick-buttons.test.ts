@@ -640,6 +640,34 @@ describe("QuickButtons", () => {
     wrapper.unmount();
   });
 
+  it("labels the group actions and only expands the menu button for the active group", async () => {
+    const wrapper = mountQuickButtons({
+      tags: [{ id: "a", title: "常用" }, { id: "b", title: "用于项目归档的快捷按钮" }],
+      buttons: [{ id: "btn", title: "内容", type: "text", value: "text", tagId: "a", hidden: false }],
+    });
+    const menus = wrapper.findAll(".quick-tag-menu-button");
+    const expanded = () => menus.map(button => button.attributes("aria-expanded"));
+    const add = wrapper.get(".quick-tag-add-button");
+    expect(wrapper.get('[data-tag-id="b"] .quick-tag-title').attributes("title")).toBe("用于项目归档的快捷按钮");
+    expect(add.attributes("title")).toBe("添加快捷按钮");
+    await wrapper.setProps({ language: "en" });
+    expect(add.attributes("title")).toBe("Add button");
+    expect(add.attributes("aria-label")).toBe(add.attributes("title"));
+    expect(menus[0].attributes("aria-haspopup")).toBe("menu");
+    expect(expanded()).toEqual(["false", "false"]);
+    await menus[0].trigger("click");
+    expect(expanded()).toEqual(["true", "false"]);
+    await menus[0].trigger("click");
+    expect(expanded()).toEqual(["false", "false"]);
+    await wrapper.get('[data-tag-id="b"] .quick-tag-heading').trigger("contextmenu");
+    expect(expanded()).toEqual(["false", "true"]);
+    await wrapper.get(".quick-button").trigger("contextmenu");
+    expect(expanded()).toEqual(["false", "false"]);
+    await wrapper.get(".quick-menu-button").trigger("click");
+    expect(expanded()).toEqual(["false", "false"]);
+    wrapper.unmount();
+  });
+
   it("emits deleteTagWithButtons from the tag heading menu", async () => {
     const wrapper = mountQuickButtons({
       tags: [{ id: "tag-work", title: "工作" }, { id: "general", title: "常用" }],
@@ -2146,6 +2174,8 @@ describe("QuickButtons 跨空间移动", () => {
     const labels = () => wrapper.findAll(".dropdown-option").map(option => option.text());
     const expected = labels();
     expect(expected[0]).toBe("新建分组");
+    expect(wrapper.get(".quick-tag-menu-button").attributes("aria-expanded")).toBe("true");
+    expect(wrapper.get(".quick-menu-button").attributes("aria-expanded")).toBe("false");
     expect(expected).not.toContain("新增");
     expect(expected).not.toContain("删除分组");
     await wrapper.get(".quick-tag-title").trigger("contextmenu");
@@ -2251,6 +2281,10 @@ describe("QuickButtons 跨空间移动", () => {
     expect(g2.get(".quick-tag-content").classes()).not.toContain("is-collapsed");
     expect(g2.get(".quick-tag-heading").attributes("draggable")).toBe("false");
     expect(g2.find('[data-testid="quick-tag-exit-focus"]').exists()).toBe(true);
+    expect(g2.findAll(".quick-tag-heading > button").map(button => button.element)).toEqual([
+      g2.get(".quick-tag-focus-button").element, g2.get(".quick-tag-add-button").element,
+      g2.get(".desk-paste-button").element, g2.get(".quick-tag-menu-button").element,
+    ]);
 
     // Click exit fullscreen button restores collapsed state.
     await g2.get('[data-testid="quick-tag-exit-focus"]').trigger("click");
@@ -2314,8 +2348,11 @@ describe("QuickButtons 跨空间移动", () => {
       }
       if (this.classList.contains("quick-tag-add-button") && this.closest('.quick-tag-group[data-tag-id="g2"]')) {
         const focused = this.closest(".quick-tag-group")?.classList.contains("is-group-focused");
-        // In fullscreen, exit-focus sits to the right of add, shifting add 30px left.
-        return focused ? rect(260, 54, 30, 30) : rect(290, 246, 30, 30);
+        return focused ? rect(290, 54, 30, 30) : rect(290, 246, 30, 30);
+      }
+      if (this.classList.contains("quick-tag-count") && this.closest('.quick-tag-group[data-tag-id="g2"]')) {
+        const focused = this.closest(".quick-tag-group")?.classList.contains("is-group-focused");
+        return focused ? rect(240, 54, 20, 30) : rect(270, 246, 20, 30);
       }
       return origGetRect.call(this);
     });
@@ -2328,6 +2365,7 @@ describe("QuickButtons 跨空间移动", () => {
       const enterCard = animateCalls.find((c) => c.el.classList.contains("quick-tag-group"));
       const enterBackdrop = animateCalls.find((c) => c.el.classList.contains("quick-buttons-scrollbar"));
       const enterAddBtn = animateCalls.find((c) => c.el.classList.contains("quick-tag-add-button"));
+      const enterCount = animateCalls.find((c) => c.el.classList.contains("quick-tag-count"));
       const enterExitBtn = animateCalls.find((c) => c.el.classList.contains("quick-tag-focus-button"));
       expect(enterBackdrop?.el.dataset.focusMorphOverlay).toBe("backdrop");
       expect(enterCard?.options).toEqual({ duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
@@ -2335,7 +2373,8 @@ describe("QuickButtons 跨空间移动", () => {
         { transform: "translate(0px, 192px)", clipPath: "inset(0px 0px 496px 0px round var(--desk-card-radius, 14px))" },
         { transform: "translate(0px, 0px)", clipPath: "inset(0px 0px 0px 0px round var(--desk-card-radius, 14px))" },
       ]);
-      expect(enterAddBtn?.keyframes).toEqual([
+      expect(enterAddBtn).toBeUndefined();
+      expect(enterCount?.keyframes).toEqual([
         { transform: "translateX(30px)" },
         { transform: "translateX(0px)" },
       ]);
@@ -2354,11 +2393,13 @@ describe("QuickButtons 跨空间移动", () => {
       const exitCard = animateCalls.find((c) => c.el.classList.contains("quick-tag-group"));
       const exitStage = animateCalls.find((c) => c.el.classList.contains("quick-buttons-scrollbar"));
       const exitAddBtn = animateCalls.find((c) => c.el.classList.contains("quick-tag-add-button"));
+      const exitCount = animateCalls.find((c) => c.el.classList.contains("quick-tag-count"));
       const exitFocusBtn = animateCalls.find((c) => c.el.classList.contains("quick-tag-focus-button"));
       expect(exitCard?.el.dataset.focusMorphOverlay).toBe("focus");
       expect(exitCard?.keyframes).toEqual([...enterCard!.keyframes].reverse());
       expect(exitStage?.keyframes).toEqual([...enterBackdrop!.keyframes].reverse());
-      expect(exitAddBtn?.keyframes).toEqual([
+      expect(exitAddBtn).toBeUndefined();
+      expect(exitCount?.keyframes).toEqual([
         { transform: "translateX(0px)" },
         { transform: "translateX(30px)" },
       ]);

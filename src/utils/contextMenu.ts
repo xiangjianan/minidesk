@@ -3,6 +3,13 @@ import type { DropdownOption } from "naive-ui";
 
 const CONTEXT_MENU_OPENED = "mini-desk-context-menu-opened";
 
+/** Anchor toolbar menus below the button, and keep right-clicks at the pointer. */
+export function headingMenuPosition(event: MouseEvent): { x: number; y: number } {
+  if (event.type !== "click") return { x: event.clientX, y: event.clientY };
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  return { x: rect.left, y: rect.bottom };
+}
+
 /**
  * 右键菜单里需要加「彩色流动」效果的智能项：克隆星标重点提醒的渐变流动。
  * 智能粘贴/AI润色（子菜单风格项不算主入口）是两条 AI 润色主入口，用同样流动渐变突出，方便用户一眼识别。
@@ -62,6 +69,10 @@ export function createExclusiveContextMenu(close: () => void, getAnchor?: () => 
 
   return {
     handleClickOutside(event?: Event): void {
+      if (event?.type === "keydown" && (event as KeyboardEvent).key === "Escape") {
+        close();
+        return;
+      }
       // Let a repeated toolbar click reach its toggle handler. Broad right-click
       // anchors (headings/panels) must still close when clicked elsewhere inside.
       const anchor = getAnchor?.();

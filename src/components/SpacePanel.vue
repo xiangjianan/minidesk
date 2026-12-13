@@ -31,7 +31,7 @@ import {
 import type { DropdownOption } from "naive-ui";
 import type { AppLanguage, GuideKey, LineItem, WorkspaceMoveTarget, WorkspaceSpace } from "../types";
 import { getUiText } from "../state/i18n";
-import { createExclusiveContextMenu } from "../utils/contextMenu";
+import { createExclusiveContextMenu, headingMenuPosition } from "../utils/contextMenu";
 import { renderIcon, CopyActionIcon as CopyOutline, PasteActionIcon as ClipboardOutline } from "../utils/dropdownIcons";
 import { buildCardColorMenuOption, parseCardColorMenuKey } from "../utils/cardColorMenu";
 import { appendContinuingListFormat, editorStateFromLines } from "../utils/textEditor";
@@ -405,6 +405,12 @@ function isSpacePoppedOut(id: string): boolean {
   return pipSpaceId.value === id && Boolean(pipMountTarget.value);
 }
 
+const menuInPip = computed(() => Boolean(pipMountTarget.value?.contains(menu.value?.anchor ?? null)));
+
+function isCardMenuOpen(id: string, inPip = false): boolean {
+  return Boolean(menu.value?.cardMenu && menu.value.spaceId === id && menuInPip.value === inPip);
+}
+
 const canDeleteSpaces = computed(() => props.spaces.length > 1);
 
 const normalizedMaxColumns = computed(() => normalizeSpaceMaxColumns(props.maxColumns));
@@ -762,6 +768,7 @@ async function toggleSpacePip(spaceId: string): Promise<void> {
 
 function enterFocus(id: string): void {
   closeMenu();
+  if (isSpacePoppedOut(id)) closeSpacePip();
   cleanupFocusMorph();
   const root = panelRef.value;
   const stage = root?.querySelector<HTMLElement>(".space-cards-stage");
@@ -770,10 +777,12 @@ function enterFocus(id: string): void {
   const stageRect = stage?.getBoundingClientRect();
   const sourceRect = sourceCard?.getBoundingClientRect();
 
-  // Remember each column's scroll position so exiting focus returns to the exact viewport.
-  savedColumnScrollTops.clear();
-  for (const [colIndex, colEl] of columnElements.entries()) {
-    savedColumnScrollTops.set(colIndex, colEl.scrollTop);
+  // Switching to a floating notebook while another is fullscreen must keep the original scroll positions.
+  if (stage) {
+    savedColumnScrollTops.clear();
+    for (const [colIndex, colEl] of columnElements.entries()) {
+      savedColumnScrollTops.set(colIndex, colEl.scrollTop);
+    }
   }
 
   const canMorph = Boolean(
@@ -1050,20 +1059,15 @@ function handleDialogCancel(id?: string): void {
   if (id) emit("editDone", id);
 }
 
-function openCardMenu(event: MouseEvent, id: string, anchorButton?: HTMLElement): void {
+function openCardMenu(event: MouseEvent, id: string): void {
   event.preventDefault();
   event.stopPropagation();
-  if (anchorButton && event.type === "click" && menu.value?.anchor === anchorButton) {
+  if (event.type === "click" && menu.value?.anchor === event.currentTarget) {
     closeMenu();
     return;
   }
   exclusiveMenu.notifyOpen(event, { replacingExistingMenu: Boolean(menu.value) });
-  if (anchorButton && event.type === "click") {
-    const rect = anchorButton.getBoundingClientRect();
-    menu.value = { x: rect.left, y: rect.bottom, spaceId: id, anchor: anchorButton, cardMenu: true };
-    return;
-  }
-  menu.value = { x: event.clientX, y: event.clientY, spaceId: id, anchor: event.currentTarget as HTMLElement, cardMenu: true };
+  menu.value = { ...headingMenuPosition(event), spaceId: id, anchor: event.currentTarget as HTMLElement, cardMenu: true };
 }
 
 function openHeaderMenu(event: MouseEvent): void {
@@ -1075,10 +1079,8 @@ function openHeaderMenu(event: MouseEvent): void {
   }
   exclusiveMenu.notifyOpen(event, { replacingExistingMenu: Boolean(menu.value) });
   const anchor = event.currentTarget as HTMLElement;
-  const rect = anchor.getBoundingClientRect();
   menu.value = {
-    x: event.type === "click" ? rect.left : event.clientX,
-    y: event.type === "click" ? rect.bottom : event.clientY,
+    ...headingMenuPosition(event),
     spaceId: (pipMountTarget.value?.contains(anchor) ? pipSpaceId.value : activeSpace.value?.id) ?? "",
     anchor,
     cardMenu: false,
@@ -1301,6 +1303,8 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
           type="button"
           data-testid="notebook-menu"
           :aria-label="uiText.space.menu"
+          aria-haspopup="menu"
+          :aria-expanded="Boolean(menu && !menu.cardMenu && !menuInPip)"
           :title="uiText.space.menu"
           @click.stop="openHeaderMenu"
         >
@@ -1330,7 +1334,7 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
         <span v-if="focusedSpace.backgroundColor" class="space-card-dot" aria-hidden="true" />
 
         <span class="space-card-title-group">
-          <span class="space-card-title">{{ focusedSpace.title }}</span>
+          <span class="space-card-title" :title="focusedSpace.title">{{ focusedSpace.title }}</span>
           <Smartphone
             v-if="focusedSpace.id === inboxNoteTarget"
             class="inbox-target-icon"
@@ -1342,7 +1346,7 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
         <div class="space-card-actions" @click.stop @contextmenu.stop>
           <button
             v-if="pipSupported"
-            class="icon-button space-card-action-btn"
+            class="icon-button space-card-action-btn space-card-pip-button"
             :class="{ 'is-pip-active': isSpacePoppedOut(focusedSpace.id) }"
             type="button"
             data-testid="space-pip-button"
@@ -1366,11 +1370,11 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
             <NIcon :component="Minimize2" />
           </button>
           <button
-            class="icon-button space-card-action-btn"
+            class="icon-button space-card-action-btn space-card-paste-button"
             type="button"
             data-testid="space-card-paste-button"
             :aria-label="uiText.common.paste"
-            :title="uiText.common.paste"
+            :title="uiText.space.appendPaste"
             @mousedown.prevent
             @click="runPasteOnSpace(focusedSpace.id, 'paste')"
           >
@@ -1381,9 +1385,11 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
             type="button"
             data-testid="space-card-menu-button"
             :aria-label="uiText.space.menu"
+            aria-haspopup="menu"
+            :aria-expanded="isCardMenuOpen(focusedSpace.id)"
             :title="uiText.space.menu"
             @mousedown.prevent
-            @click="openCardMenu($event, focusedSpace.id, $event.currentTarget as HTMLElement)"
+            @click="openCardMenu($event, focusedSpace.id)"
           >
             <NIcon :component="Ellipsis" />
           </button>
@@ -1457,7 +1463,7 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
                 'is-pip-popped': isSpacePoppedOut(space.id),
                 'is-active': space.id === activeSpaceId,
                 'has-card-color': Boolean(space.backgroundColor),
-                'is-menu-selected': Boolean(menu && menu.cardMenu && menu.spaceId === space.id),
+                'is-menu-selected': isCardMenuOpen(space.id),
                 'is-dragging': draggedSpaceId === space.id,
                 'is-drop-target': dragHoverCardId === space.id,
               }"
@@ -1491,7 +1497,7 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
                 <span v-if="space.backgroundColor" class="space-card-dot" aria-hidden="true" />
 
                 <span class="space-card-title-group">
-                  <span class="space-card-title">{{ space.title }}</span>
+                  <span class="space-card-title" :title="space.title">{{ space.title }}</span>
                   <Smartphone
                     v-if="space.id === inboxNoteTarget"
                     class="inbox-target-icon"
@@ -1504,7 +1510,7 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
                 <div class="space-card-actions" @click.stop @contextmenu.stop>
                   <button
                     v-if="pipSupported"
-                    class="icon-button space-card-action-btn"
+                    class="icon-button space-card-action-btn space-card-pip-button"
                     :class="{ 'is-pip-active': isSpacePoppedOut(space.id) }"
                     type="button"
                     data-testid="space-pip-button"
@@ -1517,7 +1523,8 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
                     <NIcon :component="PictureInPicture2" />
                   </button>
                   <button
-                    class="icon-button space-card-action-btn"
+                    v-if="!isSpacePoppedOut(space.id)"
+                    class="icon-button space-card-action-btn space-focus-button"
                     type="button"
                     data-testid="space-focus-button"
                     :aria-label="uiText.common.fullscreen"
@@ -1528,11 +1535,11 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
                     <NIcon :component="Maximize2" />
                   </button>
                   <button
-                    class="icon-button space-card-action-btn"
+                    class="icon-button space-card-action-btn space-card-paste-button"
                     type="button"
                     data-testid="space-card-paste-button"
                     :aria-label="uiText.common.paste"
-                    :title="uiText.common.paste"
+                    :title="uiText.space.appendPaste"
                     @mousedown.prevent
                     @click="runPasteOnSpace(space.id, 'paste')"
                   >
@@ -1543,9 +1550,11 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
                     type="button"
                     data-testid="space-card-menu-button"
                     :aria-label="uiText.space.menu"
+                    aria-haspopup="menu"
+                    :aria-expanded="isCardMenuOpen(space.id)"
                     :title="uiText.space.menu"
                     @mousedown.prevent
-                    @click="openCardMenu($event, space.id, $event.currentTarget as HTMLElement)"
+                    @click="openCardMenu($event, space.id)"
                   >
                     <NIcon :component="Ellipsis" />
                   </button>
@@ -1627,7 +1636,7 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
 
     <ContextMenu
       v-if="menu"
-      :to="pipMountTarget?.contains(menu.anchor ?? null) ? pipMountTarget.ownerDocument.body : undefined"
+      :to="menuInPip ? pipMountTarget?.ownerDocument.body : undefined"
       :x="menu.x"
       :y="menu.y"
       :options="menuOptions"
@@ -1646,7 +1655,7 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
         <header class="space-pip-head" @contextmenu.stop.prevent="openCardMenu($event, pipSpace.id)">
           <span v-if="pipSpace.backgroundColor" class="space-card-dot" aria-hidden="true" />
           <span class="space-card-title-group">
-            <span class="space-card-title">{{ pipSpace.title }}</span>
+            <span class="space-card-title" :title="pipSpace.title">{{ pipSpace.title }}</span>
             <Smartphone
               v-if="pipSpace.id === inboxNoteTarget"
               class="inbox-target-icon"
@@ -1657,18 +1666,7 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
           </span>
           <div class="space-card-actions" @click.stop @contextmenu.stop>
             <button
-              class="icon-button space-card-action-btn"
-              type="button"
-              data-testid="space-pip-paste-button"
-              :aria-label="uiText.common.paste"
-              :title="uiText.common.paste"
-              @mousedown.prevent
-              @click="runPasteOnSpace(pipSpace.id, 'paste')"
-            >
-              <NIcon :component="ClipboardOutline" />
-            </button>
-            <button
-              class="icon-button space-card-action-btn is-pip-active"
+              class="icon-button space-card-action-btn space-card-pip-button is-pip-active"
               type="button"
               data-testid="space-pip-return-button"
               :aria-label="uiText.space.returnFromPopOut"
@@ -1681,11 +1679,24 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
             <button
               class="icon-button space-card-action-btn"
               type="button"
+              data-testid="space-pip-paste-button"
+              :aria-label="uiText.common.paste"
+              :title="uiText.space.appendPaste"
+              @mousedown.prevent
+              @click="runPasteOnSpace(pipSpace.id, 'paste')"
+            >
+              <NIcon :component="ClipboardOutline" />
+            </button>
+            <button
+              class="icon-button space-card-action-btn"
+              type="button"
               data-testid="space-pip-menu-button"
               :aria-label="uiText.space.menu"
+              aria-haspopup="menu"
+              :aria-expanded="isCardMenuOpen(pipSpace.id, true)"
               :title="uiText.space.menu"
               @mousedown.prevent
-              @click="openCardMenu($event, pipSpace.id, $event.currentTarget as HTMLElement)"
+              @click="openCardMenu($event, pipSpace.id)"
             >
               <NIcon :component="Ellipsis" />
             </button>

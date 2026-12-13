@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import SpacePanel from "../components/SpacePanel.vue";
 import ContextMenu from "../components/ContextMenu.vue";
 import TextPanel from "../components/TextPanel.vue";
+import { getUiText } from "../state/i18n";
 import type { WorkspaceMoveTarget, WorkspaceSpace } from "../types";
 import { menuDropdownStub } from "./helpers/menu-dropdown-stub";
 
@@ -356,6 +357,44 @@ describe("SpacePanel", () => {
     expect(update?.[0]).toBe("a");
     expect((update?.[1] as { text: string }[]).map((line) => line.text).join("\n")).toBe("原有\n卡片粘贴内容");
     wrapper.unmount();
+  });
+
+  it("labels truncated titles and append actions and only expands the current notebook menu", async () => {
+    const wrapper = mountSpacePanel([
+      { id: "a", title: "周报摘要与下一阶段待处理事项", lines: [] },
+      { id: "b", title: "其他", lines: [] },
+    ]);
+    try {
+      const [first, second] = wrapper.findAll(".space-card");
+      expect(first.get(".space-card-title").attributes("title")).toBe("周报摘要与下一阶段待处理事项");
+      const paste = first.get('[data-testid="space-card-paste-button"]');
+      expect(paste.attributes("title")).toBe(getUiText("zh").space.appendPaste);
+      expect(paste.attributes("aria-label")).toBe(getUiText("zh").common.paste);
+      const more = first.get('[data-testid="space-card-menu-button"]');
+      expect(more.attributes("aria-haspopup")).toBe("menu");
+      expect(more.attributes("aria-expanded")).toBe("false");
+      const panelMenu = wrapper.get('[data-testid="notebook-menu"]');
+      expect(panelMenu.attributes("aria-haspopup")).toBe("menu");
+      await panelMenu.trigger("click");
+      expect(panelMenu.attributes("aria-expanded")).toBe("true");
+      expect(more.attributes("aria-expanded")).toBe("false");
+      await first.get(".space-card-head").trigger("contextmenu");
+      expect(panelMenu.attributes("aria-expanded")).toBe("false");
+      expect(more.attributes("aria-expanded")).toBe("true");
+      expect(second.get('[data-testid="space-card-menu-button"]').attributes("aria-expanded")).toBe("false");
+      await wrapper.get('[data-key="focus"]').trigger("click");
+      await wrapper.setProps({ language: "en" });
+      const head = wrapper.get(".space-focus-head");
+      expect(head.get(".space-card-title").attributes("title")).toBe("周报摘要与下一阶段待处理事项");
+      expect(head.get('[data-testid="space-card-paste-button"]').attributes("title")).toBe(getUiText("en").space.appendPaste);
+      const focusMore = head.get('[data-testid="space-card-menu-button"]');
+      expect(focusMore.attributes("aria-haspopup")).toBe("menu");
+      expect(focusMore.attributes("aria-expanded")).toBe("false");
+      await focusMore.trigger("click");
+      expect(focusMore.attributes("aria-expanded")).toBe("true");
+      await focusMore.trigger("click");
+      expect(focusMore.attributes("aria-expanded")).toBe("false");
+    } finally { wrapper.unmount(); }
   });
 
   it("expands a collapsed notebook before appending from its paste button", async () => {
@@ -1043,10 +1082,20 @@ describe("SpacePanel Document Picture-in-Picture", () => {
       expect(pipShell?.classList.contains("has-card-color")).toBe(true);
       const pipActions = Array.from(pip.doc.querySelectorAll<HTMLButtonElement>(".space-pip-head .space-card-actions > button"))
         .map((btn) => btn.dataset.testid);
-      expect(pipActions).toEqual(["space-pip-paste-button", "space-pip-return-button", "space-pip-menu-button"]);
+      expect(pipActions).toEqual(["space-pip-return-button", "space-pip-paste-button", "space-pip-menu-button"]);
+      expect(pipShell?.querySelector(".space-card-title")?.getAttribute("title")).toBe("常用命令");
+      expect(pipShell?.querySelector('[data-testid="space-pip-paste-button"]')?.getAttribute("title")).toBe(getUiText("zh").space.appendPaste);
       const pipMenu = pip.doc.querySelector<HTMLButtonElement>('[data-testid="space-pip-menu-button"]')!;
+      const mainMenu = cards[0].get('[data-testid="space-card-menu-button"]');
+      expect(pipMenu.getAttribute("aria-haspopup")).toBe("menu");
+      expect(pipMenu.getAttribute("aria-expanded")).toBe("false");
+      await mainMenu.trigger("click");
+      expect(mainMenu.attributes("aria-expanded")).toBe("true");
+      expect(pipMenu.getAttribute("aria-expanded")).toBe("false");
       pipMenu.click();
       await flushPromises();
+      expect(mainMenu.attributes("aria-expanded")).toBe("false");
+      expect(pipMenu.getAttribute("aria-expanded")).toBe("true");
       expect(wrapper.get('[data-key="toggle-pip"]').text()).toBe("收回悬浮窗");
       pipMenu.click();
       await flushPromises();
@@ -1071,6 +1120,54 @@ describe("SpacePanel Document Picture-in-Picture", () => {
       expect(cards[0].classes()).not.toContain("is-pip-popped");
       expect(cards[0].find('[data-testid="space-pip-placeholder"]').exists()).toBe(false);
       expect(cards[0].find("textarea").exists()).toBe(true);
+    } finally {
+      wrapper.unmount();
+      restorePip();
+    }
+  });
+
+  it.each([
+    { origin: "desk", switching: false },
+    { origin: "pip", switching: false },
+    { origin: "pip", switching: true },
+  ])("returns a floating notebook before fullscreen via $origin (switching groups $switching)", async ({ origin, switching }) => {
+    const pip = createPipMock();
+    const restorePip = installDocumentPip(vi.fn().mockResolvedValue(pip.window));
+    const wrapper = mountSpacePanel([
+      { id: "a", title: "A", lines: [{ text: "浮窗正文", indent: 0 }], collapsed: true },
+      { id: "b", title: "B", lines: [], collapsed: false },
+    ]);
+    try {
+      const [first, second] = wrapper.findAll(".space-card");
+      const popOut = first.get('[data-testid="space-pip-button"]');
+      expect(popOut.classes()).toContain("space-card-pip-button");
+      await popOut.trigger("click");
+      await flushPromises();
+      expect(popOut.classes()).toContain("is-pip-active");
+      expect(first.find('[data-testid="space-focus-button"]').exists()).toBe(false);
+      expect(second.find('[data-testid="space-focus-button"]').exists()).toBe(true);
+      wrapper.get(".space-card-column").element.scrollTop = 150;
+      if (switching) {
+        await second.get('[data-testid="space-focus-button"]').trigger("click");
+        await flushPromises();
+        expect(wrapper.get(".space-focus-head .space-card-title").text()).toBe("B");
+      }
+      if (origin !== "desk") {
+        pip.doc.querySelector<HTMLButtonElement>('[data-testid="space-pip-menu-button"]')!.click();
+        await flushPromises();
+      } else {
+        await first.get('[data-testid="space-card-menu-button"]').trigger("click");
+      }
+      await wrapper.get('[data-key="focus"]').trigger("click");
+      await flushPromises();
+      expect(pip.closeSpy).toHaveBeenCalledTimes(1);
+      expect(wrapper.find('[data-testid="space-pip-placeholder"]').exists()).toBe(false);
+      expect((wrapper.get(".space-focus-body textarea").element as HTMLTextAreaElement).value).toBe("浮窗正文");
+      await wrapper.get('[data-testid="space-exit-focus"]').trigger("click");
+      await flushPromises();
+      expect(wrapper.get(".space-card-column").element.scrollTop).toBe(150);
+      expect(wrapper.get(".space-card").classes()).toContain("is-collapsed");
+      expect(wrapper.emitted("toggleCollapse")).toBeUndefined();
     } finally {
       wrapper.unmount();
       restorePip();
@@ -1152,6 +1249,8 @@ describe("SpacePanel Document Picture-in-Picture", () => {
       await flushPromises();
 
       expect(wrapper.find(".space-focus-body textarea").exists()).toBe(false);
+      expect(wrapper.get('.space-focus-head [data-testid="space-pip-button"]').classes()).toContain("space-card-pip-button");
+      expect(wrapper.find('[data-testid="space-exit-focus"]').exists()).toBe(true);
       expect(wrapper.find('.space-focus-body [data-testid="space-pip-placeholder"]').exists()).toBe(true);
       expect(pip.doc.querySelector('[data-space-pip-id="a"]')).not.toBeNull();
 

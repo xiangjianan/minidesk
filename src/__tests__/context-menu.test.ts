@@ -5,6 +5,7 @@ import ContextMenu from "../components/ContextMenu.vue";
 import {
   clampMenuPositionToViewport,
   createExclusiveContextMenu,
+  headingMenuPosition,
   organizeContextMenu,
 } from "../utils/contextMenu";
 
@@ -13,6 +14,17 @@ function eventAt(timeStamp: number): Event {
 }
 
 describe("exclusive context menus", () => {
+  it("places a heading menu below its trigger for a click but follows the pointer for a right-click", () => {
+    const button = document.createElement("button");
+    button.getBoundingClientRect = () => new DOMRect(240, 50, 30, 30);
+    const position = vi.fn();
+    for (const type of ["click", "contextmenu"]) {
+      button.addEventListener(type, event => position(headingMenuPosition(event as MouseEvent)));
+      button.dispatchEvent(new MouseEvent(type, { clientX: 255, clientY: 63 }));
+    }
+    expect(position.mock.calls).toEqual([[{ x: 240, y: 80 }], [{ x: 255, y: 63 }]]);
+  });
+
   it("lets toolbar trigger clicks reach the toggle handler, including nested icons", () => {
     const close = vi.fn();
     const anchor = document.createElement("button");
@@ -117,6 +129,25 @@ describe("context menu sections", () => {
 });
 
 describe("ContextMenu teleport target", () => {
+  it("dismisses the desktop menu before Escape reaches the fullscreen group, except during IME composition", () => {
+    const wrapper = mount(ContextMenu, {
+      props: { x: 50, y: 42, options: [{ key: "add", label: "Add" }] },
+      global: { stubs: { NDropdown: true, Dropdown: true } },
+    });
+    const escape = (isComposing = false) => {
+      const event = new KeyboardEvent("keydown", { key: "Escape", isComposing, bubbles: true, cancelable: true });
+      document.body.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    try {
+      expect(escape(true)).toBe(false);
+      expect(wrapper.emitted("clickoutside")).toBeUndefined();
+      expect(escape()).toBe(true);
+      expect(wrapper.emitted("clickoutside")).toHaveLength(1);
+    } finally { wrapper.unmount(); }
+    expect(escape()).toBe(false);
+  });
+
   it("leaves NDropdown's `to` prop undefined by default so menus teleport to body instead of staying clipped inside a zone", () => {
     let receivedTo: unknown = "unset";
     const dropdownProbe = defineComponent({

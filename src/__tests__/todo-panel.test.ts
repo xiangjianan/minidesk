@@ -174,6 +174,37 @@ describe("TodoPanel", () => {
     wrapper.unmount();
   });
 
+  it("labels the reminder actions and only expands the menu button for the active list", async () => {
+    const wrapper = mount(TodoPanel, {
+      props: {
+        todoLists: defaultTodoLists.slice(0, 2),
+        todos: { morning: [{ id: "a", text: "事项", done: false }], noon: [], evening: [] },
+        titles: DEFAULT_TITLES,
+      },
+      global: { stubs: { Dropdown: dropdownStub, NDropdown: dropdownStub } },
+    });
+    const menus = wrapper.findAll(".todo-section-menu-button");
+    const expanded = () => menus.map(button => button.attributes("aria-expanded"));
+    const add = wrapper.get(".todo-heading-add-button");
+    expect(add.attributes("title")).toBe("添加提醒");
+    await wrapper.setProps({ language: "en" });
+    expect(add.attributes("title")).toBe("Add reminder");
+    expect(add.attributes("aria-label")).toBe(add.attributes("title"));
+    expect(menus[0].attributes("aria-haspopup")).toBe("menu");
+    expect(expanded()).toEqual(["false", "false"]);
+    await menus[0].trigger("click");
+    expect(expanded()).toEqual(["true", "false"]);
+    await menus[0].trigger("click");
+    expect(expanded()).toEqual(["false", "false"]);
+    await wrapper.get('[data-list-id="noon"] .todo-heading').trigger("contextmenu");
+    expect(expanded()).toEqual(["false", "true"]);
+    await wrapper.get(".todo-item").trigger("contextmenu");
+    expect(expanded()).toEqual(["false", "false"]);
+    await wrapper.get('[data-testid="todo-area-menu"]').trigger("click");
+    expect(expanded()).toEqual(["false", "false"]);
+    wrapper.unmount();
+  });
+
   it("measures native and overlay scrollbar gutters independently", async () => {
     const wrapper = mount(TodoPanel, { props: { todoLists: defaultTodoLists, todos: { morning: [], noon: [], evening: [] }, titles: DEFAULT_TITLES } });
     try {
@@ -5946,11 +5977,15 @@ describe("完成提醒共用两秒倒计时", () => {
       }
       if (this.classList.contains("todo-heading-add-button") && this.closest('.todo-section[data-list-id="second"]')) {
         const focused = this.closest(".todo-section")?.classList.contains("is-group-focused");
-        return focused ? rect(260, 54, 30, 30) : rect(290, 246, 30, 30);
+        return focused ? rect(290, 54, 30, 30) : rect(290, 246, 30, 30);
+      }
+      if (this.classList.contains("todo-count") && this.closest('.todo-section[data-list-id="second"]')) {
+        const focused = this.closest(".todo-section")?.classList.contains("is-group-focused");
+        return focused ? rect(220, 54, 40, 30) : rect(250, 246, 40, 30);
       }
       if (this.classList.contains("todo-heading-actions") && this.closest('.todo-section[data-list-id="second"]')) {
         const focused = this.closest(".todo-section")?.classList.contains("is-group-focused");
-        return focused ? rect(240, 54, 142, 30) : rect(240, 246, 142, 30);
+        return focused ? rect(220, 54, 160, 30) : rect(250, 246, 130, 30);
       }
       return origGetRect.call(this);
     });
@@ -5970,17 +6005,23 @@ describe("完成提醒共用两秒倒计时", () => {
       expect(second.find('.todo-collapse-button:not([aria-hidden="true"])').exists()).toBe(false);
       expect(second.get(".todo-heading").attributes("draggable")).toBe("false");
       expect(second.find('[data-testid="todo-list-exit-focus"]').exists()).toBe(true);
+      expect(second.findAll(".todo-heading-actions > button").map(button => button.element)).toEqual([
+        second.get(".todo-heading-focus-button").element, second.get(".todo-heading-add-button").element,
+        second.get(".desk-paste-button").element, second.get(".todo-section-menu-button").element,
+      ]);
 
       const enterCard = animateCalls.find((c) => c.el.classList.contains("todo-section"));
       const enterBackdrop = animateCalls.find((c) => c.el.classList.contains("todo-content-scroll"));
       const enterTitle = animateCalls.find((c) => c.el.tagName === "H3");
       const enterChevron = animateCalls.find((c) => c.el.classList.contains("todo-collapse-button"));
       const enterAddBtn = animateCalls.find((c) => c.el.classList.contains("todo-heading-add-button"));
+      const enterCount = animateCalls.find((c) => c.el.classList.contains("todo-count"));
       const enterExitBtn = animateCalls.find((c) => c.el.classList.contains("todo-heading-focus-button"));
       expect(enterBackdrop?.el.dataset.focusMorphOverlay).toBe("backdrop");
       expect(enterCard?.options).toEqual({ duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
       expect(enterTitle?.keyframes).toEqual([{ transform: "translateX(28px)" }, { transform: "translateX(0px)" }]);
-      expect(enterAddBtn?.keyframes).toEqual([{ transform: "translateX(30px)" }, { transform: "translateX(0px)" }]);
+      expect(enterAddBtn).toBeUndefined();
+      expect(enterCount?.keyframes).toEqual([{ transform: "translateX(30px)" }, { transform: "translateX(0px)" }]);
       expect(enterExitBtn?.keyframes).toEqual([{ opacity: 0, transform: "scale(0.82)" }, { opacity: 1, transform: "scale(1)" }]);
       enterCard?.onfinish?.();
       await nextTick();
@@ -5998,13 +6039,15 @@ describe("完成提醒共用两秒倒计时", () => {
       const exitTitle = animateCalls.find((c) => c.el.tagName === "H3");
       const exitChevron = animateCalls.find((c) => c.el.classList.contains("todo-collapse-button"));
       const exitAddBtn = animateCalls.find((c) => c.el.classList.contains("todo-heading-add-button"));
+      const exitCount = animateCalls.find((c) => c.el.classList.contains("todo-count"));
       const exitFocusBtn = animateCalls.find((c) => c.el.classList.contains("todo-heading-focus-button"));
       expect(exitCard?.el.dataset.focusMorphOverlay).toBe("focus");
       expect(exitCard?.keyframes).toEqual([...enterCard!.keyframes].reverse());
       expect(exitStage?.keyframes).toEqual([...enterBackdrop!.keyframes].reverse());
       expect(exitTitle?.keyframes).toEqual([...enterTitle!.keyframes].reverse());
       expect(exitChevron?.keyframes).toEqual([...enterChevron!.keyframes].reverse());
-      expect(exitAddBtn?.keyframes).toEqual([...enterAddBtn!.keyframes].reverse());
+      expect(exitAddBtn).toBeUndefined();
+      expect(exitCount?.keyframes).toEqual([...enterCount!.keyframes].reverse());
       expect(exitFocusBtn?.keyframes).toEqual([...enterExitBtn!.keyframes].reverse());
       exitCard?.onfinish?.();
       await nextTick();

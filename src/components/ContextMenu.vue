@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { NDropdown } from "naive-ui";
 import type { DropdownOption } from "naive-ui";
 import { createMenuAim, menuAimProps } from "../utils/menuAim";
+import { isImeComposing } from "../utils/ime";
 import {
   clampMenuPositionToViewport,
   CONTEXT_MENU_Z_INDEX,
@@ -16,7 +17,13 @@ const props = defineProps<{ x: number; y: number; options: DropdownOption[]; pol
 const emit = defineEmits<{ select: [key: string]; clickoutside: [event?: Event]; mouseenter: []; mouseleave: [] }>();
 const aim = createMenuAim();
 const { menuProps, nodeProps } = menuAimProps(aim);
-const hoverMenuProps = () => ({ ...menuProps(), onMouseenter: () => emit("mouseenter"), onMouseleave: () => emit("mouseleave") }) as unknown as Record<string, string>;
+const hoverMenuProps = () => ({ ...menuProps(), role: "menu", onMouseenter: () => emit("mouseenter"), onMouseleave: () => emit("mouseleave") }) as unknown as Record<string, string>;
+const itemProps = (option: DropdownOption) => ({
+  ...nodeProps(),
+  role: "menuitem",
+  "aria-disabled": option.disabled ? "true" as const : undefined,
+  "aria-haspopup": option.children?.length ? "menu" as const : undefined,
+});
 const organizedOptions = computed(() => organizeContextMenu(props.options));
 
 function getInitialExternalPosition(): { x: number; y: number } {
@@ -145,11 +152,22 @@ function teardownExternalListeners(): void {
   externalCleanup = undefined;
 }
 
-function setupExternalListeners(): void {
+function setupMenuListeners(): void {
   teardownExternalListeners();
   const container = getExternalContainer();
-  if (!container) return;
-  const targetDoc = container.ownerDocument;
+  const targetDoc = container?.ownerDocument ?? document;
+  // Dismiss only the menu, leaving the editor and any fullscreen group in place.
+  const handleKeyDown = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape" || event.defaultPrevented || isImeComposing(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    emit("clickoutside", event);
+  };
+  targetDoc.addEventListener("keydown", handleKeyDown, true);
+  if (!container) {
+    externalCleanup = () => targetDoc.removeEventListener("keydown", handleKeyDown, true);
+    return;
+  }
   const targetWin = targetDoc.defaultView;
 
   const handlePointerDown = (event: Event): void => {
@@ -158,10 +176,6 @@ function setupExternalListeners(): void {
       if (rawTarget.closest(".n-dropdown-menu, .v-binder-follower-content, .selection-toolbar")) return;
     }
     emit("clickoutside", event);
-  };
-
-  const handleKeyDown = (event: KeyboardEvent): void => {
-    if (event.key === "Escape") emit("clickoutside", event);
   };
 
   const handleWindowBlur = (event: Event): void => {
@@ -174,7 +188,6 @@ function setupExternalListeners(): void {
 
   targetDoc.addEventListener("pointerdown", handlePointerDown, true);
   targetDoc.addEventListener("mousedown", handlePointerDown, true);
-  targetDoc.addEventListener("keydown", handleKeyDown, true);
   targetWin?.addEventListener("blur", handleWindowBlur);
   targetWin?.addEventListener("resize", handleWindowResize);
 
@@ -205,11 +218,11 @@ function setupExternalListeners(): void {
 watch(
   () => [props.x, props.y, props.options, props.to] as const,
   ([nextX, nextY], prev) => {
+    if (prev[3] !== props.to) setupMenuListeners();
     if (!getExternalContainer()) {
       resolvedX.value = nextX;
       resolvedY.value = nextY;
     } else {
-      if (!prev || prev[3] !== props.to) setupExternalListeners();
       scheduleExternalClamp();
     }
   },
@@ -217,7 +230,7 @@ watch(
 
 onMounted(() => {
   aim.start();
-  setupExternalListeners();
+  setupMenuListeners();
   scheduleExternalClamp();
 });
 
@@ -231,7 +244,7 @@ onBeforeUnmount(() => {
   <NDropdown placement="bottom-start" trigger="manual" :show="true" :to="props.to"
     :x="resolvedX" :y="resolvedY" :z-index="CONTEXT_MENU_Z_INDEX" :options="organizedOptions"
     :render-label="polishLabels ? renderPolishMenuLabel : undefined"
-    :menu-props="hoverMenuProps" :node-props="nodeProps"
+    :menu-props="hoverMenuProps" :node-props="itemProps"
     @select="(key: string) => emit('select', key)" @clickoutside="(event?: Event) => emit('clickoutside', event)">
     <span class="dropdown-anchor" :style="{ left: `${resolvedX}px`, top: `${resolvedY}px` }" aria-hidden="true" />
   </NDropdown>

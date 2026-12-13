@@ -568,10 +568,13 @@ describe("ImagePanel", () => {
     expect(actions.element.children[0]).toBe(menuButton.element);
     expect(menuButton.attributes("aria-label")).toBe("贴图菜单");
     expect(menuButton.attributes("title")).toBe("贴图菜单");
+    expect(menuButton.attributes("aria-haspopup")).toBe("menu");
+    expect(menuButton.attributes("aria-expanded")).toBe("false");
     expect(menuButton.classes()).toContain("icon-button");
     expect(menuButton.find(".n-icon").exists()).toBe(true);
 
     await menuButton.trigger("click");
+    expect(menuButton.attributes("aria-expanded")).toBe("true");
     expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual([
       "新建分组",
       "粘贴图片",
@@ -613,7 +616,63 @@ describe("ImagePanel", () => {
     wrapper.unmount();
   });
 
-  it("tucks local upload into context menu and supports group menus without inline card action buttons", async () => {
+  it("chooses multiple local images in order for the requested group and leaves cancellation untouched", async () => {
+    const inputs: HTMLInputElement[] = [];
+    vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(function (this: HTMLInputElement) { inputs.push(this); });
+    const wrapper = mountImagePanel([{ id: "a", groupId: "g2", src: "data:image/png;base64,a", createdAt: 1 }], {
+      groups: [{ id: "g1", title: "参考图" }, { id: "g2", title: "截图", collapsed: true }],
+    });
+    try {
+      const add = wrapper.findAll(".image-group-add-button");
+      expect(add).toHaveLength(2);
+      expect(add[1].attributes("aria-label")).toBe("选择本地图片");
+      expect(add[1].attributes("title")).toBe("选择本地图片");
+      const heading = wrapper.findAll(".image-group-heading")[1];
+      expect(heading.findAll("button.icon-button").map(button => button.classes()[0])).toEqual([
+        "image-group-add-button", "image-group-paste-button", "image-group-menu-button",
+      ]);
+      await add[1].trigger("click");
+      await add[1].trigger("dblclick");
+      expect(inputs).toHaveLength(1);
+      expect(inputs[0]).toMatchObject({ type: "file", accept: "image/*", multiple: true });
+      inputs[0].dispatchEvent(new Event("cancel"));
+      expect(wrapper.emitted("dropFiles")).toBeUndefined();
+      expect(wrapper.emitted("toggleGroupCollapsed")).toBeUndefined();
+      expect(wrapper.emitted("paste")).toBeUndefined();
+      expect(wrapper.emitted("guide")).toBeUndefined();
+      await add[1].trigger("click");
+      const files = [new File(["z"], "z.png"), new File(["a"], "a.jpg")];
+      Object.defineProperty(inputs[1], "files", { value: files });
+      inputs[1].dispatchEvent(new Event("change"));
+      expect(wrapper.emitted("dropFiles")).toEqual([[files, add[1].element, undefined, "g2"]]);
+      await wrapper.setProps({ language: "en" });
+      expect(add[0].attributes("aria-label")).toBe("Choose local image");
+    } finally { wrapper.unmount(); }
+  });
+
+  it("tracks only the open group menu and keeps local file selection before paste", async () => {
+    const wrapper = mountImagePanel([{ id: "a", groupId: "g1", src: "data:image/png;base64,a", createdAt: 1 }], {
+      groups: [{ id: "g1", title: "参考图" }, { id: "g2", title: "截图" }],
+    });
+    try {
+      const [a, b] = wrapper.findAll(".image-group-menu-button");
+      expect(a.attributes("aria-haspopup")).toBe("menu");
+      expect(a.attributes("aria-expanded")).toBe("false");
+      await b.trigger("click");
+      expect(b.attributes("aria-expanded")).toBe("true");
+      expect(a.attributes("aria-expanded")).toBe("false");
+      expect(wrapper.get(".image-menu-button").attributes("aria-expanded")).toBe("false");
+      expect(wrapper.findAll(".dropdown-option").slice(0, 2).map(option => option.text())).toEqual(["选择本地图片", "粘贴图片"]);
+      await b.trigger("click");
+      expect(b.attributes("aria-expanded")).toBe("false");
+      await wrapper.get(".image-group-heading").trigger("contextmenu");
+      expect(a.attributes("aria-expanded")).toBe("true");
+      await wrapper.get(".image-card").trigger("contextmenu");
+      expect(a.attributes("aria-expanded")).toBe("false");
+    } finally { wrapper.unmount(); }
+  });
+
+  it("keeps the panel upload menu without adding inline image card actions", async () => {
     const wrapper = mountImagePanel([
       { id: "a", src: "data:image/png;base64,a", createdAt: 1 },
       { id: "b", src: "data:image/png;base64,b", createdAt: 2 },
@@ -1235,6 +1294,9 @@ describe("image groups interactions", () => {
     expect(groups[1].find(".image-group-collapse-button").exists()).toBe(false);
     expect(groups[1].get(".image-group-heading").attributes("draggable")).toBe("false");
     expect(groups[1].find('[data-testid="image-group-exit-focus"]').exists()).toBe(true);
+    expect(groups[1].findAll(".image-group-heading button").map(button => button.classes()[0])).toEqual([
+      "image-group-focus-button", "image-group-add-button", "image-group-paste-button", "image-group-menu-button",
+    ]);
 
     // Escape exits fullscreen when no image preview is open.
     await wrapper.setProps({ activePreviewId: "b" });

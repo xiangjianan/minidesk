@@ -49,7 +49,7 @@ import { buildVisibleQuickButtonGroups, filterVisibleQuickButtonGroups, groupQui
 import { findQuickAppPresetByScheme, getQuickAppPresetHint, getQuickAppPresetTitle, getQuickShortcutName, QUICK_APP_PRESETS } from "../state/quickApps";
 import { findQuickApiTemplate, QUICK_API_TEMPLATES } from "../state/quickApiTemplates";
 import { globalSearchNormalized, globalSearchQuery } from "../state/globalSearch";
-import { createExclusiveContextMenu } from "../utils/contextMenu";
+import { createExclusiveContextMenu, headingMenuPosition } from "../utils/contextMenu";
 import type { PolishKind, PolishResult, PolishStyle } from "../sync/polishClient";
 import { quickSmartPasteMessages, runQuickSmartPaste } from "../utils/smartPaste";
 import type { SmartPastePhase } from "../utils/smartPaste";
@@ -138,6 +138,12 @@ const form = reactive<{ title: string; value: string; tagTitle: string; tagId: s
   apiBody: "",
 });
 const menu = ref<{ x: number; y: number; id?: string; anchor?: HTMLElement; tagTitle?: string; tagId?: string } | null>(null);
+const openTagMenuId = computed(() => {
+  const current = menu.value;
+  if (!current || current.id || current.anchor?.ownerDocument !== document) return null;
+  // The untagged group shares the area menu, but has its own trigger.
+  return current.tagId ?? current.anchor.closest<HTMLElement>(".quick-tag-group")?.dataset.tagId ?? null;
+});
 const smartPastePending = ref(false);
 // 卸载守卫：清空数据 bump boardEpoch 整树 remount 后旧实例 props 已冻结，引用比较不再变化，
 // 必须单独拦截（与 TodoPanel 的 landingLists 守卫同口径）。
@@ -636,7 +642,7 @@ function openTagMenu(event: MouseEvent, tagId: string, fromToolbar = false): voi
   event.preventDefault();
   event.stopPropagation();
   exclusiveMenu.notifyOpen(event, { replacingExistingMenu: Boolean(menu.value) });
-  menu.value = { x: event.clientX, y: event.clientY, anchor: event.currentTarget as HTMLElement, tagId, tagTitle: props.tags.find((tag) => tag.id === tagId)?.title };
+  menu.value = { ...headingMenuPosition(event), anchor: event.currentTarget as HTMLElement, tagId, tagTitle: props.tags.find((tag) => tag.id === tagId)?.title };
 }
 
 function openHeaderMenu(event: MouseEvent): void {
@@ -649,7 +655,7 @@ function openHeaderMenu(event: MouseEvent): void {
   event.preventDefault();
   event.stopPropagation();
   exclusiveMenu.notifyOpen(event, { replacingExistingMenu: Boolean(menu.value) });
-  menu.value = { x: event.clientX, y: event.clientY, anchor: event.currentTarget as HTMLElement };
+  menu.value = { ...headingMenuPosition(event), anchor: event.currentTarget as HTMLElement };
 }
 
 
@@ -1108,6 +1114,8 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
         <button
           type="button"
           class="quick-menu-button icon-button"
+          aria-haspopup="menu"
+          :aria-expanded="Boolean(menu && !menu.id && !menu.tagId && !openTagMenuId)"
           :aria-label="uiText.quick.menu"
           :title="uiText.quick.menu"
           @click="openHeaderMenu"
@@ -1188,21 +1196,9 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
               @keydown.esc.prevent="cancelInlineTagRename"
               @blur="commitInlineTagRename"
             />
-            <span v-else class="quick-tag-title">{{ group.title }}</span>
+            <span v-else class="quick-tag-title" :title="group.title">{{ group.title }}</span>
 
             <span v-if="editingTagId !== group.id" class="quick-tag-count">{{ group.buttons.length }}</span>
-            <button
-              v-if="group.title && editingTagId !== group.id"
-              type="button"
-              class="quick-tag-add-button"
-              :aria-label="uiText.quick.addInTag"
-              :title="uiText.common.create"
-              @mousedown.prevent
-              @click.stop="openAdd($event.currentTarget as HTMLElement, isRealTagGroup(group.id) ? group.title : '', group.id)"
-              @dblclick.stop
-            >
-              <NIcon :component="AddOutline" />
-            </button>
             <button
               v-if="isGroupFocused(group.id) && group.title && editingTagId !== group.id && group.id !== QUICK_BUTTON_EMPTY_GROUP_ID"
               type="button"
@@ -1215,6 +1211,18 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
               @dblclick.stop
             >
               <NIcon :component="Minimize2" />
+            </button>
+            <button
+              v-if="group.title && editingTagId !== group.id"
+              type="button"
+              class="quick-tag-add-button"
+              :aria-label="uiText.quick.addInTag"
+              :title="uiText.quick.addInTag"
+              @mousedown.prevent
+              @click.stop="openAdd($event.currentTarget as HTMLElement, isRealTagGroup(group.id) ? group.title : '', group.id)"
+              @dblclick.stop
+            >
+              <NIcon :component="AddOutline" />
             </button>
             <button
               v-if="group.title && editingTagId !== group.id"
@@ -1233,6 +1241,8 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
               type="button"
               class="quick-tag-menu-button icon-button"
               :aria-label="uiText.quick.menu"
+              aria-haspopup="menu"
+              :aria-expanded="openTagMenuId === group.id"
               :title="uiText.quick.menu"
               @mousedown.prevent
               @click.stop="isRealTagGroup(group.id) ? openTagMenu($event, group.id, true) : openHeaderMenu($event)"

@@ -75,7 +75,7 @@ import { TODO_DENSITY_THRESHOLD, countOverdueTodos, formatOverdueBadgeCount, get
 import { clampCaret } from "../utils/caret";
 import { splitDroppedTodoText } from "../utils/textEditor";
 import { copySelection, copyTextToClipboard, getSelectionRange, probeClipboardForTextPaste } from "../utils/clipboard";
-import { createExclusiveContextMenu } from "../utils/contextMenu";
+import { createExclusiveContextMenu, headingMenuPosition } from "../utils/contextMenu";
 import { renderIcon, CopyActionIcon as CopyOutline, PasteActionIcon as ClipboardOutline } from "../utils/dropdownIcons";
 import { buildCardColorMenuOption, parseCardColorMenuKey } from "../utils/cardColorMenu";
 import { isImeComposing } from "../utils/ime";
@@ -159,6 +159,10 @@ const menu = ref<{
   fromToolbar?: boolean;
   pasteAtCaret?: boolean;
 } | null>(null);
+const openListMenuId = computed(() => {
+  const current = menu.value;
+  return current?.sectionActions && current.anchor?.ownerDocument === document ? current.period : null;
+});
 const dragged = ref<DraggedTodo | null>(null);
 const todoDragScroll = createDragAutoScroll({ wheelPauseMs: 240 });
 const draggedListId = ref<TodoListId | null>(null);
@@ -1404,7 +1408,7 @@ function openPanelMenu(event: MouseEvent, fromToolbar = false): void {
   exclusiveMenu.notifyOpen(event, { replacingExistingMenu: Boolean(menu.value) });
   // `period` only satisfies the menu shape — with no id/sectionActions the
   // rendered options are list-agnostic (new list / column limit / Tips).
-  menu.value = { x: event.clientX, y: event.clientY, period, anchor: event.currentTarget as HTMLElement, fromToolbar };
+  menu.value = { ...headingMenuPosition(event), period, anchor: event.currentTarget as HTMLElement, fromToolbar };
 }
 
 function openSectionActions(event: MouseEvent, period: TodoListId): void {
@@ -1419,8 +1423,7 @@ function openSectionActions(event: MouseEvent, period: TodoListId): void {
   selectedMenuTodoKey.value = null;
   exclusiveMenu.notifyOpen(event, { replacingExistingMenu: Boolean(menu.value) });
   menu.value = {
-    x: event.clientX,
-    y: event.clientY,
+    ...headingMenuPosition(event),
     period,
     anchor: event.currentTarget as HTMLElement,
     sectionActions: true,
@@ -2385,7 +2388,9 @@ onUnmounted(() => focusRegionAnimation?.cancel());
     <div class="panel-header desk-zone-heading">
       <h2 id="todo-title"><NIcon :component="CheckboxOutline" /><span>{{ uiText.desk.reminders }}</span></h2>
       <div class="header-actions">
-        <button type="button" class="icon-button" data-testid="todo-area-menu" :aria-label="uiText.todo.menu" :title="uiText.todo.menu"
+        <button type="button" class="icon-button" data-testid="todo-area-menu"
+          aria-haspopup="menu" :aria-expanded="Boolean(menu && !menu.id && !menu.sectionActions)"
+          :aria-label="uiText.todo.menu" :title="uiText.todo.menu"
           @click.stop="openPanelMenu($event, true)"><NIcon :component="Ellipsis" /></button>
       </div>
     </div>
@@ -2560,7 +2565,7 @@ onUnmounted(() => focusRegionAnimation?.cancel());
             <NIcon :component="ChevronDownOutline" />
           </button>
           <span v-if="list.backgroundColor" class="group-color-dot todo-color-dot" aria-hidden="true" />
-          <h3>
+          <h3 :title="list.title">
             <EditableTitle
               :id="list.id"
               :max-length="TITLE_MAX_LENGTH"
@@ -2576,9 +2581,6 @@ onUnmounted(() => focusRegionAnimation?.cancel());
 
           <div class="todo-heading-actions">
             <span class="todo-count">{{ periodStats[list.id] }}</span>
-            <button type="button" class="icon-button todo-heading-add-button" :aria-label="uiText.desk.addReminder" :title="uiText.common.create"
-              @mousedown.prevent
-              @click.stop="handleHeadingAddClick(list)"><NIcon :component="AddOutline" /></button>
             <button
               v-if="isListFullscreen(list.id)"
               type="button"
@@ -2591,6 +2593,9 @@ onUnmounted(() => focusRegionAnimation?.cancel());
             >
               <NIcon :component="Minimize2" />
             </button>
+            <button type="button" class="icon-button todo-heading-add-button" :aria-label="uiText.desk.addReminder" :title="uiText.desk.addReminder"
+              @mousedown.prevent
+              @click.stop="handleHeadingAddClick(list)"><NIcon :component="AddOutline" /></button>
             <button type="button" class="icon-button desk-paste-button"
               :aria-label="uiText.common.paste" :title="uiText.common.paste"
               @mousedown.prevent
@@ -2599,6 +2604,8 @@ onUnmounted(() => focusRegionAnimation?.cancel());
               type="button"
               class="todo-section-menu-button icon-button"
               :aria-label="uiText.todo.menu"
+              aria-haspopup="menu"
+              :aria-expanded="openListMenuId === list.id"
               :title="uiText.todo.menu"
               @mousedown.prevent
               @click="openSectionActions($event, list.id)"

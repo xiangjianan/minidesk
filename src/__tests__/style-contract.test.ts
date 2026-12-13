@@ -793,12 +793,16 @@ describe("workbench style contract", () => {
     expect(styles).toContain("var(--drop-tint, var(--line-focus)) 12%");
   });
 
-  it("matches notebook card header action buttons to quick-action and reminder group header buttons", () => {
+  it("sizes actions by group width and keeps More available even when shortcuts fade out", () => {
     const desk = readFileSync(resolve(__dirname, "../desk.css"), "utf8");
 
     expectSelectorBody(desk, ".workbench-shell .space-card-actions", "gap: 0");
-    expectSelectorBody(desk, ".workbench-shell .space-card-action-btn", "width: 30px");
-    expectSelectorBody(desk, ".workbench-shell .space-card-action-btn", "height: 30px");
+    expectSelectorBody(desk, ".workbench-shell .space-card-action-btn", "width: var(--group-action-size, 30px)");
+    expectSelectorBody(desk, ".workbench-shell .space-card-action-btn", "height: var(--group-action-size, 30px)");
+    expect(desk).toContain("container: group-heading / inline-size");
+    expect(desk).toContain(".space-card-pip-button:not(.is-pip-active) { display: none; }");
+    expect(desk).toMatch(/:not\(\[aria-haspopup\], \[aria-expanded\]\)\s*\{[^}]*opacity: var\(--group-action-opacity, 1\)/);
+    expectSelectorBody(desk, ".workbench-shell .todo-heading .editable-title", "text-overflow: ellipsis");
     expectSelectorBody(desk, ".workbench-shell .space-card-action-btn", "border-radius: 8px");
     expectSelectorBody(desk, ".workbench-shell .space-card-action-btn:hover", "background: var(--desk-row-hover)");
     expectSelectorBody(desk, ".workbench-shell .space-card-action-btn:hover", "color: var(--primary)");

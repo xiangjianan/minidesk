@@ -40,7 +40,7 @@ import type { ImageGroupSection } from "../state/imageGroups";
 import { getBlankImageContextMenuItems, getImageItemContextMenuItems } from "../state/imageContextMenu";
 import type { ImageContextMenuKey } from "../state/imageContextMenu";
 import { getIconHeadingText, getUiText } from "../state/i18n";
-import { createExclusiveContextMenu } from "../utils/contextMenu";
+import { createExclusiveContextMenu, headingMenuPosition } from "../utils/contextMenu";
 import { binaryStringToBytes } from "../utils/base64";
 import { createDragAutoScroll } from "../utils/dragScroll";
 import { renderIcon, CopyActionIcon as CopyOutline, PasteActionIcon as ClipboardOutline } from "../utils/dropdownIcons";
@@ -120,6 +120,7 @@ interface ImageDragPreview {
 }
 
 const menu = ref<{ x: number; y: number; id?: string; groupId?: string; anchor?: HTMLElement } | null>(null);
+const openGroupMenuId = computed(() => menu.value?.id ? undefined : menu.value?.groupId);
 const draggingId = ref<string | null>(null);
 const draggingGroupId = ref<string | null>(null);
 const dragHoverGroupId = ref<string | null>(null);
@@ -244,7 +245,7 @@ const groupFocusMorph = createGroupFocusMorph({
   dotSelector: ".image-group-color-dot",
   chevronSelector: ".image-group-collapse-button",
   exitFocusSelector: ".image-group-focus-button",
-  actionsSelectors: [".image-group-count", ".image-group-paste-button", ".image-group-menu-button"],
+  actionsSelectors: [".image-group-count", ".image-group-add-button", ".image-group-paste-button", ".image-group-menu-button"],
 });
 
 function isGroupFocused(groupId: string): boolean {
@@ -384,8 +385,8 @@ const menuOptions = computed<DropdownOption[]>(() => {
         key: isFocusedTarget ? "exit-focus-group" : "focus-group",
         icon: renderIcon(isFocusedTarget ? Minimize2 : Maximize2),
       },
-      { label: uiText.value.images.pasteImage, key: "paste", icon: renderIcon(ClipboardOutline) },
       { label: uiText.value.images.uploadImage, key: "upload", icon: renderIcon(ImagePlus) },
+      { label: uiText.value.images.pasteImage, key: "paste", icon: renderIcon(ClipboardOutline) },
       ...(moveGroupMenuChildren.value.length > 0
         ? [{
             label: uiText.value.common.moveToWorkspace,
@@ -459,13 +460,7 @@ function openHeaderMenu(event: MouseEvent): void {
   event.preventDefault();
   event.stopPropagation();
   exclusiveMenu.notifyOpen(event, { replacingExistingMenu: Boolean(menu.value) });
-  const anchor = event.currentTarget as HTMLElement;
-  const rect = anchor.getBoundingClientRect();
-  menu.value = {
-    x: event.type === "click" ? rect.left : event.clientX,
-    y: event.type === "click" ? rect.bottom : event.clientY,
-    anchor,
-  };
+  menu.value = { ...headingMenuPosition(event), anchor: event.currentTarget as HTMLElement };
 }
 
 function openAreaMenu(event: MouseEvent): void {
@@ -492,14 +487,7 @@ function openGroupMenu(event: MouseEvent, groupId: string, fromToolbar = false):
   event.preventDefault();
   event.stopPropagation();
   exclusiveMenu.notifyOpen(event, { replacingExistingMenu: Boolean(menu.value) });
-  const anchor = event.currentTarget as HTMLElement;
-  const rect = anchor.getBoundingClientRect();
-  menu.value = {
-    x: fromToolbar ? rect.left : event.clientX,
-    y: fromToolbar ? rect.bottom : event.clientY,
-    groupId,
-    anchor,
-  };
+  menu.value = { ...headingMenuPosition(event), groupId, anchor: event.currentTarget as HTMLElement };
 }
 
 function closeMenu(): void {
@@ -1281,6 +1269,8 @@ function handleImageDragWheel(event: WheelEvent): void {
           ref="menuButtonRef"
           class="image-menu-button icon-button"
           type="button"
+          aria-haspopup="menu"
+          :aria-expanded="Boolean(menu && !menu.id && !menu.groupId)"
           :aria-label="uiText.images.menu"
           :title="uiText.images.menu"
           @click="openHeaderMenu"
@@ -1310,7 +1300,7 @@ function handleImageDragWheel(event: WheelEvent): void {
             'is-collapsed': group.collapsed && !isGroupFocused(group.id),
             'is-empty': group.images.length === 0,
             'drag-hover': dragHoverGroupId === group.id,
-            'is-menu-selected': Boolean(menu && menu.groupId === group.id && !menu.id),
+            'is-menu-selected': openGroupMenuId === group.id,
             'is-group-focused': isGroupFocused(group.id),
           }"
           :style="group.backgroundColor ? { '--image-group-color': group.backgroundColor } : undefined"
@@ -1366,6 +1356,17 @@ function handleImageDragWheel(event: WheelEvent): void {
             </button>
             <button
               type="button"
+              class="image-group-add-button icon-button"
+              :aria-label="uiText.images.uploadImage"
+              :title="uiText.images.uploadImage"
+              @mousedown.prevent
+              @click.stop="openLocalFilePicker(group.id, $event.currentTarget as HTMLElement)"
+              @dblclick.stop
+            >
+              <NIcon :component="AddOutline" />
+            </button>
+            <button
+              type="button"
               class="image-group-paste-button icon-button desk-paste-button"
               :aria-label="uiText.images.pasteImage"
               :title="uiText.images.pasteImage"
@@ -1378,6 +1379,8 @@ function handleImageDragWheel(event: WheelEvent): void {
             <button
               type="button"
               class="image-group-menu-button icon-button"
+              aria-haspopup="menu"
+              :aria-expanded="openGroupMenuId === group.id"
               :aria-label="uiText.images.menu"
               :title="uiText.images.menu"
               @mousedown.prevent
