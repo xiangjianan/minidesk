@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRemovalMotion } from "../composables/useRemovalMotion";
 import { beginDragDelete } from "../utils/dragDelete";
 import { NotesAreaIcon as DocumentTextOutline } from "../utils/areaIcons";
 import SmartPasteIcon from "./SmartPasteIcon.vue";
@@ -410,6 +411,8 @@ const menuInPip = computed(() => Boolean(pipMountTarget.value?.contains(menu.val
 function isCardMenuOpen(id: string, inPip = false): boolean {
   return Boolean(menu.value?.cardMenu && menu.value.spaceId === id && menuInPip.value === inPip);
 }
+
+useRemovalMotion(panelRef, () => props.spaces.length, ".space-card-column > .space-card");
 
 const canDeleteSpaces = computed(() => props.spaces.length > 1);
 

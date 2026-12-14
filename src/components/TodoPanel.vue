@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRemovalMotion } from "../composables/useRemovalMotion";
 import { useGroupPip } from "../composables/useGroupPip";
 import { beginDragDelete } from "../utils/dragDelete";
 import { RemindersAreaIcon as CheckboxOutline } from "../utils/areaIcons";
@@ -310,6 +311,8 @@ const effectiveTodoLists = computed(() => {
     title: getDisplayTodoListTitle(list, props.language),
   }));
 });
+const removingLists = useRemovalMotion(panelRef, () => effectiveTodoLists.value.length, ".todo-column > .todo-section");
+
 const allListsCollapsed = computed(() =>
   effectiveTodoLists.value.length > 0 && effectiveTodoLists.value.every((list) => Boolean(list.collapsed)),
 );
@@ -358,7 +361,7 @@ const listReorderAnimations = new Map<TodoListId, Animation>();
 watch(
   () => effectiveTodoLists.value.map((list) => `${list.id}:${list.column ?? 0}:${isCompletedVisible(list.id)}`).join("|"),
   (next, previous) => {
-    if (panelRef.value?.classList.contains("is-sort-committing")) {
+    if (removingLists() || panelRef.value?.classList.contains("is-sort-committing")) {
       listPositionsBeforeReorder = null;
       return;
     }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRemovalMotion } from "../composables/useRemovalMotion";
 import { beginDragDelete, cancelDragDelete, finishDragDelete, updateDragDelete } from "../utils/dragDelete";
 import { ImagesAreaIcon as ImageOutline } from "../utils/areaIcons";
 import ContextMenu from "./ContextMenu.vue";
@@ -143,6 +144,8 @@ const isPreviewCloseMenuItem = computed(() => Boolean(menu.value?.id && props.ac
 const groupedImages = computed<ImageGroupSection[]>(() =>
   buildImageGroupSections(props.images, props.groups, uiText.value.images.defaultGroup),
 );
+
+const removingRows = useRemovalMotion(panelRef, () => props.images.length + groupedImages.value.length, ".image-groups > .image-group, .image-list > .image-card");
 
 const effectiveGroups = computed<ImageGroup[]>(() =>
   groupedImages.value.map((group) => ({
@@ -1200,7 +1203,11 @@ function handleImagePointerCancel(event: PointerEvent): void {
 }
 
 function positionLeavingImage(element: Element): void {
-  if (element instanceof HTMLElement) element.style.top = `${element.offsetTop}px`;
+  if (!(element instanceof HTMLElement)) return;
+  const { offsetTop, offsetLeft, offsetWidth } = element;
+  Object.assign(element.style, {
+    position: "absolute", top: `${offsetTop}px`, left: `${offsetLeft}px`, width: `${offsetWidth}px`,
+  });
 }
 
 function handleImageCardClick(event: MouseEvent, id: string): void {
@@ -1290,7 +1297,7 @@ function handleImageDragWheel(event: WheelEvent): void {
       @drop.prevent.stop="handleImageListDrop"
       @contextmenu.prevent.stop="openAreaMenu($event)"
     >
-      <TransitionGroup :name="groupFocusMorph.isMorphing.value ? undefined : 'image-group'" tag="div" class="image-groups" @dragover.prevent @drop.stop.prevent="handleGroupsContainerDrop">
+      <TransitionGroup :name="groupFocusMorph.isMorphing.value ? undefined : 'image-group'" tag="div" class="image-groups" :move-class="removingRows() ? 'removal-move' : undefined" @dragover.prevent @drop.stop.prevent="handleGroupsContainerDrop">
         <section
           v-for="group in groupedImages"
           :key="group.id"
@@ -1408,7 +1415,7 @@ function handleImageDragWheel(event: WheelEvent): void {
                 <NIcon :component="ImagePlus" />
                 <span class="image-empty-hint-label">{{ uiText.images.emptyAction }}</span>
               </button>
-              <TransitionGroup :name="groupFocusMorph.isMorphing.value ? undefined : 'image-reorder'" tag="div" class="image-list" @before-leave="positionLeavingImage">
+              <TransitionGroup :name="groupFocusMorph.isMorphing.value ? undefined : 'image-reorder'" tag="div" class="image-list" :move-class="removingRows() ? 'removal-move' : undefined" @before-leave="positionLeavingImage">
                 <div
                   v-for="(image, index) in group.images"
                   :key="image.id"

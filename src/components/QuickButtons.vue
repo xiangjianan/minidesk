@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRemovalMotion } from "../composables/useRemovalMotion";
 import { useGroupPip } from "../composables/useGroupPip";
 import { beginDragDelete } from "../utils/dragDelete";
 import { QuickAreaIcon as FlashOutline } from "../utils/areaIcons";
@@ -279,6 +280,8 @@ watch(groupedButtons, (groups) => {
 const columnCount = 1;
 // Group visible groups into explicit column buckets by their pinned `column`.
 // Array order within a bucket = vertical order; 其他/空态 groups land last.
+const removingRows = useRemovalMotion(panelRef, () => groupedButtons.value.length, ".quick-tag-column > .quick-tag-group");
+
 const groupsByColumn = computed<QuickButtonGroup[][]>(() => groupQuickButtonsByColumn(groupedButtons.value, columnCount));
 // Ignore layout-only changes, but include every button field so immutable
 // replacement, edits, usage counts and drop payloads never retain stale data.
@@ -1136,7 +1139,7 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
           v-for="(bucket, columnIndex) in groupsByColumn"
           :key="columnIndex"
           tag="div"
-          class="quick-tag-column"
+          class="quick-tag-column" :move-class="removingRows() ? 'removal-move' : undefined"
           :name="groupFocusMorph.isMorphing.value ? undefined : 'quick-tag-group'"
           @dragover="handleColumnDragOver"
           @drop="handleColumnDrop($event, columnIndex)"
