@@ -1603,11 +1603,6 @@ html[data-theme="dark"] .quick-color-custom-preview {
     opacity: var(--group-action-opacity, 1);
     transition: opacity var(--motion-fast) var(--motion-ease);
   }
-  .workbench-shell .quick-tag-heading:has(.quick-tag-collapse-button.is-collapsed) .quick-tag-count,
-  .workbench-shell .image-group.is-collapsed .image-group-count,
-  .workbench-shell .todo-section.is-collapsed .todo-count {
-    opacity: 1;
-  }
 }
 
 /* Measure the individual heading, since each zone may have several columns.

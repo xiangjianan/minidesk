@@ -447,7 +447,7 @@ const menuOptions = computed<DropdownOption[]>(() => {
   if (menu.value?.sectionActions) {
     const list = getListById(menu.value.period);
     if (!list) return [guideMenuOption.value];
-    const isFocusedTarget = fullscreenListId.value === list.id;
+    const isFocusedTarget = fullscreenListId.value === list.id && pipId.value !== list.id;
     return [
       { label: uiText.value.common.rename, key: "edit-list", icon: renderIcon(CreateOutline) },
       buildCardColorMenuOption(list.backgroundColor, uiText.value),
@@ -724,6 +724,7 @@ function isListFullscreen(listId: TodoListId): boolean {
 
 function enterListFocus(listId: TodoListId): void {
   closeMenu();
+  if (pipId.value === listId) closePip();
   if (fullscreenListId.value === listId) return;
   listFocusMorph.enter(listId, () => {
     fullscreenListId.value = listId;

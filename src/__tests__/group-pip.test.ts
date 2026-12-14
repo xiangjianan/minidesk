@@ -78,6 +78,18 @@ it.each([
     await nextTick();
     expect(wrapper.get(content).element).toBe(original);
     expect(wrapper.find(toggle).exists()).toBe(false);
+
+    await wrapper.get(button).trigger("click");
+    await wrapper.get(toggle).trigger("click");
+    await flushPromises();
+    close.mockClear();
+    pip.document.querySelector<HTMLButtonElement>(".space-pip-head button:last-child")!.click();
+    await nextTick();
+    await wrapper.get(`[data-key="${focus}"]`).trigger("click");
+    await flushPromises();
+    expect(close).toHaveBeenCalledOnce();
+    expect(wrapper.get(`.is-group-focused ${content}`).element).toBe(original);
+    expect(wrapper.find(".space-pip-placeholder").exists()).toBe(false);
   } finally {
     wrapper.unmount();
     frame.remove();

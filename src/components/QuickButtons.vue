@@ -229,6 +229,7 @@ function isGroupFocused(groupId: string): boolean {
 
 function enterGroupFocus(groupId: string): void {
   closeMenu();
+  if (pipId.value === groupId) closePip();
   if (focusedGroupId.value === groupId) return;
   groupFocusMorph.enter(groupId, () => {
     focusedGroupId.value = groupId;
@@ -404,7 +405,7 @@ const menuOptions = computed<DropdownOption[]>(() => {
   if (menu.value?.tagId && !menu.value.id) {
     const tag = props.tags.find(item => item.id === menu.value?.tagId);
     const showHidden = tag?.showHidden ?? props.showHidden;
-    const isFocusedTarget = Boolean(tag && focusedGroupId.value === tag.id);
+    const isFocusedTarget = Boolean(tag && focusedGroupId.value === tag.id && pipId.value !== tag.id);
     return [
       { label: uiText.value.common.rename, key: "edit-tag", icon: renderIcon(CreateOutline) },
       buildCardColorMenuOption(tag?.backgroundColor, uiText.value),
