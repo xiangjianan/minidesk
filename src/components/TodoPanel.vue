@@ -338,6 +338,11 @@ function syncColumnGutters(): void {
     }
   }
 }
+function updateColumnMask(event: Event): void {
+  const column = event.currentTarget as HTMLElement;
+  column.classList.toggle("is-scrolled", column.scrollTop > 0);
+}
+
 function setColumnElement(index: number, element: Element | null): void {
   const previous = columnElements[index];
   if (previous === element) return;
@@ -2506,6 +2511,7 @@ onUnmounted(() => focusRegionAnimation?.cancel());
         :key="columnIndex - 1"
         :ref="(element) => setColumnElement(columnIndex - 1, element as Element | null)"
         class="todo-column"
+        @scroll.passive="updateColumnMask"
         @click.self="handleColumnBlankClick($event, columnIndex - 1)"
         v-show="fullscreenListId ? columnIndex - 1 === fullscreenColumnIndex : columnIndex <= columnCount"
         :class="{ 'is-inactive': fullscreenListId ? columnIndex - 1 !== fullscreenColumnIndex : columnIndex > columnCount }"

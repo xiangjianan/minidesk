@@ -750,7 +750,19 @@ html[data-theme="dark"] .workbench-shell .space-text-panel {
 /* Fit image actions on the shared header row at the default column width. */
 .workbench-zone-assets .panel-header { gap: 4px; flex-wrap: nowrap; }
 .workbench-zone-assets .panel-header h1 { gap: 6px; }
-.workbench-zone-assets .header-actions { gap: 0; }
+/* Match the group inset and its 30/26/24px menu buttons. The group
+   container measures its content box, excluding 8px on each side. */
+.workbench-zone-assets .image-panel > .panel-header { container: image-header / inline-size; }
+.workbench-zone-assets .image-panel > .panel-header .header-actions { gap: 0; padding-inline-end: 8px; }
+@container image-header (max-width: 226px) {
+  .workbench-zone-assets .image-panel > .panel-header .header-actions { padding-inline-end: 6px; }
+}
+@container image-header (max-width: 170px) {
+  .workbench-zone-assets .image-panel > .panel-header .header-actions { padding-inline-end: 5px; }
+}
+@container image-header (max-width: 98px) {
+  .workbench-zone-assets .image-panel > .panel-header .header-actions { padding-inline-end: 0; }
+}
 .workbench-zone-assets .image-panel .header-actions .icon-button {
   flex: 0 0 30px;
   width: 30px;
@@ -1271,6 +1283,8 @@ html[data-theme="dark"] .workbench-shell {
   background-color: var(--desk-surface);
   pointer-events: none;
 }
+/* The sticky mask only needs to cover rows once they scroll behind it. */
+.workbench-shell .todo-focus-region:has(.today-focus-section) + .todo-sections .todo-column:not(.is-scrolled) > .todo-section:first-child > .todo-heading-sticky::before,
 .workbench-shell .todo-heading-sticky.is-drag-preview::before {
   display: none;
 }
