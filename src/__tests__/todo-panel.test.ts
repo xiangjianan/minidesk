@@ -1830,8 +1830,9 @@ describe("TodoPanel", () => {
     } finally { wrapper.unmount(); }
   });
 
-  it("keeps pinned gradients at rest in the final desktop stylesheet and prioritizes overdue red", () => {
+  it("keeps the pinned card neutral and prioritizes overdue red", () => {
     const desk = readFileSync(resolve(__dirname, "../desk.css"), "utf8");
+    expect(desk).not.toContain("focus-background-flow");
     expect(desk).not.toMatch(/\.workbench-shell \.today-focus-item \.today-focus-input\s*\{[^}]*animation: none/s);
     expect(desk).not.toMatch(/\.workbench-shell \.todo-item\.is-starred \.todo-input\s*\{[^}]*background: transparent/s);
     const overdue = desk.match(/\.workbench-shell \.today-focus-item\.deadline-overdue:not\(\.is-done\) \.today-focus-input\s*\{([^}]*)\}/)?.[1];
@@ -1839,10 +1840,14 @@ describe("TodoPanel", () => {
     expect(overdue).toContain("animation: none");
   });
 
-  it("limits the reminder gradient to a short star gesture", () => {
+  it("loops the gradient on focus text and its hover mirror while keeping the normal star gesture brief", () => {
     const styles = readFileSync(resolve(__dirname, "../styles.css"), "utf8");
     expect(styles).toContain(".todo-input[data-just-starred]");
-    expect(styles).toContain(".today-focus-input[data-just-starred]");
+    for (const target of [".today-focus-input", ".todo-marquee-text"]) {
+      const rules = ruleBodies(styles, `.today-focus-item ${target}`).join("\n");
+      expect(rules).toContain("background-clip: text");
+      expect(rules).toContain("animation: starred-text-flow 4.8s linear infinite");
+    }
     expect(styles).toContain("animation: starred-text-flow 2s linear, starred-text-fade 2s ease-in-out;");
     expect(styles).toContain("20%, 70% { color: transparent; }");
     expect(styles).not.toContain(".todo-item.is-starred .todo-input,");

@@ -233,6 +233,43 @@ function getImageMenuIcon(key: ImageContextMenuKey): Component {
 }
 
 const focusedGroupId = defineModel<string | null>("fullscreenId", { default: null });
+let releaseImageViewport: (() => void) | undefined;
+// Keep the bottom edge of the visible area inside the list throughout patching.
+// Restoring scrollTop after layout is too late for Vue's nested move measurements.
+function holdImageViewport(scroller: HTMLElement, list: HTMLElement) {
+  let floor = scroller.scrollTop + scroller.clientHeight;
+  releaseImageViewport?.();
+  const cleanup = () => {
+    list.style.removeProperty("--image-scroll-floor");
+    scroller.removeEventListener("scroll", release);
+  };
+  const release = () => {
+    if (scroller.scrollTop <= 0) return cleanup();
+    floor = Math.min(floor, scroller.scrollTop + scroller.clientHeight);
+    list.style.setProperty("--image-scroll-floor", `${floor}px`);
+  };
+  list.style.setProperty("--image-scroll-floor", `${floor}px`);
+  scroller.addEventListener("scroll", release, { passive: true });
+  return cleanup;
+}
+
+watch([() => props.images.length, () => groupedImages.value.length, focusedGroupId], (
+  [count, groups, focus], [previous, oldGroups, oldFocus],
+) => {
+  if (count >= previous || !count || groups !== oldGroups || focus !== oldFocus) {
+    releaseImageViewport?.();
+    releaseImageViewport = undefined;
+    return;
+  }
+  const scroller = focus
+    ? panelRef.value?.querySelector<HTMLElement>(".is-group-focused .image-group-clip")
+    : getCurrentImageListScrollContainer();
+  const list = scroller?.querySelector<HTMLElement>(focus ? ".image-list" : ".image-groups");
+  if (scroller && list && scroller.scrollTop > 0) {
+    releaseImageViewport = holdImageViewport(scroller, list);
+  }
+});
+
 const groupFocusMorph = createGroupFocusMorph({
   getPanel: () => panelRef.value,
   getStage: () => panelRef.value?.querySelector<HTMLElement>('.image-list-scrollbar:not([aria-hidden="true"])') ?? null,
@@ -294,6 +331,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  releaseImageViewport?.();
   exclusiveMenu.unmount();
   window.removeEventListener("wheel", handleImageDragWheel, { capture: true });
   window.removeEventListener("keydown", handleFocusEscape);

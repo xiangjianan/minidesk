@@ -412,7 +412,7 @@ function isCardMenuOpen(id: string, inPip = false): boolean {
   return Boolean(menu.value?.cardMenu && menu.value.spaceId === id && menuInPip.value === inPip);
 }
 
-useRemovalMotion(panelRef, () => props.spaces.length, ".space-card-column > .space-card");
+useRemovalMotion(panelRef, () => props.spaces.length, ".space-card-column > .space-card", { animateInsertions: true });
 
 const canDeleteSpaces = computed(() => props.spaces.length > 1);
 

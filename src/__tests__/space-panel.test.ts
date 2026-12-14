@@ -64,6 +64,33 @@ function mountSpacePanel(
 }
 
 describe("SpacePanel", () => {
+  it("fades a restored notebook in and moves only the following notebook down", async () => {
+    const spaces = ["a", "b", "c"].map(id => ({ id, title: id, lines: [], collapsed: true }));
+    const wrapper = mount(SpacePanel, { attachTo: document.body, props: { spaces, activeSpaceId: "a" } });
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "animate");
+    const calls = new Map<string, Keyframe[]>();
+    try {
+      await wrapper.setProps({ spaces: [spaces[0], spaces[2]] });
+      Object.defineProperty(HTMLElement.prototype, "animate", {
+        configurable: true,
+        value(this: HTMLElement, frames: Keyframe[]) {
+          if (this.dataset.spaceCardId) calls.set(this.dataset.spaceCardId, frames);
+          return { cancel: vi.fn() };
+        },
+      });
+      const lower = wrapper.get('[data-space-card-id="c"]').element;
+      lower.getBoundingClientRect = () => new DOMRect(0, (lower.parentElement!.children.length - 1) * 60, 100, 60);
+      await wrapper.setProps({ spaces });
+      expect(calls.has("a")).toBe(false);
+      expect(calls.get("b")).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+      expect(calls.get("c")).toEqual([{ transform: "translateY(-60px)" }, { transform: "translateY(0)" }]);
+    } finally {
+      if (original) Object.defineProperty(HTMLElement.prototype, "animate", original);
+      else Reflect.deleteProperty(HTMLElement.prototype, "animate");
+      wrapper.unmount();
+    }
+  });
+
   it("only enables notebook heading drag when there is more than one group", async () => {
     const spaces = [{ id: "a", title: "A", lines: [] }, { id: "b", title: "B", lines: [] }];
     const wrapper = mountSpacePanel(spaces.slice(0, 1));

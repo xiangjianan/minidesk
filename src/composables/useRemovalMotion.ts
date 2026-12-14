@@ -8,7 +8,11 @@ function position(row: HTMLElement) {
   return { parent, top: row.getBoundingClientRect().top - parent.getBoundingClientRect().top + parent.scrollTop };
 }
 
-export function useRemovalMotion(panel: Ref<HTMLElement | null>, count: () => number, selector: string) {
+export function useRemovalMotion(
+  panel: Ref<HTMLElement | null>, count: () => number, selector: string,
+  { animateInsertions = false } = {},
+) {
+  let inserting = false;
   const before = new Map<HTMLElement, ReturnType<typeof position>>();
   const running = new WeakMap<HTMLElement, Animation>();
   let root: HTMLElement | null = null;
@@ -21,13 +25,17 @@ export function useRemovalMotion(panel: Ref<HTMLElement | null>, count: () => nu
   onBeforeUnmount(clearInsets);
   watch(count, (next, previous) => {
     const element = panel.value;
-    if (next > previous) clearInsets();
-    if (next >= previous || !element || element.matches(".is-sort-committing, .is-focus-morphing")) return;
+    inserting = next > previous;
+    if (inserting && !animateInsertions) {
+      clearInsets();
+      return;
+    }
+    if (!element || element.matches(".is-sort-committing, .is-focus-morphing")) return;
     root = element;
     for (const scroller of root.querySelectorAll<HTMLElement>(".image-list-scrollbar > .n-scrollbar-container, .quick-buttons-scrollbar > .n-scrollbar-container, .todo-column, .space-card-column")) {
       if (scroller.scrollTop > 0) scrollPositions.set(scroller, scroller.scrollTop);
     }
-    clearInsets();
+    if (!inserting) clearInsets();
 
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     for (const row of root.querySelectorAll<HTMLElement>(selector)) {
@@ -38,7 +46,9 @@ export function useRemovalMotion(panel: Ref<HTMLElement | null>, count: () => nu
 
   onUpdated(() => {
     if (!root) return;
+    const element = root;
     root = null;
+    if (inserting) clearInsets();
     // At the end of the list the browser clamps scrollTop as content shrinks.
     // Reserve only the lost scroll range, releasing it as the user scrolls up.
     for (const [scroller, top] of scrollPositions) {
@@ -69,7 +79,13 @@ export function useRemovalMotion(panel: Ref<HTMLElement | null>, count: () => nu
     for (const [row, old] of before) {
       if (row.parentElement !== old.parent || !row.isConnected) continue;
       const distance = old.top - position(row).top;
-      if (distance > 0.5) moves.set(row, distance);
+      if (inserting ? distance < -0.5 : distance > 0.5) moves.set(row, distance);
+    }
+    if (inserting && before.size) {
+      for (const row of element.querySelectorAll<HTMLElement>(selector)) {
+        if (before.has(row)) continue;
+        row.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: MOTION_DURATION_MEDIUM, easing: MOTION_EASE });
+      }
     }
     before.clear();
     for (const [row, distance] of moves) {

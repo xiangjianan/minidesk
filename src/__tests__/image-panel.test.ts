@@ -125,6 +125,29 @@ describe("ImagePanel", () => {
     wrapper.unmount();
   });
 
+  it("keeps the bottom edge anchored across consecutive last-image removals until scrolling back up", async () => {
+    const images = ["a", "b", "c"].map(id => ({ id, createdAt: 1 }));
+    const wrapper = mountImagePanel(images);
+    try {
+      const scroller = wrapper.get(".image-list-scrollbar .n-scrollbar-container").element;
+      const list = wrapper.get(".image-groups").element as HTMLElement;
+      Object.defineProperty(scroller, "clientHeight", { value: 320 });
+      scroller.scrollTop = 36;
+      for (const length of [2, 1]) {
+        await wrapper.setProps({ images: images.slice(0, length) });
+        expect(list.style.getPropertyValue("--image-scroll-floor")).toBe("356px");
+      }
+      scroller.scrollTop = 10;
+      scroller.dispatchEvent(new Event("scroll"));
+      expect(list.style.getPropertyValue("--image-scroll-floor")).toBe("330px");
+      scroller.scrollTop = 0;
+      scroller.dispatchEvent(new Event("scroll"));
+      expect(list.style.getPropertyValue("--image-scroll-floor")).toBe("");
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it("keeps the image movement transition when restoring image payloads", async () => {
     const transitionStub = defineComponent({
       props: ["name", "moveClass"],
