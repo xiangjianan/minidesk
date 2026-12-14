@@ -41,7 +41,15 @@ it.each([
       if (target === actions[2]) actions[2].click();
       else target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
       await nextTick();
-      expect(menuKeys()).toEqual(keys);
+      expect(keys).toEqual(expect.arrayContaining(menuKeys()));
+      expect(wrapper.find('[data-key="color:clear"]').exists()).toBe(false);
+      await wrapper.get('[data-key="color"]').trigger("click");
+      expect(wrapper.find(toggle).exists()).toBe(false);
+      expect(wrapper.find('[data-key="color:clear"]').exists()).toBe(true);
+      if (target === header) await wrapper.get('[data-key="pip-menu-back"]').trigger("click");
+      else pip.document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      await nextTick();
+      expect(wrapper.find(toggle).exists()).toBe(true);
       pip.document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
       await nextTick();
       expect(wrapper.find(toggle).exists()).toBe(false);

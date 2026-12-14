@@ -3499,7 +3499,19 @@ html[data-theme="dark"] .workbench-shell .space-pip-shell.has-card-color > .spac
   content: none;
 }
 
+body.pip-body [data-pip-branch] .n-dropdown-option-body__suffix::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-inline: 10px 4px;
+  border: solid currentColor;
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+}
+
 body.pip-body .n-dropdown-menu {
+  margin: 0 !important;
+  min-width: min(188px, 100vw - 16px) !important;
   max-width: calc(100vw - 16px);
   max-height: calc(100vh - 16px);
   overflow-y: auto;
