@@ -413,6 +413,39 @@ describe("ImagePanel", () => {
     wrapper.unmount();
   });
 
+  it.each([
+    ["b", "c"],
+    ["c", "b"],
+  ])("keeps the list still when deleting preview %s automatically selects %s", async (deleted, replacement) => {
+    const scroll = vi.fn();
+    const images = ["a", "b", "c"].map(id => ({ id, createdAt: 1 }));
+    const wrapper = mountImagePanel(images, { activePreviewId: deleted });
+    try {
+      for (const card of wrapper.findAll(".image-card")) card.element.scrollIntoView = scroll;
+      const scroller = wrapper.get(".image-list-scrollbar .n-scrollbar-container").element;
+      scroller.scrollTop = 48;
+      scroller.scrollTo = vi.fn();
+      await wrapper.setProps({
+        images: images.filter(image => image.id !== deleted),
+        activePreviewId: replacement,
+      });
+      await nextTick();
+      expect(wrapper.classes()).toContain("is-previewing");
+      expect(wrapper.get(".image-card.is-active").attributes("data-image-id")).toBe(replacement);
+      expect(scroller.scrollTo).toHaveBeenCalledWith({ top: 48, behavior: "instant" });
+      expect(scroll).not.toHaveBeenCalled();
+
+      await wrapper.setProps({ activePreviewId: "a" });
+      await nextTick();
+      expect(scroll).toHaveBeenCalledTimes(1);
+      expect(scroll).toHaveBeenCalledWith({ block: "center", behavior: "smooth", inline: "nearest" });
+      await wrapper.setProps({ activePreviewId: undefined });
+      expect(wrapper.classes()).not.toContain("is-previewing");
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it("reveals and briefly highlights each successful paste without changing preview state", async () => {
     vi.useFakeTimers();
     const scrollIntoView = vi.fn();

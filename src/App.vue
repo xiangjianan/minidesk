@@ -3461,15 +3461,8 @@ function toggleTodoStar(change: TodoStarChange): void {
   const todo = getTodos(period).find((item) => item.id === id);
   if (!todo) return;
   if (!starred && !todo.starred) return;
-  const newlyStarred = starred && !todo.starred;
   activeWorkspace.value.todos = starTodo(activeWorkspace.value.todos, period, id, starred);
   persistNow();
-  if (newlyStarred) {
-    void nextTick(() => {
-      const selector = `input[data-period="${cssAttrValue(period)}"][data-todo-id="${cssAttrValue(id)}"]`;
-      document.querySelectorAll<HTMLInputElement>(selector).forEach(input => flashTarget(input, "data-just-starred", 2100));
-    });
-  }
 }
 
 function updateTodoNotify(period: TodoPeriod, id: string, notifyAt: number | undefined, anchor?: HTMLElement): void {

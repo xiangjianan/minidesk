@@ -2903,7 +2903,8 @@ button.todo-star-button {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .todo-input[data-just-starred],
+  .todo-item.is-starred .todo-input,
+  .todo-item.is-starred .todo-marquee-text,
   .today-focus-item .today-focus-input,
   .today-focus-item .todo-marquee-text {
     caret-color: var(--text);
@@ -2912,24 +2913,10 @@ button.todo-star-button {
     background-repeat: repeat-x;
     -webkit-background-clip: text;
     background-clip: text;
-  }
-
-  .today-focus-item .today-focus-input,
-  .today-focus-item .todo-marquee-text {
     color: transparent;
     -webkit-text-fill-color: transparent;
     text-decoration-color: var(--muted);
     animation: starred-text-flow 4.8s linear infinite;
-  }
-
-  .todo-input[data-just-starred] {
-    -webkit-text-fill-color: currentColor;
-    animation: starred-text-flow 2s linear, starred-text-fade 2s ease-in-out;
-  }
-
-  /* The implicit endpoints use the normal text color over the clipped gradient. */
-  @keyframes starred-text-fade {
-    20%, 70% { color: transparent; }
   }
 }
 
@@ -6780,11 +6767,12 @@ body,
   box-shadow: var(--shadow-lift);
 }
 
-.image-card img {
+/* While previewing, moving the pointer to Delete must not shrink a thumbnail. */
+.image-panel:not(.is-previewing) .image-card img {
   transition: transform var(--motion-medium) var(--motion-ease);
 }
 
-.image-card:hover img {
+.image-panel:not(.is-previewing) .image-card:hover img {
   transform: scale(1.03);
 }
 

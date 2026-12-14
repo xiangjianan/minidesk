@@ -1840,17 +1840,19 @@ describe("TodoPanel", () => {
     expect(overdue).toContain("animation: none");
   });
 
-  it("loops the gradient on focus text and its hover mirror while keeping the normal star gesture brief", () => {
+  it("loops the same gradient on starred and focus reminders, including long text on hover", () => {
     const styles = readFileSync(resolve(__dirname, "../styles.css"), "utf8");
-    expect(styles).toContain(".todo-input[data-just-starred]");
-    for (const target of [".today-focus-input", ".todo-marquee-text"]) {
-      const rules = ruleBodies(styles, `.today-focus-item ${target}`).join("\n");
+    for (const selector of [
+      ".todo-item.is-starred .todo-input",
+      ".todo-item.is-starred .todo-marquee-text",
+      ".today-focus-item .today-focus-input",
+      ".today-focus-item .todo-marquee-text",
+    ]) {
+      const rules = ruleBodies(styles, selector).join("\n");
       expect(rules).toContain("background-clip: text");
       expect(rules).toContain("animation: starred-text-flow 4.8s linear infinite");
     }
-    expect(styles).toContain("animation: starred-text-flow 2s linear, starred-text-fade 2s ease-in-out;");
-    expect(styles).toContain("20%, 70% { color: transparent; }");
-    expect(styles).not.toContain(".todo-item.is-starred .todo-input,");
+    expect(ruleBodies(styles, ".todo-input").join("\n")).not.toContain("starred-text-flow");
   });
 
   it("keeps the reminder checkbox hit area larger than its visible ring in both lists", () => {

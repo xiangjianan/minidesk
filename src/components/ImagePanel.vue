@@ -264,8 +264,11 @@ watch([() => props.images.length, () => groupedImages.value.length, focusedGroup
   const scroller = focus
     ? panelRef.value?.querySelector<HTMLElement>(".is-group-focused .image-group-clip")
     : getCurrentImageListScrollContainer();
-  const list = scroller?.querySelector<HTMLElement>(focus ? ".image-list" : ".image-groups");
-  if (scroller && list && scroller.scrollTop > 0) {
+  if (!scroller) return;
+  // Stop an in-flight smooth scroll if the user deletes just after opening or paging.
+  scroller.scrollTo?.({ top: scroller.scrollTop, behavior: "instant" });
+  const list = scroller.querySelector<HTMLElement>(focus ? ".image-list" : ".image-groups");
+  if (list && scroller.scrollTop > 0) {
     releaseImageViewport = holdImageViewport(scroller, list);
   }
 });
@@ -355,8 +358,13 @@ watch(groupedImages, (groups) => {
 
 watch(
   () => props.activePreviewId,
-  () => {
-    void scrollActivePreviewIntoView();
+  async (id, previousId) => {
+    // Deletion advances the preview automatically. Only intentional navigation
+    // should center a card, especially while the next card is sliding into place.
+    if (!id || (previousId && !props.images.some(image => image.id === previousId))) return;
+    await nextTick();
+    if (props.activePreviewId !== id) return;
+    imageCardRefs.get(id)?.scrollIntoView({ block: "center", behavior: "smooth", inline: "nearest" });
   },
   { flush: "post" },
 );
@@ -568,14 +576,6 @@ function setImageGroupRef(id: string, element: Element | ComponentPublicInstance
     return;
   }
   imageGroupRefs.delete(id);
-}
-
-async function scrollActivePreviewIntoView(): Promise<void> {
-  const id = props.activePreviewId;
-  if (!id) return;
-
-  await nextTick();
-  imageCardRefs.get(id)?.scrollIntoView({ block: "center", behavior: "smooth", inline: "nearest" });
 }
 
 function handleToggleGroupCollapsed(group: ImageGroupSection): void {
@@ -1291,6 +1291,7 @@ function handleImageDragWheel(event: WheelEvent): void {
     class="panel image-panel"
     :class="{
       'drag-hover': isDragHover,
+      'is-previewing': Boolean(activePreviewId),
       'is-group-fullscreen': Boolean(focusedGroupId),
       'is-focus-morphing': groupFocusMorph.isMorphing.value,
     }"

@@ -2475,9 +2475,12 @@ html[data-theme="dark"] .workbench-shell .image-group::before {
   border-color: #30323b;
 }
 
-/* Draw the image rim at the outer edge, with no empty border around it. */
-.workbench-shell .image-card:not(.is-active, .is-menu-selected, .is-drop-target) {
-  border: 0;
+/* Paint selection on the existing rim so changing the preview never resizes a thumbnail. */
+.workbench-shell .image-card {
+  border-width: 0;
+}
+.workbench-shell .image-panel .image-card:is(.is-active, .is-menu-selected, .is-drop-target)::after {
+  border-color: inherit;
 }
 
 /* The tabs and editor form one notebook; match the reminder heading divider. */

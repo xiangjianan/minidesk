@@ -569,7 +569,10 @@ describe("workbench style contract", () => {
   it("keeps context-selected notebook tabs rounded and image borders consistent", () => {
     const desk = readFileSync(resolve(__dirname, "../desk.css"), "utf8");
     expectSelectorBody(desk, ".workbench-shell button.space-tab.is-menu-selected", "border-radius: 8px");
-    expect(desk).toContain(".image-card:not(.is-active, .is-menu-selected, .is-drop-target)");
+    const styles = readFileSync(resolve(__dirname, "../styles.css"), "utf8");
+    expectSelectorBody(styles, ".image-panel:not(.is-previewing) .image-card:hover img", "transform: scale(1.03)");
+    expectSelectorBody(desk, ".workbench-shell .image-card", "border-width: 0");
+    expectSelectorBody(desk, ".workbench-shell .image-panel .image-card:is(.is-active, .is-menu-selected, .is-drop-target)::after", "border-color: inherit");
   });
 
   it("matches the dark workspace switcher background to the settings menu", () => {
