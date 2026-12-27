@@ -642,6 +642,22 @@ watch([() => props.workspaceId, () => currentTask.value?.task.id], ([, id]) => {
 }, { immediate: true });
 const showLists = computed(() => !taskFocused.value || currentCard.value?.poppedOut === true);
 
+// Animate the incoming view only. The outgoing rows immediately stop receiving clicks.
+watch([showLists, () => currentTask.value?.task.id, () => props.workspaceId],
+  ([lists, , workspace], [, , previousWorkspace], onCleanup) => {
+    if (workspace !== previousWorkspace || currentCard.value?.poppedOut ||
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const view = panelRef.value?.querySelector<HTMLElement>(
+      lists ? ":scope > .todo-content-scroll" : ":scope > .current-task",
+    );
+    if (!view?.animate) return;
+    const animation = view.animate(
+      [{ opacity: 0, translate: lists ? "0 -8px" : "0 8px" }, { opacity: 1, translate: "0 0" }],
+      { duration: MOTION_DURATION_MEDIUM, easing: MOTION_EASE },
+    );
+    onCleanup(() => animation.cancel());
+  }, { flush: "post" });
+
 function removeTask(period: string, task: TodoItem, anchor?: HTMLElement) {
   const remove = () => emit("remove", period, task.id, anchor);
   if (children.value[period]?.has(task.id)) taskDialog.value?.open("delete", task, anchor, remove);
