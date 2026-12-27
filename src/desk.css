@@ -3939,6 +3939,10 @@ body.pip-body .group-pip-root {
 .workbench-shell :is(.todo-item, .today-focus-item):has(.todo-start-button, .step-toggle) .todo-star-button {
   grid-column: star;
 }
+.workbench-shell :is(.todo-start-button, .todo-notify-button) > .n-icon svg {
+  width: 15px;
+  height: 15px;
+}
 .workbench-shell .todo-start-button {
   grid-column: start-task;
   margin-inline-end: 4px;
