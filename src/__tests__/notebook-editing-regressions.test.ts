@@ -140,6 +140,81 @@ describe('notebook editing audit regressions', () => {
     expect(renumberOrderedListText(long).split('\n').at(-1)).toBe('1000. item');
   });
 
+  it('restores a deleted selection in the middle of a note and its caret on redo', async () => {
+    const wrapper = panel([{ text: '第一段', indent: 0 }, { text: '第二段', indent: 0, marks: [mark(0, 3)] }, { text: '末尾', indent: 0 }]);
+    const input = wrapper.get('textarea');
+    const field = input.element as HTMLTextAreaElement;
+    await input.trigger('click');
+    const original = field.value;
+    field.setSelectionRange(4, 7, 'backward');
+    await input.trigger('beforeinput', { inputType: 'deleteContentBackward' });
+    field.setRangeText('', 4, 7, 'end');
+    await input.trigger('input', { inputType: 'deleteContentBackward' });
+    await input.trigger('keydown', { key: 'z', ctrlKey: true });
+    expect(field.value).toBe(original);
+    expect([field.selectionStart, field.selectionEnd, field.selectionDirection]).toEqual([4, 7, 'backward']);
+    expect((wrapper.emitted('update')!.at(-1)![0] as LineItem[])[1].marks).toEqual([mark(0, 3)]);
+    await input.trigger('keydown', { key: 'z', ctrlKey: true, shiftKey: true });
+    expect(field.value).toBe('第一段\n\n末尾');
+    expect([field.selectionStart, field.selectionEnd]).toEqual([4, 4]);
+    wrapper.unmount();
+  });
+
+  it('groups consecutive typing and starts a new undo step for a selection or a different caret', async () => {
+    const wrapper = panel([{ text: 'prefix suffix', indent: 0 }]);
+    const input = wrapper.get('textarea');
+    const field = input.element as HTMLTextAreaElement;
+    await input.trigger('click');
+    const type = async (text: string) => {
+      for (const ch of text) {
+        await input.trigger('beforeinput', { inputType: 'insertText' });
+        field.setRangeText(ch, field.selectionStart, field.selectionEnd, 'end');
+        await input.trigger('input', { inputType: 'insertText' });
+        await wrapper.setProps({ lines: wrapper.emitted('update')!.at(-1)![0] as LineItem[] });
+      }
+    };
+    field.setSelectionRange(7, 7);
+    await type('abc');
+    field.setSelectionRange(10, 13);
+    await type('xyz');
+    expect(field.value).toBe('prefix abcxyzfix');
+    await input.trigger('keydown', { key: 'z', ctrlKey: true });
+    expect(field.value).toBe('prefix abcsuffix');
+    expect([field.selectionStart, field.selectionEnd]).toEqual([10, 13]);
+    await wrapper.setProps({ lines: wrapper.emitted('update')!.at(-1)![0] as LineItem[] });
+    field.setSelectionRange(1, 1);
+    await type('xy');
+    await input.trigger('keydown', { key: 'z', metaKey: true });
+    expect(field.value).toBe('prefix abcsuffix');
+    expect(field.selectionStart).toBe(1);
+    await input.trigger('keydown', { key: 'z', ctrlKey: true });
+    expect(field.value).toBe('prefix suffix');
+    expect(field.selectionStart).toBe(7);
+    wrapper.unmount();
+  });
+
+  it('removes an entire Chinese composition without restoring intermediate spelling', async () => {
+    const wrapper = panel([{ text: '前后', indent: 0 }]);
+    const input = wrapper.get('textarea');
+    const field = input.element as HTMLTextAreaElement;
+    await input.trigger('click');
+    field.setSelectionRange(1, 1);
+    await input.trigger('compositionstart');
+    for (const candidate of ['n', 'ni', '你好']) {
+      field.setRangeText(candidate, 1, field.selectionEnd, 'end');
+      await input.trigger('input', { inputType: 'insertCompositionText', isComposing: true });
+    }
+    await input.trigger('compositionend');
+    expect(field.value).toBe('前你好后');
+    await input.trigger('keydown', { key: 'z', ctrlKey: true });
+    expect(field.value).toBe('前后');
+    expect(field.selectionStart).toBe(1);
+    await input.trigger('keydown', { key: 'y', ctrlKey: true });
+    expect(field.value).toBe('前你好后');
+    expect(field.selectionStart).toBe(3);
+    wrapper.unmount();
+  });
+
   it('restores moved text and marks through undo and redo', async () => {
     const wrapper = panel([{ text: '1. alpha', indent: 0 },
       { text: '2. bravo', indent: 0, marks: [mark(3, 8)] }]);

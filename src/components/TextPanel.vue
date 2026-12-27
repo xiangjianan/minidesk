@@ -130,14 +130,23 @@ function handleWindowBlur(): void {
 }
 const editing = ref(false);
 const titleRef = ref<{ openMenuAt: (x: number, y: number, event?: Event) => void } | null>(null);
+interface EditorSelection {
+  start: number;
+  end: number;
+  direction?: HTMLTextAreaElement["selectionDirection"];
+}
+
 interface EditorSnapshot {
   text: string;
   marks: TextMark[];
+  selection: EditorSelection;
 }
 
-const undoStack = ref<EditorSnapshot[]>([]);
-const redoStack = ref<EditorSnapshot[]>([]);
-const lastUndoState = ref<EditorSnapshot>({ text: initialEditorState.text, marks: [...initialEditorState.marks] });
+const undoStack: EditorSnapshot[] = [];
+const redoStack: EditorSnapshot[] = [];
+let beforeInput: EditorSelection | undefined;
+let compositionStart: EditorSnapshot | undefined;
+let typing: { end: number; time: number } | undefined;
 const lastCaret = ref<number | null>(null);
 const lastTextSelection = ref<{ start: number; end: number } | null>(null);
 const menu = ref<{
@@ -250,8 +259,8 @@ function parseMarkColor(value: string): MarkColor | null {
 /** 格式变更的统一落点：换 marks → 入撤销栈 → 上报。文本不动。 */
 function applyMarkChange(next: TextMark[]): void {
   editorRevision++;
-  editorMarks.value = next;
   recordUndoState();
+  editorMarks.value = next;
   emit("update", linesFromEditorState(text.value, next));
 }
 
@@ -398,9 +407,10 @@ watch(
     text.value = next.text;
     committedText.value = next.text;
     editorMarks.value = next.marks;
-    undoStack.value = [];
-    redoStack.value = [];
-    lastUndoState.value = { text: next.text, marks: [...next.marks] };
+    undoStack.length = redoStack.length = 0;
+    beforeInput = undefined;
+    compositionStart = undefined;
+    typing = undefined;
   },
   { deep: true },
 );
@@ -420,13 +430,44 @@ const textPanelClasses = computed(() => ({
   "split-block": props.split,
 }));
 
-function update(): void {
+function handleBeforeInput(event: Event): void {
+  const textarea = event.currentTarget as HTMLTextAreaElement;
+  const type = (event as InputEvent).inputType;
+  if (event.cancelable && (type === "historyUndo" || type === "historyRedo")) {
+    event.preventDefault();
+    if (type === "historyUndo") undoLastTextChange(textarea);
+    else redoLastTextChange(textarea);
+    return;
+  }
+  beforeInput = readSelection(textarea);
+}
+
+function handleInput(event: Event): void {
+  const selection = beforeInput;
+  beforeInput = undefined;
+  update(selection, (event as InputEvent).inputType);
+}
+
+// Vue may send a final input event on compositionend. Keep the live mirror
+// updated while composing, but never put intermediate spellings in history.
+function finishComposition(): void {
+  const previous = compositionStart;
+  if (!previous) return;
+  if (textareaRef.value?.value !== committedText.value) update();
+  compositionStart = undefined;
+  beforeInput = undefined;
+  if (previous.text !== committedText.value || !isSameMarks(previous.marks, editorMarks.value)) {
+    pushUndo(previous);
+  }
+}
+
+function update(selection?: EditorSelection, inputType?: string): void {
   if (!editing.value) return;
   const textarea = textareaRef.value;
   if (textarea) syncVisibleSelection(textarea);
   const previous = editorStateFromLines(props.lines);
-  if ((textarea?.value ?? text.value) === previous.text && isSameMarks(previous.marks, editorMarks.value)) return;
-  if (textarea) normalizeTextareaText(textarea);
+  if (committedText.value === previous.text && (textarea?.value ?? text.value) === previous.text && isSameMarks(previous.marks, editorMarks.value)) return;
+  if (textarea) normalizeTextareaText(textarea, selection, inputType);
   else commitEditorText(text.value);
   if (previous.text === text.value && isSameMarks(previous.marks, editorMarks.value)) return;
   emit("update", linesFromEditorState(text.value, editorMarks.value));
@@ -462,24 +503,26 @@ function handleKeydown(event: KeyboardEvent): void {
   }
   if (!event.shiftKey && (event.metaKey || event.ctrlKey) && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
     event.preventDefault();
+    const selection = readSelection(textarea);
     const moved = moveTextareaLineWithMarks(textarea, event.key === "ArrowUp" ? -1 : 1, editorMarks.value);
     if (moved !== undefined) {
-      commitEditorText(moved.text, moved.marks);
+      commitEditorText(moved.text, moved.marks, selection);
       update();
     }
     return;
   }
   if (event.key === "Tab") {
     event.preventDefault();
+    const selection = readSelection(textarea);
     handleTextareaTab(textarea, event.shiftKey);
-    update();
+    update(selection);
   }
   if (event.key === "Enter") {
     event.preventDefault();
-    const insertionHint = textarea.selectionStart === textarea.selectionEnd ? textarea.selectionStart : undefined;
+    const selection = readSelection(textarea);
     if (event.shiftKey) insertPlainLineBreak(textarea);
     else insertIndentedLineBreak(textarea);
-    normalizeTextareaText(textarea, insertionHint);
+    normalizeTextareaText(textarea, selection);
     // 两跳 nextTick：update() 的重编号改写 text.value 后再等一帧镜像层渲染完毕，
     // reveal 才能按镜像实测光标行的视觉矩形（折行也准）。
     nextTick(() => {
@@ -674,6 +717,8 @@ function handleBlur(event: FocusEvent): void {
   focused.value = false;
   showSelectionToolbar.value = false;
   syncVisibleSelection(event.currentTarget as HTMLTextAreaElement);
+  finishComposition();
+  beforeInput = typing = undefined;
   if (editing.value) update();
   editing.value = false;
   emit("blur", event.currentTarget as HTMLElement);
@@ -879,9 +924,7 @@ function startEditingFromTextarea(textarea: HTMLTextAreaElement, keyboardFocus =
   const preservedSelection = getRememberedSelection(textarea);
   const caret = preservedSelection?.start ?? lastCaret.value ?? textarea.selectionStart ?? textarea.value.length;
   editing.value = true;
-  undoStack.value = [];
-  redoStack.value = [];
-  lastUndoState.value = { text: committedText.value, marks: [...editorMarks.value] };
+  typing = undefined;
   unlockTextareaForMobileKeyboard(textarea, caret, keyboardFocus);
   if (preservedSelection) restoreSelection(textarea, preservedSelection);
 }
@@ -1251,7 +1294,7 @@ function deleteTextSelection(target: HTMLTextAreaElement): void {
   if (!editing.value || target.readOnly) startEditingFromTextarea(target);
   target.setSelectionRange(range.start, range.end);
   target.setRangeText("", range.start, range.end, "end");
-  normalizeTextareaText(target);
+  normalizeTextareaText(target, range);
   lastTextSelection.value = null;
   collapseSelection(target, target.selectionStart ?? 0);
   emit("update", linesFromEditorState(text.value, editorMarks.value));
@@ -1279,7 +1322,7 @@ async function pasteTextFromClipboard(target: HTMLTextAreaElement, range = getTe
     target.setRangeText("\n", range.start, range.start, "end");
     target.setSelectionRange(end + 1, end + 1);
   }
-  normalizeTextareaText(target);
+  normalizeTextareaText(target, range);
   lastTextSelection.value = null;
   collapseSelection(target, target.selectionEnd ?? 0);
   emit("update", linesFromEditorState(text.value, editorMarks.value));
@@ -1345,7 +1388,7 @@ function insertTextsAtSelection(
     ? polishedSelectionForRange(landing.baseline, range, texts)
     : textBlockForRange(landing.baseline, range, texts.join("\n"));
   target.setRangeText(replacement, range.start, range.end, "end");
-  normalizeTextareaText(target);
+  normalizeTextareaText(target, range);
   lastTextSelection.value = null;
   collapseSelection(target, target.selectionEnd ?? target.selectionStart ?? 0);
   emit("update", linesFromEditorState(text.value, editorMarks.value));
@@ -1404,7 +1447,8 @@ function applyEditorText(next: string): void {
   commitEditorText(next);
 }
 
-function normalizeTextareaText(textarea: HTMLTextAreaElement, insertionHint?: number): void {
+function normalizeTextareaText(textarea: HTMLTextAreaElement, selection?: EditorSelection, inputType?: string): void {
+  const insertionHint = selection && selection.start === selection.end ? selection.start : undefined;
   const raw = textarea.value;
   const normalized = renumberOrderedListText(raw);
   if (normalized !== raw) {
@@ -1420,7 +1464,7 @@ function normalizeTextareaText(textarea: HTMLTextAreaElement, insertionHint?: nu
   // Keep the structural edit separate from cascading renumbering when mapping
   // marks, while recording the whole user action as a single undo snapshot.
   const rawMarks = translateMarksForEdit(editorMarks.value, committedText.value, raw, insertionHint);
-  commitEditorText(normalized, translateMarksForEdit(rawMarks, raw, normalized));
+  commitEditorText(normalized, translateMarksForEdit(rawMarks, raw, normalized), selection, inputType);
 }
 
 /** 重编号后的光标平移。重编号是逐行等量映射（行数不变、只改写行内标记），因此按
@@ -1465,52 +1509,85 @@ function clampSelectionOffset(offset: number, textLength: number): number {
   return Math.max(0, Math.min(offset, textLength));
 }
 
-function recordUndoState(): void {
-  redoStack.value = [];
-  undoStack.value = [...undoStack.value.slice(-49), lastUndoState.value];
-  lastUndoState.value = { text: committedText.value, marks: [...editorMarks.value] };
+function readSelection(textarea: HTMLTextAreaElement): EditorSelection {
+  return { start: textarea.selectionStart, end: textarea.selectionEnd, direction: textarea.selectionDirection };
+}
+
+function snapshot(selection = readSelection(textareaRef.value!)): EditorSnapshot {
+  return { text: committedText.value, marks: [...editorMarks.value], selection };
+}
+
+function pushUndo(previous: EditorSnapshot): void {
+  typing = undefined;
+  redoStack.length = 0;
+  if (undoStack.length >= 50) undoStack.shift();
+  undoStack.push(previous);
+}
+
+function recordUndoState(selection?: EditorSelection, inputType?: string): void {
+  if (compositionStart) return;
+  const textarea = textareaRef.value;
+  const inserting = inputType === "insertText" && !!selection && !!textarea;
+  const now = Date.now();
+  if (!inserting || !typing || selection.start !== selection.end || typing.end !== selection.start || now - typing.time > 800) {
+    pushUndo(snapshot(selection));
+  }
+  if (inserting) typing = { end: textarea.selectionEnd, time: now };
 }
 
 /** 所有文本变更的唯一入口：marks 平移、undo 快照、text/DOM 同步都在这里。 */
-function commitEditorText(next: string, marks?: TextMark[]): void {
+function commitEditorText(next: string, marks?: TextMark[], selection?: EditorSelection, inputType?: string): void {
   if (next === committedText.value && (!marks || isSameMarks(marks, editorMarks.value))) return;
   editorRevision++;
+  // Programmatic edits and some browsers do not dispatch beforeinput.
+  if (!selection && textareaRef.value?.value !== committedText.value) {
+    const start = getCommonPrefixLength(committedText.value, next);
+    selection = { start, end: start };
+  }
+  recordUndoState(selection, inputType);
   editorMarks.value = marks ?? translateMarksForEdit(editorMarks.value, committedText.value, next);
   committedText.value = next;
-  recordUndoState();
   text.value = next;
   const textarea = textareaRef.value;
   if (textarea && textarea.value !== next) textarea.value = next;
 }
 
 function undoLastTextChange(textarea: HTMLTextAreaElement): void {
-  const previous = undoStack.value.at(-1);
+  const previous = undoStack.pop();
   if (!previous) return;
-  undoStack.value = undoStack.value.slice(0, -1);
-  redoStack.value = [...redoStack.value, { text: committedText.value, marks: [...editorMarks.value] }];
+  redoStack.push(snapshot());
   restoreEditorSnapshot(textarea, previous);
 }
 
 function redoLastTextChange(textarea: HTMLTextAreaElement): void {
-  const next = redoStack.value.at(-1);
+  const next = redoStack.pop();
   if (!next) return;
-  redoStack.value = redoStack.value.slice(0, -1);
-  undoStack.value = [...undoStack.value.slice(-49), { text: committedText.value, marks: [...editorMarks.value] }];
+  undoStack.push(snapshot());
   restoreEditorSnapshot(textarea, next);
 }
 
 function restoreEditorSnapshot(textarea: HTMLTextAreaElement, previous: EditorSnapshot): void {
   editorRevision++;
+  beforeInput = typing = undefined;
+  if (pasteScrollFrame) cancelAnimationFrame(pasteScrollFrame);
+  const scrollTop = textarea.scrollTop;
   editorMarks.value = [...previous.marks];
   committedText.value = previous.text;
   text.value = previous.text;
   textarea.value = previous.text;
-  if (mirrorRef.value) mirrorRef.value.scrollTop = textarea.scrollTop;
-  if (selectionMirrorRef.value) selectionMirrorRef.value.scrollTop = textarea.scrollTop;
-  lastUndoState.value = { text: previous.text, marks: [...previous.marks] };
-  const caret = Math.min(previous.text.length, textarea.selectionStart ?? previous.text.length);
-  textarea.setSelectionRange(caret, caret);
+  const { start, end, direction } = previous.selection;
+  textarea.setSelectionRange(start, end, direction);
+  lastCaret.value = direction === "backward" ? start : end;
+  lastTextSelection.value = start === end ? null : { start, end };
+  syncVisibleSelection(textarea);
+  textarea.scrollTop = scrollTop;
   emit("update", linesFromEditorState(previous.text, previous.marks));
+  nextTick(() => {
+    if (textarea !== textareaRef.value || getOwnerDocument().activeElement !== textarea) return;
+    if (mirrorRef.value) mirrorRef.value.scrollTop = textarea.scrollTop;
+    if (selectionMirrorRef.value) selectionMirrorRef.value.scrollTop = textarea.scrollTop;
+    revealCaretInTextarea(textarea);
+  });
 }
 
 function collapseSelection(textarea: HTMLTextAreaElement, caret: number): void {
@@ -1566,7 +1643,10 @@ function restoreSelection(textarea: HTMLTextAreaElement, selection: { start: num
         :inputmode="editing ? 'text' : 'none'"
         :draggable="canDragSelectedText"
         spellcheck="false"
-        @input="update"
+        @beforeinput="handleBeforeInput"
+        @compositionstart="compositionStart = snapshot()"
+        @compositionend="finishComposition"
+        @input="handleInput"
         @palette-reveal="revealCaretInTextarea($event.currentTarget as HTMLTextAreaElement)"
         @keydown="handleKeydown"
         @mouseup="rememberCaret"
