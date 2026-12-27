@@ -17,7 +17,6 @@ const props = defineProps<{
   workspaceId?: string;
   language: AppLanguage;
   focused: boolean;
-  draggingStep: boolean;
 }>();
 const emit = defineEmits<{
   stop: [];
@@ -58,8 +57,26 @@ async function add() {
   }
 }
 
+const blankSelector = ".current-task, .current-body, .current-steps, .current-root";
+function activeStep() {
+  return card.value?.querySelector<HTMLInputElement>(".current-steps .todo-input:focus");
+}
+
+// Pointerdown precedes native blur. Let the existing empty-row cleanup run
+// instead of focusing the same draft again when the click arrives.
+let wasEditingStep = false;
+function rememberStepFocus(event: PointerEvent) {
+  wasEditingStep = (event.target as Element).matches(blankSelector) && Boolean(activeStep());
+}
+
 function onBlank(event: MouseEvent) {
-  if (!(event.target as Element).matches(".current-task, .current-body, .current-steps, .current-root")) return;
+  if (!expanded.value || !(event.target as Element).matches(blankSelector)) return;
+  const input = activeStep();
+  if (wasEditingStep || input) {
+    wasEditingStep = false;
+    input?.blur();
+    return;
+  }
   void add();
 }
 const poppedOut = computed(() => Boolean(pipTarget.value));
@@ -74,7 +91,7 @@ defineExpose({ add, poppedOut });
   </button>
   <Teleport :to="pipTarget ?? 'body'" :disabled="!pipTarget">
     <section ref="card" class="current-task" :class="{ 'is-focused': expanded }"
-      :aria-label="ui.todo.current" @contextmenu.stop @click="onBlank"
+      :aria-label="ui.todo.current" @contextmenu.stop @pointerdown.capture="rememberStepFocus" @click="onBlank"
       @dragover.prevent @drop="actions.cardDrop($event)">
       <header @click.stop>
         <span v-if="poppedOut" class="current-label">{{ ui.todo.current }}</span>
@@ -105,9 +122,8 @@ defineExpose({ add, poppedOut });
           <TodoRow v-for="item in steps" :key="item.id" :period="period" :todo="item" :actions="actions"
             :language="language" in-card :aria-current="step === item ? 'step' : undefined" />
         </TodoRowsTransition>
-        <button v-if="!parent" type="button" class="todo-add-row current-add" :class="{ 'is-lift-target': draggingStep }" @click.stop="add()">
-          <template v-if="draggingStep">{{ ui.todo.dropAsReminder }}</template>
-          <template v-else><Plus :size="16" />{{ ui.todo.addChild }}</template>
+        <button v-if="!parent" type="button" class="todo-add-row current-add" @click.stop="add()">
+          <Plus :size="16" />{{ ui.todo.addChild }}
         </button>
       </div>
     </section>
@@ -152,12 +168,6 @@ header .current-label {
   overflow: hidden;
 }
 
-.current-task .current-add.is-lift-target {
-  color: var(--primary);
-  border: 1px dashed var(--primary);
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
 .count { font-size: 12px; }
 .count { flex: none; margin-inline: 4px; font-variant-numeric: tabular-nums; color: var(--muted); }
 .current-return span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

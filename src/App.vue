@@ -77,7 +77,7 @@ import {
 } from "./state/todos";
 import { DEFAULT_BOARD_TITLE, defaultWorkspace, STORAGE_KEY, LEGACY_STORAGE_KEY } from "./state/defaults";
 import { applyThemeColor } from "./state/theme-color";
-import { readWorkbenchWidthRatios, restoreWorkbenchWidthRatios, removeWorkbenchWidths } from "./state/layoutPrefs";
+import { readWorkbenchWidthRatios, restoreWorkbenchWidthRatios, removeWorkspaceLayoutPrefs } from "./state/layoutPrefs";
 import { EXAMPLE_DESKTOP_TEXT, hasExampleWorkspace } from "./state/exampleDesktopText";
 import { createWorkspaceData, ensureUniqueWorkspaceTitle, getWorkspaceBoardTitle, projectLegacySpaceLines, removeWorkspace, reorderWorkspaces } from "./state/workspaces";
 import * as workspaceMover from "./state/workspaceMoves";
@@ -1735,7 +1735,7 @@ function deleteWorkspace(id: string, anchor?: HTMLElement): void {
       pendingEditTodoListId.value = null;
       clearImagePreview();
       persistNow();
-      // 整区删除连坐本地存储：该空间独占的四区宽度键即刻清理；图片负载
+      // 整区删除连坐本地存储：撤销期结束后清理该空间的布局偏好；图片负载
       // 沿用单图删除的 5 秒宽限（期间可被撤销/重导入保住），到期未被任何
       // 空间引用即从 IndexedDB 清除，不占配额。
       showDeleteUndo(getMessage("deleteWorkspace", Math.random, state.language), anchor, () => {
@@ -1744,7 +1744,7 @@ function deleteWorkspace(id: string, anchor?: HTMLElement): void {
         persistNow();
       }, () => {
         if (doomedInboxCode !== undefined) void revokeInbox(doomedInboxCode);
-        removeWorkbenchWidths(id);
+        removeWorkspaceLayoutPrefs(id);
         doomedPayloadIds.forEach((payloadId) => scheduleImagePayloadDeletion(payloadId));
       });
     },
@@ -3739,7 +3739,7 @@ function confirmClearData(): void {
       resetUndoHistory();
       const titles = Object.fromEntries(Object.entries(workspace.customTitles).filter(([key]) => key === "board-title" || key === "board-slogan"));
       state.workspaces.splice(index, 1, { ...defaultWorkspace(workspaceId, state.language), createdAt: workspace.createdAt, customTitles: titles, ...(workspace.isExample ? { isExample: true as const } : {}) });
-      removeWorkbenchWidths(workspaceId);
+      removeWorkspaceLayoutPrefs(workspaceId);
       resetTextGenerationBaseline();
       persistNow();
       refreshTodoNotifications();

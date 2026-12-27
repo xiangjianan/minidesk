@@ -1,8 +1,4 @@
-/**
- * 工作台四区宽度偏好：按工作区独立存 localStorage。
- * WorkbenchShell 读写（无工作区上下文时回落共享键）；App 在删除工作区时
- * 调 removeWorkbenchWidths 清掉该空间独占的键。
- */
+/** 工作区独立的本地布局偏好。删除空间时一并清理，保留旧版共享宽度。 */
 export const WORKBENCH_WIDTH_STORAGE_KEY = "mini-desk-workbench-widths";
 export const LEGACY_WORKBENCH_WIDTH_STORAGE_KEY = "todo-board-workbench-widths";
 
@@ -11,11 +7,31 @@ export function workbenchWidthStorageKey(workspaceId: string): string {
   return workspaceId ? `${WORKBENCH_WIDTH_STORAGE_KEY}:${workspaceId}` : WORKBENCH_WIDTH_STORAGE_KEY;
 }
 
-/** 删除工作区时清掉它独占的区域宽度存储；旧共享键不动（其余空间仍以其为初始种子）。 */
-export function removeWorkbenchWidths(workspaceId: string): void {
+// A stored task ID means the user chose All Reminders for that task.
+// Absence keeps the default focus behavior for new tasks and older installs.
+function allRemindersKey(workspaceId: string): string {
+  return `mini-desk-all-reminders:${workspaceId}`;
+}
+
+export function readAllRemindersTask(workspaceId: string): string | null {
+  try {
+    return localStorage.getItem(allRemindersKey(workspaceId));
+  } catch { return null; }
+}
+
+export function rememberAllRemindersTask(workspaceId?: string, taskId?: string): void {
   if (!workspaceId) return;
   try {
-    localStorage.removeItem(`${WORKBENCH_WIDTH_STORAGE_KEY}:${workspaceId}`);
+    if (taskId) localStorage.setItem(allRemindersKey(workspaceId), taskId);
+    else localStorage.removeItem(allRemindersKey(workspaceId));
+  } catch { /* The view still works when storage is unavailable. */ }
+}
+
+export function removeWorkspaceLayoutPrefs(workspaceId: string): void {
+  if (!workspaceId) return;
+  rememberAllRemindersTask(workspaceId);
+  try {
+    localStorage.removeItem(workbenchWidthStorageKey(workspaceId));
   } catch {
     // Storage may be unavailable in restricted contexts; cleanup is best-effort.
   }

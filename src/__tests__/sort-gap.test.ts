@@ -168,6 +168,32 @@ describe('sorting landing gap', () => {
     gap.restore();
   });
 
+  it('keeps the preview in the step list at both edges of the current task', () => {
+    const { root, items, pointTo } = fixture();
+    root.className = 'current-task';
+    const list = items[0]!.parentElement!;
+    list.className = 'todo-list current-steps';
+    items.forEach(el => el.className = 'todo-item is-subtask');
+    const gap = createSortGap(items[1]!, '.todo-item');
+    pointTo(root);
+    gap.update(root, 20, 200);
+    const mark = list.querySelector('.sort-gap')!;
+    expect(mark.previousElementSibling).toBe(items[2]);
+    expect(mark.classList.contains('is-subtask')).toBe(true);
+    gap.update(root, 20, -10);
+    expect(mark.nextElementSibling).toBe(items[0]);
+    expect(mark.classList.contains('is-subtask')).toBe(true);
+    // Scrolled rows can extend behind the heading and add button.
+    vi.spyOn(list, 'getBoundingClientRect').mockReturnValue({ top: 30, bottom: 90 } as DOMRect);
+    gap.update(root, 20, 95);
+    expect(gap.anchor).toBe(items[2]);
+    expect(gap.before).toBe(false);
+    gap.update(root, 20, 25);
+    expect(gap.anchor).toBe(items[0]);
+    expect(gap.before).toBe(true);
+    gap.restore();
+  });
+
   it('previews child slots separately from dropping below a parent or after the group', () => {
     const { root, items, pointTo } = fixture();
     const list = items[0]!.parentElement!;

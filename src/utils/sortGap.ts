@@ -146,12 +146,14 @@ export function createSortGap(source: HTMLElement, selector: string) {
       hitHeading.classList.add('is-sort-drop-target');
       return;
     }
-    // The gap is already the requested slot. Moving rows must not dislodge it.
-    if (contains(gap.getBoundingClientRect(), x, y)) return;
-    // A card's blank space is a real drop target. Do not replay a previous
-    // row anchor when the pointer has already left the steps.
-    const todoList = selector === '.todo-item' ? hit?.closest('.todo-list') : null;
     const card = selector === '.todo-item' ? hit?.closest<HTMLElement>('.current-task') : null;
+    const sortingSteps = card?.contains(parent) && parent.classList.contains('current-steps');
+    // A scrolled row (or gap) can extend behind the title or add button.
+    // Outside the step list, use the first/last sibling regardless of scroll.
+    const stepEdgeBefore = sortingSteps && !parent.contains(hit)
+      ? y < parent.getBoundingClientRect().top : undefined;
+    if (stepEdgeBefore === undefined && contains(gap.getBoundingClientRect(), x, y)) return;
+    const todoList = sortingSteps ? parent : selector === '.todo-item' ? hit?.closest('.todo-list') : null;
     if (selector === '.todo-item' && !todoList && !hit?.closest('.todo-section')) {
       const area = card ?? hit?.closest<HTMLElement>('.todo-column');
       if (area) {
@@ -165,8 +167,9 @@ export function createSortGap(source: HTMLElement, selector: string) {
     const candidates = Array.from(root.querySelectorAll<HTMLElement>(selector)).filter(el => el !== source && (!todoList || todoList.contains(el)) &&
       (!['.todo-item', '.quick-button', '.image-card'].includes(selector) || !isClippedContent(el)));
     const hitItem = hit?.closest<HTMLElement>(selector);
-    const item = candidates.find(el => contains(layoutBounds(el), x, y))
-      ?? (hitItem && candidates.includes(hitItem) && !animations.has(hitItem) ? hitItem : null);
+    const item = stepEdgeBefore !== undefined ? candidates.at(stepEdgeBefore ? 0 : -1)
+      : candidates.find(el => contains(layoutBounds(el), x, y))
+        ?? (hitItem && candidates.includes(hitItem) && !animations.has(hitItem) ? hitItem : null);
     if (!item) {
       const containers: Record<string, string> = {
         '.todo-item': '.todo-list', '.quick-button': '.quick-buttons', '.image-card': '.image-list',
@@ -192,7 +195,7 @@ export function createSortGap(source: HTMLElement, selector: string) {
           moveGap(() => last.after(gap), destination);
           // Below the last indented row, the list background belongs to the
           // outer list, even though its last visible row is a child.
-          const outsideSteps = selector === '.todo-item' && last.classList.contains('is-subtask');
+          const outsideSteps = selector === '.todo-item' && !sortingSteps && last.classList.contains('is-subtask');
           anchor = outsideSteps ? null : last;
           before = false;
           container = outsideSteps ? destination : null;
@@ -213,7 +216,7 @@ export function createSortGap(source: HTMLElement, selector: string) {
       top: headingBounds.top - (visual.top - layout.top), width: headingBounds.width, height: headingBounds.height } : layout;
     const style = getComputedStyle(item.parentElement!);
     const horizontal = (style.flexDirection === 'row' && style.display === 'flex') || (style.display === 'grid' && style.gridTemplateColumns.split(' ').length > 1);
-    const insertBefore = horizontal ? x < bounds.left + bounds.width / 2 : y < bounds.top + bounds.height / 2;
+    const insertBefore = stepEdgeBefore ?? (horizontal ? x < bounds.left + bounds.width / 2 : y < bounds.top + bounds.height / 2);
     if (anchor === item && before === insertBefore) return;
     anchor = item; container = null; before = insertBefore;
     // Keep the gap next to the hit row. Jumping past an entire family

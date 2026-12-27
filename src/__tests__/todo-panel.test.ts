@@ -3884,6 +3884,42 @@ describe("TodoPanel", () => {
     wrapper.unmount();
   });
 
+  it("restores the chosen reminder view per workspace, including Escape and a fresh start", async () => {
+    const task = { id: "same", text: "Plan", done: false, current: true };
+    const props = { workspaceId: "remember-a", todos: { morning: [task] }, titles: DEFAULT_TITLES };
+    const panel = () => mount(TodoPanel, { props, attachTo: document.body });
+    let wrapper = panel();
+    const allVisible = () => wrapper.get(".todo-content-scroll").isVisible();
+    try {
+      expect(allVisible()).toBe(false);
+      await wrapper.get(".current-label").trigger("click");
+      wrapper.unmount();
+      wrapper = panel();
+      expect(allVisible()).toBe(true);
+      await wrapper.setProps({ workspaceId: "remember-b" });
+      expect(allVisible()).toBe(false);
+      await wrapper.setProps({ workspaceId: props.workspaceId });
+      expect(allVisible()).toBe(true);
+      await wrapper.get(".current-label").trigger("click");
+      wrapper.unmount();
+      wrapper = panel();
+      expect(allVisible()).toBe(false);
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      await nextTick();
+      wrapper.unmount();
+      wrapper = panel();
+      expect(allVisible()).toBe(true);
+      await wrapper.setProps({ todos: { morning: [{ ...task, current: false }] } });
+      await wrapper.setProps({ todos: props.todos });
+      expect(allVisible()).toBe(false);
+      wrapper.unmount();
+      wrapper = panel();
+      expect(allVisible()).toBe(false);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it.each(["zh", "en"] as const)("keeps one editable current row in all reminders and restores the pin on stop (%s)", async language => {
     const task = { id: "p", text: "Complete the weekend guide by the sea", done: false, starred: true, current: true, notifyAt: Date.now() + 3600000 };
     const other = { id: "q", text: "Other", starred: true, done: false };
@@ -3951,6 +3987,34 @@ describe("TodoPanel", () => {
     await card.get("header button:last-child").trigger("click");
     expect(wrapper.emitted("current")?.[0]).toEqual(["morning"]);
     expect(wrapper.emitted("remove")).toBeUndefined();
+    wrapper.unmount();
+  });
+
+  it("only reorders steps inside the current task, including drops in the space below", async () => {
+    const todos = { morning: [
+      { id: "p", text: "Plan", done: false, current: true },
+      { id: "a", text: "First", done: false, parentId: "p" },
+      { id: "b", text: "Second", done: false, parentId: "p" },
+      { id: "c", text: "Third", done: false, parentId: "p" },
+      { id: "outside", text: "Outside", done: false },
+    ] };
+    const wrapper = mount(TodoPanel, { props: { todos, titles: DEFAULT_TITLES } });
+    const card = wrapper.get(".current-task");
+    const drop = async (from: string, target: string) => {
+      const handle = card.get(`[data-todo-id="${from}"] .todo-drag-handle`);
+      await handle.trigger("dragstart");
+      expect(card.get(".current-add").text()).toBe("添加子任务");
+      await card.get(target).trigger("drop", { clientY: 60 });
+      await handle.trigger("dragend");
+      expect(wrapper.emitted("nest")).toBeUndefined();
+      const args = wrapper.emitted("treeDrop")!.at(-1) as [{ period: string; id: string }, string, string?, string?];
+      expect(args[3]).toBe("p");
+      return dropTodo(todos, ...args).morning.map(item => [item.id, item.parentId]);
+    };
+    for (const target of [".current-body", ".current-add", ".current-steps", '.todo-item[data-todo-id="c"]']) {
+      expect(await drop("a", target)).toEqual([["p", undefined], ["b", "p"], ["c", "p"], ["a", "p"], ["outside", undefined]]);
+    }
+    expect(await drop("c", ".current-title")).toEqual([["p", undefined], ["c", "p"], ["a", "p"], ["b", "p"], ["outside", undefined]]);
     wrapper.unmount();
   });
 

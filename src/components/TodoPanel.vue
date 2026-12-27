@@ -6,6 +6,7 @@ import { RemindersAreaIcon as CheckboxOutline } from "../utils/areaIcons";
 import SmartPasteIcon from "./SmartPasteIcon.vue";
 import GroupPipHeader from "./GroupPipHeader.vue";
 import ContextMenu from "./ContextMenu.vue";
+import { readAllRemindersTask, rememberAllRemindersTask } from "../state/layoutPrefs";
 import { TITLE_MAX_LENGTH } from "../state/titleLimits";
 import { installPointerSort } from "../utils/pointerSort";
 import { isGroupDropBefore } from "../utils/groupDrop";
@@ -634,12 +635,20 @@ const currentTask = computed(() => {
     };
   }
 });
-function leaveTaskFocus() { taskFocused.value = false; }
+function setTaskFocus(focused: boolean) {
+  taskFocused.value = focused;
+  rememberAllRemindersTask(props.workspaceId, focused ? undefined : currentTask.value?.task.id);
+}
+function leaveTaskFocus() { setTaskFocus(false); }
 defineExpose({ leaveTaskFocus });
-// Only a change of task should enter focus. Editing a title, adding a step
-// or ticking a checkbox must not override a manual return to the lists.
-watch([() => props.workspaceId, () => currentTask.value?.task.id], ([, id]) => {
-  taskFocused.value = Boolean(id);
+// Reopening a workspace restores its choice. Starting or stopping a task
+// within that workspace resets the choice, even when restarting the same task.
+watch([() => props.workspaceId, () => currentTask.value?.task.id], ([workspace, id], [previousWorkspace]) => {
+  if (workspace && workspace !== previousWorkspace) {
+    taskFocused.value = Boolean(id && readAllRemindersTask(workspace) !== id);
+  } else {
+    setTaskFocus(Boolean(id));
+  }
 }, { immediate: true });
 const showLists = computed(() => !taskFocused.value || currentCard.value?.poppedOut === true);
 
@@ -2572,26 +2581,19 @@ function cardEnter(event: KeyboardEvent, period: string, todo: TodoItem) {
   currentCard.value?.add();
 }
 
-const draggingCurrentStep = computed(() => {
-  const source = dragged.value;
-  const current = currentTask.value;
-  return Boolean(source && current && source.period === current.period &&
-    getTodoById(source.period, source.id)?.parentId === current.task.id);
-});
-
 function cardDrop(event: DragEvent, target?: TodoItem) {
   const current = currentTask.value;
   const source = dragged.value;
   if (!current || !source || current.parent || (source.period === current.period && source.id === current.task.id)) return;
   event.preventDefault();
   event.stopPropagation();
-  if (draggingCurrentStep.value && (!target || target === current.task)) {
-    emit("nest", current.period, source.id);
-    return;
-  }
   if (children.value[source.period]?.has(source.id)) return;
+  // Dropping on the title means first, and the blank area below means last.
+  // Both keep the task as parent, including native drops in the pop-out window.
   let beforeId: string | undefined;
-  if (target) {
+  if (target === current.task || (event.target as Element).closest(".current-root, header, progress")) {
+    beforeId = current.steps[0]?.id;
+  } else if (target) {
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
     const after = event.clientY > rect.top + rect.height / 2;
     const index = current.steps.findIndex(step => step.id === target.id);
@@ -2655,7 +2657,7 @@ export type TodoRowActions = typeof rowActions;
     <TodoTaskDialog ref="taskDialog" :key="workspaceId" :language="language" />
     <CurrentTask v-if="currentTask" ref="currentCard" :task="currentTask.task" :parent="currentTask.parent"
       :steps="currentTask.steps" :workspace-id="workspaceId" :language="language"
-      :dragging-step="draggingCurrentStep" :focused="taskFocused" @focus="taskFocused = $event" @stop="emit('current', currentTask.period)"
+      :focused="taskFocused" @focus="setTaskFocus" @stop="emit('current', currentTask.period)"
       :period="currentTask.period" :actions="rowActions"
       @parent="emit('current', currentTask.period, currentTask.parent?.id)"
       @add="addCurrentStep" />

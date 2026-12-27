@@ -1185,6 +1185,41 @@ describe("App shell", () => {
     reloaded.unmount();
   });
 
+  it("toggles a blank current step and ends editing without appending after typing", async () => {
+    vi.useFakeTimers();
+    const state = defaultState();
+    state.workspaces[0].todos.morning = [{ id: "p", text: "Plan", done: false, current: true }];
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const wrapper = mountApp();
+    try {
+      const blank = wrapper.get(".current-body");
+      const step = ".current-steps .todo-input";
+      const clickBlank = async () => {
+        await blank.trigger("pointerdown");
+        (document.activeElement as HTMLElement)?.blur();
+        await blank.trigger("click");
+        await nextTick();
+      };
+      await clickBlank();
+      expect(document.activeElement).toBe(wrapper.get(step).element);
+      await clickBlank();
+      await vi.advanceTimersByTimeAsync(300);
+      expect(wrapper.find(step).exists()).toBe(false);
+      await clickBlank();
+      await wrapper.get(step).setValue("Keep this step");
+      await clickBlank();
+      await vi.advanceTimersByTimeAsync(300);
+      expect(wrapper.findAll(step)).toHaveLength(1);
+      expect((wrapper.get(step).element as HTMLInputElement).value).toBe("Keep this step");
+      expect(document.activeElement).not.toBe(wrapper.get(step).element);
+      await clickBlank();
+      expect(wrapper.findAll(step)).toHaveLength(2);
+    } finally {
+      wrapper.unmount();
+      vi.useRealTimers();
+    }
+  });
+
   it("cancels an empty reminder creation when clicking the add button again", async () => {
     vi.useFakeTimers();
     const wrapper = mountApp();
