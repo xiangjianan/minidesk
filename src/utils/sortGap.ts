@@ -12,6 +12,7 @@ export function createSortGap(source: HTMLElement, selector: string) {
   gap.inert = true;
   gap.style.cssText = `height:${rect.height}px;width:${rect.width}px;max-width:100%;flex-shrink:0;border:0;padding:0;pointer-events:none;box-sizing:border-box;`;
   if (selector === '.todo-item' || selector === '.image-card') gap.style.width = '100%';
+  if (selector === '.todo-item') gap.classList.toggle('is-subtask', source.classList.contains('is-subtask'));
   source.before(gap);
   source.style.display = 'none';
   let anchor: HTMLElement | null = null;
@@ -147,9 +148,21 @@ export function createSortGap(source: HTMLElement, selector: string) {
     }
     // The gap is already the requested slot. Moving rows must not dislodge it.
     if (contains(gap.getBoundingClientRect(), x, y)) return;
+    // A card's blank space is a real drop target. Do not replay a previous
+    // row anchor when the pointer has already left the steps.
+    const todoList = selector === '.todo-item' ? hit?.closest('.todo-list') : null;
+    const card = selector === '.todo-item' ? hit?.closest<HTMLElement>('.current-task') : null;
+    if (selector === '.todo-item' && !todoList && !hit?.closest('.todo-section')) {
+      const area = card ?? hit?.closest<HTMLElement>('.todo-column');
+      if (area) {
+        anchor = null;
+        container = area;
+        return;
+      }
+    }
     // Grid collapse clips content without removing its children's rectangles.
     // Those invisible rows can geometrically overlap a visible list below.
-    const candidates = Array.from(root.querySelectorAll<HTMLElement>(selector)).filter(el => el !== source &&
+    const candidates = Array.from(root.querySelectorAll<HTMLElement>(selector)).filter(el => el !== source && (!todoList || todoList.contains(el)) &&
       (!['.todo-item', '.quick-button', '.image-card'].includes(selector) || !isClippedContent(el)));
     const hitItem = hit?.closest<HTMLElement>(selector);
     const item = candidates.find(el => contains(layoutBounds(el), x, y))
@@ -169,17 +182,26 @@ export function createSortGap(source: HTMLElement, selector: string) {
         const first = items[0];
         const last = items.at(-1);
         if (!last) {
+          if (selector === '.todo-item') gap.classList.toggle('is-subtask', destination.classList.contains('current-steps'));
           moveGap(() => destination.append(gap), destination); container = destination; anchor = null;
         } else if (selector === '.image-card' && first && y < layoutBounds(first).top) {
           moveGap(() => first.before(gap), destination); anchor = first; before = true; container = null;
         } else if (y > layoutBounds(last).bottom || ((selector === '.quick-button' || selector === '.image-card') && items.length === 1 &&
           gap.parentElement !== destination && y >= layoutBounds(last).top && y <= layoutBounds(last).bottom)) {
-          moveGap(() => last.after(gap), destination); anchor = last; before = false; container = null;
+          if (selector === '.todo-item') gap.classList.toggle('is-subtask', destination.classList.contains('current-steps'));
+          moveGap(() => last.after(gap), destination);
+          // Below the last indented row, the list background belongs to the
+          // outer list, even though its last visible row is a child.
+          const outsideSteps = selector === '.todo-item' && last.classList.contains('is-subtask');
+          anchor = outsideSteps ? null : last;
+          before = false;
+          container = outsideSteps ? destination : null;
         }
       }
       return;
     }
     if (item === source) return;
+    if (selector === '.todo-item') gap.classList.toggle('is-subtask', item.classList.contains('is-subtask'));
     const heading = item.matches('.todo-section') ? item.querySelector('.todo-heading')
       : item.matches('.quick-tag-group') ? item.querySelector('.quick-tag-heading')
         : item.matches('.image-group') ? item.querySelector('.image-group-heading')
@@ -194,6 +216,8 @@ export function createSortGap(source: HTMLElement, selector: string) {
     const insertBefore = horizontal ? x < bounds.left + bounds.width / 2 : y < bounds.top + bounds.height / 2;
     if (anchor === item && before === insertBefore) return;
     anchor = item; container = null; before = insertBefore;
+    // Keep the gap next to the hit row. Jumping past an entire family
+    // here would move its first child away before the pointer could reach it.
     if (before ? item.previousElementSibling === gap : item.nextElementSibling === gap) return;
     if (selector === '.todo-item' || selector === '.quick-button' || selector === '.image-card') {
       moveGap(() => { if (before) item.before(gap); else item.after(gap); }, item);

@@ -74,8 +74,8 @@ npm run build   # build the production bundle
 - When the panel is wide enough, lists flow into multiple columns; a list can also be dragged to a specific column.
 - Each reminder can carry a notification time: quick presets (in 15/30 minutes, today at 10/14/19, tomorrow at 9, and so on) or an exact pick; due items trigger native browser notifications, inline blinking, and tab-title flashing.
 - Overdue reminders show a red dot on the list title; time labels are colored by proximity.
-- Press `Tab` to make a reminder a subtask, `Shift + Tab` to lift it, or `Enter` to add a sibling. You can also use the context menu or drag the handle right or left. Click the progress count to fold a task. Its steps move with it.
-- Right-click a reminder and choose “Start working on this” to fill the reminders panel with that task and its steps. Press `Esc` to return to all reminders, or pop the task out in browsers that support Document Picture-in-Picture.
+- Press `Tab` to make a reminder a subtask, `Shift + Tab` to lift it, or `Enter` to add a sibling. Drag within a group to reorder steps. Drop a step onto a top-level row to lift it, or drop a reminder onto a step to join its group. Click the progress count to fold a task. Its steps move with it.
+- Right-click a reminder and choose “Start working on this” to fill the reminders panel with that task and its steps. New steps go to the end. Click the “In progress” heading or press `Esc` to return to all reminders, or pop the task out in browsers that support Document Picture-in-Picture.
 - Starred reminders appear in Pinned Reminders. Starred subtasks keep their position under their parent. Check off the parent manually when all steps are done.
 - Complete, delete, duplicate, and drag across lists; `Ctrl/⌘ + ↑/↓` reorder within a group, `Ctrl/⌘ + ←/→` jump to line start/end.
 - Completed top-level reminders move to the bottom. Subtasks keep their order. Each list can show, hide, or clear completed reminders.

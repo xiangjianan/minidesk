@@ -180,8 +180,7 @@ export function installPointerSort(root: HTMLElement, selector: string, pauseAut
               : anchor.matches('.space-card') ? anchor.querySelector('.space-card-head') : null;
         const rect = (heading ?? anchor).getBoundingClientRect();
         y = rect.top + rect.height * (before ? 0.25 : 0.75);
-        // Reminder nesting uses the horizontal position relative to the handle.
-        if (!anchor.matches(".todo-item")) x = rect.left + rect.width * (before ? 0.25 : 0.75);
+        x = rect.left + rect.width * (before ? 0.25 : 0.75);
         target = anchor.matches('.todo-section') ? anchor.querySelector('.todo-heading') ?? anchor
           : anchor.matches('.quick-tag-group') ? anchor.querySelector('.quick-tag-heading') ?? anchor
             : anchor.matches('.image-group') ? anchor.querySelector('.image-group-heading') ?? anchor

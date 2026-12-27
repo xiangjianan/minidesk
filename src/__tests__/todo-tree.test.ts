@@ -38,6 +38,16 @@ describe("reminder families", () => {
     todos.morning[0].text = "";
     expect(removeEmptyTodo(todos, "morning", "a")).toBe(todos);
   });
+  it("does not reopen, unfold or reparent a family when sorting siblings", () => {
+    const todos = completeTodo(tree(), "morning", "a", true);
+    todos.morning[0].folded = true;
+    const result = dropTodo(todos, { period: "morning", id: "c" }, "morning", "b", "a");
+    expect(result.morning.map(item => item.id)).toEqual(["a", "c", "b", "d"]);
+    expect(result.morning[0]).toMatchObject({ done: true, folded: true });
+    expect(result.morning[1]).toMatchObject({ done: true, parentId: "a" });
+    expect(dropTodo(result, { period: "morning", id: "d" }, "morning", "b", "a")).toBe(result);
+  });
+
   it("outdents at the source boundary without sending a step to the bottom", () => {
     const lifted = dropTodo(tree(), { period: "morning", id: "c" }, "morning", "c");
     expect(lifted.morning.map(t => t.id)).toEqual(["a", "b", "c", "d"]);

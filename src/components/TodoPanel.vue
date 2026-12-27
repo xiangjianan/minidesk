@@ -640,7 +640,7 @@ defineExpose({ leaveTaskFocus });
 watch([() => props.workspaceId, () => currentTask.value?.task.id], ([, id]) => {
   taskFocused.value = Boolean(id);
 }, { immediate: true });
-const showLists = computed(() => !taskFocused.value || currentCard.value?.minimized === true);
+const showLists = computed(() => !taskFocused.value || currentCard.value?.poppedOut === true);
 
 function removeTask(period: string, task: TodoItem, anchor?: HTMLElement) {
   const remove = () => emit("remove", period, task.id, anchor);
@@ -982,7 +982,7 @@ function handleTodoItemDrop(event: DragEvent, period: TodoPeriod, targetId: stri
   event.preventDefault();
   event.stopPropagation();
   const before = getTodoItemDropTargetId(event, period, targetId);
-  const parent = dropParent(event, period, before);
+  const parent = dropParent(period, targetId);
   if (parent || children.value[period]?.size || children.value[dragged.value.period]?.size) {
     emit("treeDrop", dragged.value, period, before, parent);
   } else emitTodoDropMove(dragged.value, period, before);
@@ -1014,10 +1014,17 @@ function handleListSectionDrop(event: DragEvent, list: TodoListConfig): void {
 
 /**
  * Drop a list into a column's blank space (no list under the cursor): join that
- * column, appended after its last list. Falls through for non-list drags so todo
- * drops keep their existing behaviour.
+ * column, appended after its last list. Dropping a step in this outer space
+ * lifts it beside its original parent without guessing another list.
  */
 function handleColumnDrop(event: DragEvent, columnIndex: number): void {
+  const source = dragged.value;
+  if (source && getTodoById(source.period, source.id)?.parentId) {
+    event.preventDefault();
+    event.stopPropagation();
+    emit("nest", source.period, source.id);
+    return;
+  }
   if (!draggedListId.value) return;
   event.preventDefault();
   event.stopPropagation();
@@ -2372,18 +2379,15 @@ function getListIdFromDragEvent(event: DragEvent): TodoListId | null {
   return (el?.dataset.listId as TodoListId) ?? null;
 }
 
-function dropParent(event: DragEvent, period: string, beforeId?: string): string | undefined {
+// The hit row determines the group. Its midpoint only determines the slot
+// within that group, including the lower half of its last child.
+function dropParent(period: string, targetId?: string): string | undefined {
   const source = dragged.value;
-  const list = todoSectionRefs.get(period)?.querySelector(".todo-list");
-  if (!source || !list || children.value[source.period]?.has(source.id)) return;
-  const bounds = list.getBoundingClientRect();
-  const isChild = getTodoById(source.period, source.id)?.parentId;
-  if (!bounds.width || event.clientX - bounds.left < (isChild ? 29 : 42)) return;
-  const rows = visibleOrdered.value[period];
-  const end = beforeId ? rows.findIndex(item => item.id === beforeId) : rows.length;
-  const previous = rows.slice(0, end).reverse().find(row => source.period !== period || source.id !== row.id);
-  if (!previous) return;
-  const parent = getTodoById(period, previous.parentId ?? previous.id);
+  if (!source || !targetId || children.value[source.period]?.has(source.id)) return;
+  const parentId = getTodoById(period, targetId)?.parentId;
+  if (!parentId) return;
+  if (source.period === period && getTodoById(period, source.id)?.parentId === parentId) return parentId;
+  const parent = getTodoById(period, parentId);
   if (parent && !parent.done && parent.text.trim()) return parent.id;
 }
 
@@ -2402,8 +2406,10 @@ function handleTodoDragOver(event: DragEvent): void {
     clearDropHint();
     const period = getListIdFromDragEvent(event);
     if (period) {
-      const parentId = dropParent(event, period, getTodoDropTargetId(event, period));
-      if (parentId) {
+      const target = (event.target as Element).closest<HTMLElement>(".todo-item");
+      const parentId = dropParent(period, target?.dataset.todoId);
+      const source = dragged.value;
+      if (parentId && (source.period !== period || getTodoById(period, source.id)?.parentId !== parentId)) {
         dropHint = getVisibleTodoItemElements(period).find(el => el.dataset.todoId === parentId);
         dropHint?.classList.add("is-drop-parent");
       }
@@ -2532,9 +2538,9 @@ onUnmounted(() => focusRegionAnimation?.cancel());
 
 // Both views use the same row and handlers. Only insertion and drop targets
 // depend on whether the row is shown in the focused card or the source list.
-function addCurrentStep(afterId?: string) {
+function addCurrentStep() {
   const current = currentTask.value;
-  if (current && !current.parent) emit("create", current.period, afterId, current.task.id, "current");
+  if (current && !current.parent) emit("create", current.period, undefined, current.task.id, "current");
 }
 
 function cardEnter(event: KeyboardEvent, period: string, todo: TodoItem) {
@@ -2544,20 +2550,35 @@ function cardEnter(event: KeyboardEvent, period: string, todo: TodoItem) {
     (event.currentTarget as HTMLInputElement).blur();
     return;
   }
-  currentCard.value?.add(todo.current ? undefined : todo.id);
+  currentCard.value?.add();
 }
 
-function cardDrop(event: DragEvent, target: TodoItem) {
+const draggingCurrentStep = computed(() => {
+  const source = dragged.value;
+  const current = currentTask.value;
+  return Boolean(source && current && source.period === current.period &&
+    getTodoById(source.period, source.id)?.parentId === current.task.id);
+});
+
+function cardDrop(event: DragEvent, target?: TodoItem) {
   const current = currentTask.value;
   const source = dragged.value;
   if (!current || !source || current.parent || (source.period === current.period && source.id === current.task.id)) return;
   event.preventDefault();
   event.stopPropagation();
-  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-  const after = event.clientY > rect.top + rect.height / 2;
-  const index = current.steps.findIndex(step => step.id === target.id);
-  const before = current.steps[index < 0 ? 0 : index + Number(after)];
-  emit("treeDrop", source, current.period, before?.id, current.task.id);
+  if (draggingCurrentStep.value && (!target || target === current.task)) {
+    emit("nest", current.period, source.id);
+    return;
+  }
+  if (children.value[source.period]?.has(source.id)) return;
+  let beforeId: string | undefined;
+  if (target) {
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const after = event.clientY > rect.top + rect.height / 2;
+    const index = current.steps.findIndex(step => step.id === target.id);
+    beforeId = current.steps[index < 0 ? 0 : index + Number(after)]?.id;
+  }
+  emit("treeDrop", source, current.period, beforeId, current.task.id);
 }
 
 const rowActions = {
@@ -2607,7 +2628,7 @@ export type TodoRowActions = typeof rowActions;
     <TodoTaskDialog ref="taskDialog" :key="workspaceId" :language="language" />
     <CurrentTask v-if="currentTask" ref="currentCard" :task="currentTask.task" :parent="currentTask.parent"
       :steps="currentTask.steps" :workspace-id="workspaceId" :language="language"
-      :focused="taskFocused" @focus="taskFocused = $event" @stop="emit('current', currentTask.period)"
+      :dragging-step="draggingCurrentStep" :focused="taskFocused" @focus="taskFocused = $event" @stop="emit('current', currentTask.period)"
       :period="currentTask.period" :actions="rowActions"
       @parent="emit('current', currentTask.period, currentTask.parent?.id)"
       @add="addCurrentStep" />

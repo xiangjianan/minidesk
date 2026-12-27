@@ -261,7 +261,8 @@ export function dropTodo(
   const same = source.period === period;
   const family = from.filter(row => row.id === item.id || row.parentId === item.id);
   const parent = dest.find(row => row.id === parentId);
-  if (parentId && (!parent || parent.parentId || parent.done || family.length > 1 || (same && parent.id === item.id))) return todos;
+  const sortingSiblings = same && item.parentId === parentId;
+  if (parentId && (!parent || parent.parentId || (parent.done && !sortingSiblings) || family.length > 1 || (same && parent.id === item.id))) return todos;
   if (same && beforeId && family.some(row => row.id === beforeId) && item.parentId === parentId) return todos;
   const remaining = from.filter(row => row.id !== item.id && row.parentId !== item.id);
   const list = same ? remaining : dest.slice();
@@ -271,7 +272,7 @@ export function dropTodo(
   if (parent) {
     moved[0].parentId = parent.id;
     const index = list.indexOf(parent);
-    if (parent.folded) list[index] = { ...parent, folded: false };
+    if (parent.folded && !sortingSiblings) list[index] = { ...parent, folded: false };
     position = before?.parentId === parent.id ? list.indexOf(before) : afterFamily(list, index);
   } else if (liftInPlace || (same && beforeId === item.id && item.parentId)) {
     position = afterFamily(list, list.findIndex(row => row.id === item.parentId));

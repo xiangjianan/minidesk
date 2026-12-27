@@ -168,6 +168,30 @@ describe('sorting landing gap', () => {
     gap.restore();
   });
 
+  it('previews child slots separately from dropping below a parent or after the group', () => {
+    const { root, items, pointTo } = fixture();
+    const list = items[0]!.parentElement!;
+    list.className = 'todo-list';
+    items.forEach(el => el.className = 'todo-item');
+    items[2]!.classList.add('is-subtask');
+    const gap = createSortGap(items[0]!, '.todo-item');
+    const mark = list.querySelector('.sort-gap')!;
+    gap.update(root, 10, 75);
+    expect(gap.anchor).toBe(items[1]);
+    expect(mark.previousElementSibling).toBe(items[1]);
+    expect(mark.classList.contains('is-subtask')).toBe(false);
+    pointTo(items[2]!);
+    gap.update(root, 110, 85);
+    expect(gap.anchor).toBe(items[2]);
+    expect(mark.classList.contains('is-subtask')).toBe(true);
+    pointTo(list);
+    gap.update(root, 110, 140);
+    expect(gap.anchor).toBeNull();
+    expect(gap.container).toBe(list);
+    expect(mark.classList.contains('is-subtask')).toBe(false);
+    gap.restore();
+  });
+
   it('previews an empty destination and restores without changing either list', () => {
     const { root, items, pointTo } = fixture();
     items.forEach(el => el.className = 'todo-item');

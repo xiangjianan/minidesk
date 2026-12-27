@@ -3925,8 +3925,21 @@ body.pip-body .group-pip-root {
   cursor: pointer;
 }
 .todo-item .step-toggle:hover { color: var(--accent-foreground); background: var(--accent); }
-.workbench-shell .current-task .todo-item.is-next { background: var(--accent); }
-.workbench-shell .current-task .is-next:not(.deadline-overdue, .is-starred) .todo-input { color: var(--accent-foreground); }
+/* Keep the full row hit area even when the visual marker is indented. */
+.workbench-shell .todo-list > .sort-gap.is-subtask {
+  background: transparent;
+  outline: none;
+}
+.workbench-shell .todo-list > .sort-gap.is-subtask::before {
+  content: "";
+  display: block;
+  margin-inline-start: 20px;
+  height: 100%;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  outline: 1px dashed color-mix(in srgb, currentColor 12%, transparent);
+  outline-offset: -1px;
+  border-radius: inherit;
+}
 .step-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
 .today-focus-item .step-parent { grid-area: 2 / 2 / 3 / -1; padding-left: 9px; }
 @container (max-width: 272px) {

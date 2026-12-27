@@ -10,7 +10,7 @@ import TodoPanel from "../components/TodoPanel.vue";
 import { createSortGap } from "../utils/sortGap";
 import TodoListCreateDialog from "../components/TodoListCreateDialog.vue";
 import { DEFAULT_TITLES } from "../state/defaults";
-import { completeTodo, moveTodo, nestTodo } from "../state/todos";
+import { completeTodo, dropTodo, moveTodo, nestTodo } from "../state/todos";
 import type { PolishKind, PolishStyle, PolishResult } from "../sync/polishClient";
 import type { TodoMap, TodoPeriod } from "../types";
 import { ruleBodies } from "./helpers/css-rules";
@@ -3869,11 +3869,7 @@ describe("TodoPanel", () => {
     await setRows([{ ...a, current: true }, b]);
     expect(wrapper.get(".current-task").classes()).toContain("is-focused");
     expect(list.isVisible()).toBe(false);
-    await wrapper.get('[aria-label="精简显示"]').trigger("click");
-    expect(list.isVisible()).toBe(true);
-    await wrapper.get('[aria-label="展开任务"]').trigger("click");
-    expect(list.isVisible()).toBe(false);
-    await wrapper.get('[aria-label="显示全部提醒"]').trigger("click");
+    await wrapper.get(".current-task .current-label").trigger("click");
     await setRows([{ ...a, text: "Edited", current: true }, b]);
     expect(list.isVisible()).toBe(true);
     await setRows([a, { ...b, current: true }]);
@@ -3900,18 +3896,51 @@ describe("TodoPanel", () => {
     wrapper.unmount();
   });
 
-  it("keeps the toolbar actions in place when toggling compact mode", async () => {
+  it("keeps a single close control on the right and always appends steps from the current card", async () => {
     const wrapper = mount(TodoPanel, {
-      props: { todos: { morning: [{ id: "p", text: "Ship", done: false, current: true }] }, titles: DEFAULT_TITLES },
+      props: { titles: DEFAULT_TITLES, todos: { morning: [
+        { id: "p", text: "Plan", done: false, current: true },
+        { id: "one", text: "Start", done: false, parentId: "p" },
+        { id: "two", text: "Finish", done: true, parentId: "p" },
+      ] } },
     });
-    const controls = () => wrapper.findAll(".current-task header button").map(button => button.element);
-    const before = controls();
-    await wrapper.get('[aria-label="精简显示"]').trigger("click");
-    expect(controls().every((button, index) => button === before[index])).toBe(true);
-    expect(wrapper.emitted("create")).toBeUndefined();
-    await wrapper.get('[aria-label="展开任务"]').trigger("click");
-    expect(controls().every((button, index) => button === before[index])).toBe(true);
-    expect(wrapper.emitted("create")).toBeUndefined();
+    const card = wrapper.get(".current-task");
+    expect(card.findAll("header .spacer ~ button")).toHaveLength(1);
+    expect(card.find(".is-next").exists()).toBe(false);
+    const first = card.get(".current-steps .todo-input");
+    await first.trigger("click");
+    await first.trigger("keydown", { key: "Enter" });
+    expect(wrapper.emitted("create")?.[0]).toEqual(["morning", undefined, "p", "current"]);
+    await card.get("header button:last-child").trigger("click");
+    expect(wrapper.emitted("current")?.[0]).toEqual(["morning"]);
+    expect(wrapper.emitted("remove")).toBeUndefined();
+    wrapper.unmount();
+  });
+
+  it("uses the row under the pointer for sibling sorting, lifting and nesting, independent of x", async () => {
+    const todos = { morning: [
+      { id: "p", text: "Parent", done: false },
+      { id: "a", text: "First", done: false, parentId: "p" },
+      { id: "b", text: "Second", done: false, parentId: "p" },
+      { id: "c", text: "Outside", done: false },
+    ] };
+    const wrapper = mount(TodoPanel, { props: { todos, titles: DEFAULT_TITLES } });
+    const list = wrapper.get(".todo-list");
+    vi.spyOn(list.element, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 300, 176));
+    const rows = list.findAll(".todo-item");
+    for (const row of rows) vi.spyOn(row.element, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 300, 44));
+    const drop = async (from: number, to: number, clientX: number, clientY: number) => {
+      await rows[from].get(".todo-drag-handle").trigger("dragstart");
+      await rows[to].trigger("drop", { clientX, clientY });
+      const args = wrapper.emitted("treeDrop")!.at(-1) as [{ period: string; id: string }, string, string?, string?];
+      return dropTodo(todos, ...args).morning.map(item => [item.id, item.parentId]);
+    };
+    for (const x of [5, 240]) {
+      expect(await drop(2, 1, x, 4)).toEqual([["p", undefined], ["b", "p"], ["a", "p"], ["c", undefined]]);
+      expect(await drop(1, 2, x, 40)).toEqual([["p", undefined], ["b", "p"], ["a", "p"], ["c", undefined]]);
+      expect((await drop(1, 3, x, 40)).at(-1)).toEqual(["a", undefined]);
+      expect((await drop(3, 1, x, 40))[2]).toEqual(["c", "p"]);
+    }
     wrapper.unmount();
   });
 
@@ -3938,9 +3967,9 @@ describe("TodoPanel", () => {
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     await nextTick();
     expect(wrapper.get(".todo-content-scroll").isVisible()).toBe(true);
-    await wrapper.get('[aria-label="Focus on this task"]').trigger("click");
+    await wrapper.get(".current-label").trigger("click");
     expect(wrapper.get(".todo-content-scroll").isVisible()).toBe(false);
-    await wrapper.get(".is-next .todo-checkbox").setValue(true);
+    await wrapper.get('[aria-current="step"] .todo-checkbox').setValue(true);
     expect(wrapper.emitted("complete")?.[0].slice(0,3)).toEqual(["morning","two",true]);
     await wrapper.setProps({ todos: { morning: [] } });
     expect(wrapper.find(".current-task").exists()).toBe(false);
