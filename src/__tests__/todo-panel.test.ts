@@ -3990,6 +3990,19 @@ describe("TodoPanel", () => {
     wrapper.unmount();
   });
 
+  it("places the current task progress and chevron after the time and star", async () => {
+    const task = { id: "p", text: "Plan", done: false, current: true, notifyAt: Date.now() + 3600000 };
+    const step = { id: "a", text: "Step", done: false, parentId: "p" };
+    const wrapper = mount(TodoPanel, { props: { todos: { morning: [task, step] }, titles: DEFAULT_TITLES } });
+    await wrapper.get(".current-label").trigger("click");
+    const toggle = wrapper.get(".is-current-task .todo-notify-button + .todo-star-button + .step-toggle");
+    expect(toggle.text()).toBe("0/1");
+    expect(toggle.element.lastChild?.nodeName).toBe("svg");
+    await toggle.trigger("click");
+    expect(wrapper.emitted("details")?.[0]).toEqual(["morning", "p", { folded: true }]);
+    wrapper.unmount();
+  });
+
   it("only reorders steps inside the current task, including drops in the space below", async () => {
     const todos = { morning: [
       { id: "p", text: "Plan", done: false, current: true },

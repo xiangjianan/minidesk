@@ -91,13 +91,6 @@ const time = computed(() => props.actions.getTodoCompactNotifyLabel(props.todo))
       @focus="actions.handleInputFocus(period, todo, $event)"
       @blur="actions.handleInputBlur(period, todo.id)"
     />
-    <button v-if="!inCard && steps?.length" class="step-toggle" type="button"
-      :aria-expanded="!todo.folded" :title="todo.folded ? uiText.todo.unfold : uiText.todo.fold"
-      :aria-label="todo.folded ? uiText.todo.unfold : uiText.todo.fold"
-      @click.stop="actions.toggleSteps(period, todo)">
-      <ChevronDownOutline :size="13" />
-      {{ steps.filter(step => step.done).length }}/{{ steps.length }}
-    </button>
     <a
       v-if="link"
       class="todo-link-button"
@@ -130,6 +123,13 @@ const time = computed(() => props.actions.getTodoCompactNotifyLabel(props.todo))
       @click="actions.handleStarClick($event, period, todo)"
     >
       <NIcon :component="StarOutline" />
+    </button>
+    <button v-if="!inCard && steps?.length" class="step-toggle" type="button"
+      :aria-expanded="!todo.folded" :title="todo.folded ? uiText.todo.unfold : uiText.todo.fold"
+      :aria-label="todo.folded ? uiText.todo.unfold : uiText.todo.fold"
+      @click.stop="actions.toggleSteps(period, todo)">
+      {{ steps.filter(step => step.done).length }}/{{ steps.length }}
+      <ChevronDownOutline :size="13" />
     </button>
   </li>
 </template>
