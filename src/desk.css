@@ -3876,3 +3876,52 @@ body.pip-body .group-pip-root {
   overflow-y: auto;
   min-height: 0;
 }
+
+/* A subtask keeps the standard editing grid. Only its leading inset changes. */
+.workbench-shell .todo-section.is-compact .todo-item.is-subtask { padding-inline-start: 24px; }
+.workbench-shell .todo-item.is-current-task { box-shadow: inset 3px 0 var(--primary); }
+.workbench-shell .todo-item.is-drop-parent { background: var(--accent); outline: 1px solid var(--primary); }
+.workbench-shell .todo-section.is-compact .todo-item:has(.todo-details),
+.workbench-shell .today-focus-item[data-parent] {
+  height: auto;
+  min-height: 56px;
+  grid-template-rows: 32px 20px;
+  padding-block: 2px 4px;
+}
+.todo-details {
+  grid-area: 2 / 3 / 3 / -1;
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  padding-left: 7px;
+}
+.todo-details button,
+.today-focus-item .step-parent {
+  padding: 0 3px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--muted);
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.todo-details button { cursor: pointer; }
+.todo-details button:hover { background: var(--accent); color: var(--accent-foreground); }
+.todo-details button svg { display: inline; vertical-align: -2px; }
+.todo-details .step-toggle { flex: none; font-variant-numeric: tabular-nums; }
+.step-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.today-focus-item .step-parent { grid-area: 2 / 2 / 3 / -1; padding-left: 9px; }
+@container (max-width: 272px) {
+  .workbench-shell .todo-section.is-compact .todo-item.has-notify:has(.todo-details),
+  .workbench-shell .today-focus-item.has-notify[data-parent] {
+    grid-template-rows: 30px 22px 20px;
+    min-height: 78px;
+  }
+  .workbench-shell .todo-item.has-notify .todo-details,
+  .workbench-shell .today-focus-item.has-notify .step-parent { grid-row: 3; }
+}

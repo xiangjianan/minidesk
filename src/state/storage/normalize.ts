@@ -1,3 +1,4 @@
+import { repairTodoList } from "../todos";
 import { normalizeQuickColor } from "../quickColors";
 import { normalizeQuickLists } from "../quickLists";
 import { normalizeImageGroups } from "../imageGroups";
@@ -539,6 +540,7 @@ export function normalizeTodos(todos: unknown, todoLists: TodoListConfig[] = DEF
   if (!isPlainObject(todos)) return result;
   const record = todos as Record<string, unknown>;
 
+  let hasCurrent = false;
   todoLists.forEach((list) => {
     const items = record[list.id];
     result[list.id] = Array.isArray(items)
@@ -546,6 +548,12 @@ export function normalizeTodos(todos: unknown, todoLists: TodoListConfig[] = DEF
           .map((item) => normalizeTodo(item))
           .filter((item): item is TodoItem => Boolean(item))
       : [];
+    result[list.id] = repairTodoList(result[list.id]);
+    for (const todo of result[list.id]) {
+      if (!todo.current) continue;
+      if (hasCurrent || todo.done) delete todo.current;
+      else hasCurrent = true;
+    }
   });
 
   return result;
@@ -561,6 +569,10 @@ function normalizeTodo(item: unknown): TodoItem | null {
     done: Boolean(record.done),
     starred,
   };
+  if (typeof record.parentId === "string" && record.parentId) todo.parentId = record.parentId;
+  if (record.folded === true) todo.folded = true;
+  if (record.current === true) todo.current = true;
+  if (typeof record.goal === "string" && record.goal.trim()) todo.goal = record.goal;
   const notifyAt = isValidNotifyAt(record.notifyAt)
     ? record.notifyAt
     : isValidNotifyAt(record.deadlineAt)

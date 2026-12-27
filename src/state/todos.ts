@@ -1,4 +1,5 @@
 import type { TodoCompletedVisibility, TodoItem, TodoListConfig, TodoListId, TodoMap, TodoPeriod } from "../types";
+import { createId } from "./storage/shared";
 import { isValidNotifyAt } from "./deadlines";
 import { assignColumn, distributeColumns } from "./columns";
 
@@ -11,12 +12,92 @@ export function todoKey(period: TodoPeriod, id: string): string {
 }
 
 export function getOrderedTodos(todos: TodoItem[] = [], deferredDoneIds: ReadonlySet<string> = new Set()): TodoItem[] {
-  const openTodos = todos.filter((todo) => !todo.done || deferredDoneIds.has(todo.id));
-  const completedTodos = todos.filter((todo) => todo.done && !deferredDoneIds.has(todo.id));
-  return [
-    ...prioritizeStarred(openTodos),
-    ...completedTodos,
-  ];
+  const roots = todos.filter(todo => !todo.parentId);
+  const open = (todo: TodoItem) => !todo.done || deferredDoneIds.has(todo.id);
+  return groupTodos(todos, [...prioritizeStarred(roots.filter(open)), ...roots.filter(todo => !open(todo))]);
+}
+
+/** Only roots participate in pinning and the completed section. Steps keep their manual order. */
+function groupTodos(items: TodoItem[], roots = items.filter(todo => !todo.parentId)): TodoItem[] {
+  const children = indexChildren(items);
+  return roots.flatMap(root => [root, ...(children.get(root.id) ?? [])]);
+}
+
+export function indexChildren(items: TodoItem[]): Map<string, TodoItem[]> {
+  const children = new Map<string, TodoItem[]>();
+  for (const item of items) {
+    if (!item.parentId) continue;
+    if (!children.has(item.parentId)) children.set(item.parentId, []);
+    children.get(item.parentId)!.push(item);
+  }
+  return children;
+}
+
+/** Keep malformed or deeper imported rows as independent reminders, never discard them. */
+export function repairTodoList(items: TodoItem[]): TodoItem[] {
+  const roots = new Map(items.filter(item => !item.parentId).map(item => [item.id, item]));
+  for (const item of items) {
+    if (!item.parentId) continue;
+    const parent = roots.get(item.parentId);
+    if (!parent) delete item.parentId;
+    else if (!item.done) parent.done = false;
+  }
+  return groupTodos(items);
+}
+
+export function setCurrentTodo(todos: TodoMap, period: string, id?: string): TodoMap {
+  if (id && !todos[period]?.some(item => item.id === id && !item.done && item.text.trim())) return todos;
+  const next = cloneTodoMap(todos);
+  for (const [listId, items] of Object.entries(next)) {
+    for (const item of items) {
+      if (listId === period && item.id === id) item.current = true;
+      else delete item.current;
+    }
+  }
+  return next;
+}
+
+export function editTodoDetails(todos: TodoMap, period: string, id: string, changes: Pick<TodoItem, "folded" | "goal">): TodoMap {
+  const list = todos[period]?.slice();
+  const index = list?.findIndex(todo => todo.id === id) ?? -1;
+  if (index < 0) return todos;
+  const todo = { ...list[index], ...changes };
+  if (!todo.folded) delete todo.folded;
+  if (!todo.goal) delete todo.goal;
+  list[index] = todo;
+  return { ...todos, [period]: list };
+}
+
+/** Copy a family between lists, preserving references even if a destination ID collides. */
+export function copyTodoRows(items: TodoItem[], destination: TodoItem[], clearCurrent = false): TodoItem[] {
+  const taken = new Set(destination.map(item => item.id));
+  const ids = new Map<string, string>();
+  for (const item of items) {
+    let id = item.id;
+    while (taken.has(id)) id = createId();
+    ids.set(item.id, id);
+    taken.add(id);
+  }
+  return items.map(item => {
+    const copy = { ...item, id: ids.get(item.id)! };
+    if (clearCurrent) delete copy.current;
+    if (item.parentId && ids.has(item.parentId)) copy.parentId = ids.get(item.parentId);
+    else delete copy.parentId;
+    return copy;
+  });
+}
+
+function afterFamily(list: TodoItem[], index: number): number {
+  const parent = list[index];
+  if (!parent) return list.length;
+  while (list[index + 1]?.parentId === parent.id) index++;
+  return index + 1;
+}
+
+export function nestTodo(todos: TodoMap, period: string, id: string, parentId?: string): TodoMap {
+  const item = todos[period]?.find(todo => todo.id === id);
+  if (!item || item.parentId === parentId || id === parentId) return todos;
+  return dropTodo(todos, { period, id }, period, undefined, parentId, !parentId);
 }
 
 export function addTodo(
@@ -27,13 +108,17 @@ export function addTodo(
 ): TodoMap {
   const next = cloneTodoMap(todos);
   const list = ensureTodoList(next, period);
-  if (!afterId) {
-    const lastOpenIndex = findLastOpenTodoIndex(list);
-    list.splice(lastOpenIndex >= 0 ? lastOpenIndex + 1 : 0, 0, todo);
-    return next;
+  const index = afterId ? list.findIndex(item => item.id === afterId) : findLastOpenTodoIndex(list);
+  const parentId = todo.parentId ?? (afterId ? list[index]?.parentId : undefined);
+  const parent = list.find(item => item.id === parentId && !item.parentId && !item.done);
+  if (parent) {
+    delete parent.folded;
+    const position = list[index]?.parentId === parent.id ? index + 1 : afterFamily(list, list.indexOf(parent));
+    list.splice(position, 0, { ...todo, parentId: parent.id });
+  } else {
+    const position = index >= 0 ? afterFamily(list, index) : afterId ? list.length : 0;
+    list.splice(position, 0, todo);
   }
-  const index = list.findIndex((item) => item.id === afterId);
-  list.splice(index >= 0 ? index + 1 : list.length, 0, todo);
   return next;
 }
 
@@ -44,14 +129,8 @@ export function splitTodo(
   nextTodo: TodoItem,
   before: string,
 ): TodoMap {
-  const next = cloneTodoMap(todos);
-  const list = next[period];
-  if (!list) return next;
-  const index = list.findIndex((item) => item.id === id);
-  if (index < 0) return next;
-  list[index] = { ...list[index], text: before };
-  list.splice(index + 1, 0, nextTodo);
-  return next;
+  if (!todos[period]?.some(item => item.id === id)) return todos;
+  return addTodo(updateTodoText(todos, period, id, before), period, nextTodo, id);
 }
 
 export function updateTodoText(
@@ -76,7 +155,13 @@ export function completeTodo(
 ): TodoMap {
   const next = cloneTodoMap(todos);
   const todo = next[period]?.find((item) => item.id === id);
-  if (todo) todo.done = done;
+  if (!todo) return todos;
+  todo.done = done;
+  for (const item of next[period]) {
+    if (done && item.parentId === id) item.done = true;
+    if (item.done) delete item.current;
+    if (!done && todo.parentId === item.id) item.done = false;
+  }
   return next;
 }
 
@@ -115,7 +200,7 @@ export function setTodoNotifyAt(
 export function removeTodo(todos: TodoMap, period: TodoPeriod, id: string): TodoMap {
   const next = cloneTodoMap(todos);
   if (!next[period]) return next;
-  next[period] = next[period].filter((todo) => todo.id !== id);
+  next[period] = next[period].filter((todo) => todo.id !== id && todo.parentId !== id);
   return next;
 }
 
@@ -128,7 +213,7 @@ export function clearCompleted(todos: TodoMap, period: TodoPeriod): TodoMap {
 
 export function removeEmptyTodo(todos: TodoMap, period: TodoPeriod, id: string): TodoMap {
   const todo = todos[period]?.find((item) => item.id === id);
-  if (!todo || todo.text.trim()) return todos;
+  if (!todo || todo.text.trim() || todo.goal || todos[period].some(item => item.parentId === id)) return todos;
   return removeTodo(todos, period, id);
 }
 
@@ -156,18 +241,46 @@ export function moveTodo(
 ): TodoMap {
   if (sourcePeriod === destinationPeriod && id === targetId) return todos;
 
-  const next = cloneTodoMap(todos);
-  const source = next[sourcePeriod];
-  if (!source) return next;
-  const sourceIndex = source.findIndex((todo) => todo.id === id);
-  if (sourceIndex < 0) return next;
-  const destination = next[destinationPeriod];
-  if (!destination) return next;
-  const targetIndex = targetId ? destination.findIndex((item) => item.id === targetId) : -1;
+  const source = todos[sourcePeriod] ?? [];
+  const index = source.findIndex(todo => todo.id === id);
+  const parentId = sourcePeriod === destinationPeriod ? source[index]?.parentId : undefined;
+  const target = source.findIndex(todo => todo.id === targetId);
+  // Keyboard moves target the original index, drag moves target an insertion boundary.
+  const before = sourcePeriod === destinationPeriod && target > index
+    ? source[afterFamily(source, target)]?.id : targetId;
+  return dropTodo(todos, { period: sourcePeriod, id }, destinationPeriod, before, parentId);
+}
 
-  const [todo] = source.splice(sourceIndex, 1);
-  destination.splice(targetIndex >= 0 ? targetIndex : destination.length, 0, todo);
-  return next;
+export function dropTodo(
+  todos: TodoMap, source: { period: string; id: string }, period: string,
+  beforeId?: string, parentId?: string, liftInPlace = false,
+): TodoMap {
+  const from = todos[source.period];
+  const dest = todos[period];
+  const item = from?.find(row => row.id === source.id);
+  if (!item || !dest) return todos;
+  const same = source.period === period;
+  const family = from.filter(row => row.id === item.id || row.parentId === item.id);
+  const parent = dest.find(row => row.id === parentId);
+  if (parentId && (!parent || parent.parentId || parent.done || family.length > 1 || (same && parent.id === item.id))) return todos;
+  if (same && beforeId && family.some(row => row.id === beforeId) && item.parentId === parentId) return todos;
+  const remaining = from.filter(row => row.id !== item.id && row.parentId !== item.id);
+  const list = same ? remaining : dest.slice();
+  const moved = copyTodoRows(family, list);
+  const before = list.find(row => row.id === beforeId);
+  let position = list.length;
+  if (parent) {
+    moved[0].parentId = parent.id;
+    const index = list.indexOf(parent);
+    if (parent.folded) list[index] = { ...parent, folded: false };
+    position = before?.parentId === parent.id ? list.indexOf(before) : afterFamily(list, index);
+  } else if (liftInPlace || (same && beforeId === item.id && item.parentId)) {
+    position = afterFamily(list, list.findIndex(row => row.id === item.parentId));
+  } else if (before) {
+    position = before.parentId ? afterFamily(list, list.findIndex(row => row.id === before.parentId)) : list.indexOf(before);
+  }
+  list.splice(position, 0, ...moved);
+  return { ...todos, [source.period]: remaining, [period]: list };
 }
 
 export function removeTodoListData(
@@ -221,7 +334,7 @@ function ensureTodoList(todos: TodoMap, period: TodoPeriod): TodoItem[] {
 
 function findLastOpenTodoIndex(todos: TodoItem[]): number {
   for (let index = todos.length - 1; index >= 0; index -= 1) {
-    if (!todos[index].done) return index;
+    if (!todos[index].done && !todos[index].parentId) return index;
   }
   return -1;
 }
@@ -262,7 +375,7 @@ export function getTodoReorderTarget(ordered: TodoItem[], id: string, direction:
 
   const step = direction === -1 ? -1 : 1;
   for (let i = index + step; i >= 0 && i < ordered.length; i += step) {
-    if (getTodoGroupKey(ordered[i]) === key) return { targetId: ordered[i].id };
+    if (ordered[i].parentId === ordered[index].parentId && (ordered[index].parentId || getTodoGroupKey(ordered[i]) === key)) return { targetId: ordered[i].id };
   }
   return null;
 }

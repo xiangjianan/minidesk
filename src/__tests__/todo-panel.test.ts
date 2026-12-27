@@ -10,7 +10,7 @@ import TodoPanel from "../components/TodoPanel.vue";
 import { createSortGap } from "../utils/sortGap";
 import TodoListCreateDialog from "../components/TodoListCreateDialog.vue";
 import { DEFAULT_TITLES } from "../state/defaults";
-import { completeTodo, moveTodo } from "../state/todos";
+import { completeTodo, moveTodo, nestTodo } from "../state/todos";
 import type { PolishKind, PolishStyle, PolishResult } from "../sync/polishClient";
 import type { TodoMap, TodoPeriod } from "../types";
 import { ruleBodies } from "./helpers/css-rules";
@@ -3007,6 +3007,9 @@ describe("TodoPanel", () => {
     expect(wrapper.get(".today-focus-item").classes()).toContain("is-menu-selected");
     expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual([
       "复制",
+      "设为正在做",
+      "添加子任务",
+      "添加目标",
       "设置通知时间",
       "取消星标",
       "删除",
@@ -3664,6 +3667,9 @@ describe("TodoPanel", () => {
     expect(wrapper.findAll(".todo-item")[1].classes()).toContain("is-menu-selected");
     expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual([
       "复制",
+      "设为正在做",
+      "添加子任务",
+      "添加目标",
       "设置通知时间",
       "星标",
       "删除",
@@ -3779,88 +3785,65 @@ describe("TodoPanel", () => {
     wrapper.unmount();
   });
 
-  it("toggles a four-space indent prefix on the focused reminder with Tab", async () => {
-    const Harness = defineComponent({
-      components: { TodoPanel },
-      setup() {
-        const todos = ref<TodoMap>({
-          morning: [{ id: "a", text: "提醒事项", done: false }],
-          noon: [],
-          evening: [],
-        });
-        const update = (period: TodoPeriod, id: string, text: string) => {
-          todos.value = {
-            ...todos.value,
-            [period]: todos.value[period].map((todo) => (todo.id === id ? { ...todo, text } : todo)),
-          };
-        };
-        return { todos, update, titles: DEFAULT_TITLES };
-      },
-      template: '<TodoPanel :todos="todos" :titles="titles" @update="update" />',
-    });
-
-    const wrapper = mount(Harness, {
-      global: {
-        stubs: {
-          Button: true,
-          Dropdown: dropdownStub,
-          NDropdown: dropdownStub,
-          NTooltip: tooltipStub,
+  it("uses Tab and Shift+Tab to nest and lift without changing the caret or the text", async () => {
+    const todos = ref<TodoMap>({ morning: [
+      { id: "a", text: "任务", done: false },
+      { id: "b", text: "提醒事项", done: false },
+    ] });
+    const wrapper = mount(TodoPanel, {
+      attachTo: document.body,
+      props: {
+        todos: todos.value, titles: DEFAULT_TITLES,
+        onNest: (period, id, parentId) => {
+          todos.value = nestTodo(todos.value, period, id, parentId);
+          void wrapper.setProps({ todos: todos.value });
         },
       },
     });
-
-    const input = wrapper.get("input.todo-input");
+    await wrapper.get("input.todo-input").trigger("keydown", { key: "Tab" });
+    expect(wrapper.emitted("nest")).toBeUndefined();
+    const input = wrapper.get<HTMLInputElement>('input[data-todo-id="b"]');
+    input.element.focus();
+    input.element.setSelectionRange(2, 2);
     await input.trigger("keydown", { key: "Tab" });
     await nextTick();
-    expect((input.element as HTMLInputElement).value).toBe("    提醒事项");
-
-    await input.trigger("keydown", { key: "Tab" });
-    await nextTick();
-    expect((input.element as HTMLInputElement).value).toBe("提醒事项");
-
+    expect(wrapper.get(".is-subtask input.todo-input").element).toBe(input.element);
+    expect(input.element.selectionStart).toBe(2);
+    expect(input.element.value).toBe("提醒事项");
+    expect(wrapper.get(".step-toggle").text()).toBe("0/1");
+    await input.trigger("keydown", { key: "Tab", shiftKey: true });
+    expect(wrapper.find(".is-subtask").exists()).toBe(false);
+    expect(wrapper.emitted("update")).toBeUndefined();
     wrapper.unmount();
   });
 
-  it("keeps the caret column when toggling the Tab indent", async () => {
-    const Harness = defineComponent({
-      components: { TodoPanel },
-      setup() {
-        const todos = ref<TodoMap>({
-          morning: [{ id: "a", text: "提醒事项", done: false }],
-          noon: [],
-          evening: [],
-        });
-        const update = (period: TodoPeriod, id: string, text: string) => {
-          todos.value = {
-            ...todos.value,
-            [period]: todos.value[period].map((todo) => (todo.id === id ? { ...todo, text } : todo)),
-          };
-        };
-        return { todos, update, titles: DEFAULT_TITLES };
-      },
-      template: '<TodoPanel :todos="todos" :titles="titles" @update="update" />',
-    });
-
-    const wrapper = mount(Harness, {
+  it("shows pinned child context, current step and parent progress even when folded", async () => {
+    const morning = [
+      { id: "p", text: "Ship", goal: "Publish a demo", done: false, current: true, folded: true },
+      { id: "one", text: "Build", done: true, parentId: "p" },
+      { id: "two", text: "Test", done: false, parentId: "p", starred: true },
+    ];
+    const wrapper = mount(TodoPanel, {
       attachTo: document.body,
-      global: {
-        stubs: {
-          Button: true,
-          Dropdown: dropdownStub,
-          NDropdown: dropdownStub,
-          NTooltip: tooltipStub,
-        },
-      },
+      props: { todos: { morning }, titles: DEFAULT_TITLES, language: "en", notificationFlashKeys: ["morning:two"] },
     });
-
-    const inputElement = wrapper.get("input.todo-input").element as HTMLInputElement;
-    inputElement.setSelectionRange(2, 2);
-    await wrapper.get("input.todo-input").trigger("keydown", { key: "Tab" });
+    expect(wrapper.findAll(".todo-item")).toHaveLength(1);
+    expect(wrapper.get(".todo-item").classes()).toContain("is-notify-flashing");
+    expect(wrapper.get(".step-parent").text()).toBe("Ship");
+    expect(wrapper.get(".step-toggle").text()).toBe("1/2");
+    await wrapper.get(".step-toggle").trigger("click");
+    expect(wrapper.emitted("details")?.[0]).toEqual(["morning","p",{ folded: false }]);
+    expect(wrapper.get(".current-task .goal").text()).toBe("Publish a demo");
+    expect(wrapper.get('[aria-current="step"]').text()).toBe("Test");
+    await wrapper.get('[aria-label="Focus on this task"]').trigger("click");
+    expect(wrapper.get(".todo-content-scroll").isVisible()).toBe(false);
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     await nextTick();
-
-    // caret shifts right by 4 to stay at the same logical column
-    expect(inputElement.selectionStart).toBe(6);
+    expect(wrapper.get(".todo-content-scroll").isVisible()).toBe(true);
+    await wrapper.get(".is-next input").setValue(true);
+    expect(wrapper.emitted("complete")?.[0].slice(0,3)).toEqual(["morning","two",true]);
+    await wrapper.setProps({ todos: { morning: [] } });
+    expect(wrapper.find(".current-task").exists()).toBe(false);
     wrapper.unmount();
   });
 
@@ -4108,6 +4091,9 @@ describe("TodoPanel", () => {
     expect(wrapper.get(".todo-item").classes()).toContain("is-menu-selected");
     expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual([
       "复制",
+      "设为正在做",
+      "添加子任务",
+      "添加目标",
       "设置通知时间",
       "星标",
       "删除",
@@ -4173,6 +4159,9 @@ describe("TodoPanel", () => {
     expect(event.defaultPrevented).toBe(true);
     expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual([
       "复制",
+      "设为正在做",
+      "添加子任务",
+      "添加目标",
       "设置通知时间",
       "星标",
       "删除",
@@ -4323,6 +4312,9 @@ describe("TodoPanel", () => {
     expect(wrapper.findAll(".dropdown-option").map((option) => option.text())).toEqual([
       "复制",
       "粘贴",
+      "设为正在做",
+      "添加子任务",
+      "添加目标",
       "设置通知时间",
       "星标",
       "删除",

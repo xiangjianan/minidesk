@@ -23,7 +23,7 @@ function withoutEmptyTodoDrafts(state: BoardState): BoardState {
       ...workspace,
       todos: Object.fromEntries(Object.entries(workspace.todos).map(([id, todos]) => [
         id,
-        todos.filter((todo) => todo.text.trim() || todo.done || Object.keys(todo).some((key) => !["id", "text", "done"].includes(key))),
+        todos.filter((todo) => todo.text.trim() || todo.done || Object.keys(todo).some((key) => !["id", "text", "done", "parentId"].includes(key))),
       ])),
     })),
   };

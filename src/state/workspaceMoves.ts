@@ -3,8 +3,8 @@ import { DEFAULT_IMAGE_GROUP_ID, normalizeImageGroups, resolveImageGroupId } fro
 import { getDisplayTodoListTitle } from "./i18n";
 import { mergeDuplicateTodoLists } from "./todoListNames";
 import { createId } from "./storage";
-import { addTodo as addTodoToMap, removeTodo as removeTodoFromMap } from "./todos";
-import type { AppLanguage, QuickButton, QuickTag, TodoItem, TodoListId, TodoMap, WorkspaceData } from "../types";
+import { addTodo as addTodoToMap, copyTodoRows, removeTodo as removeTodoFromMap } from "./todos";
+import type { AppLanguage, QuickButton, QuickTag, TodoListId, TodoMap, WorkspaceData } from "../types";
 
 /**
  * 跨工作空间移动：快捷按钮/标签、提醒列表/单条提醒、便签 Tab 页。
@@ -135,7 +135,7 @@ export function moveTodoListToWorkspace(
       to: mergeDuplicateTodoLists({
         ...to,
         todoLists: [...to.todoLists, { ...list, id: movedListId, title: getDisplayTodoListTitle(list, language) }],
-        todos: { ...to.todos, [movedListId]: movedTodos.map((todo) => ({ ...todo })) },
+        todos: { ...to.todos, [movedListId]: copyTodoRows(movedTodos, [], true) },
         showCompletedTodos: movedVisibility === undefined
           ? to.showCompletedTodos
           : { ...to.showCompletedTodos, [movedListId]: movedVisibility },
@@ -161,14 +161,14 @@ export function moveTodoToWorkspace(
     if (!todo) return null;
     if (!to.todoLists.some((list) => list.id === toListId)) return null;
 
-    const moved: TodoItem = {
-      ...todo,
-      id: uniqueIdAmong((to.todos[toListId] ?? []).map((item) => item.id), todo.id),
-    };
+    const family = from.todos[fromListId].filter(item => item.id === todoId || item.parentId === todoId);
+    const [root, ...steps] = copyTodoRows(family, to.todos[toListId] ?? [], true);
+    const todos = addTodoToMap(to.todos, toListId, root);
+    todos[toListId].splice(todos[toListId].indexOf(root) + 1, 0, ...steps);
 
     return {
       from: { ...from, todos: removeTodoFromMap(from.todos, fromListId, todoId) },
-      to: { ...to, todos: addTodoToMap(to.todos, toListId, moved) },
+      to: { ...to, todos },
     };
   });
 }

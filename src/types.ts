@@ -109,6 +109,10 @@ export interface QuickButton {
 }
 
 export interface TodoItem {
+  parentId?: string;
+  folded?: boolean;
+  goal?: string;
+  current?: boolean;
   id: string;
   text: string;
   done: boolean;

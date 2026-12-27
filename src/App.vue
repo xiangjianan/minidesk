@@ -61,6 +61,10 @@ import {
   assignTodoListColumn,
   clearCompleted,
   completeTodo,
+  dropTodo,
+  editTodoDetails,
+  nestTodo,
+  setCurrentTodo,
   moveTodo as moveTodoInMap,
   removeEmptyTodo,
   removeTodo as removeTodoFromMap,
@@ -519,13 +523,18 @@ function runQuickButtonFromPalette(id: string): void {
   });
 }
 
+const todoPanel = ref<InstanceType<typeof TodoPanel> | null>(null);
+
 async function selectTodoFromPalette(period: string, id: string): Promise<void> {
   const workspace = activeWorkspace.value;
   const list = workspace.todoLists.find(item => item.id === period);
   const todo = workspace.todos[period]?.find(item => item.id === id);
   if (!list || !todo) return;
+  todoPanel.value?.leaveTaskFocus();
+  const folded = todo.parentId && workspace.todos[period].some(item => item.id === todo.parentId && item.folded);
+  if (folded && todo.parentId) workspace.todos = editTodoDetails(workspace.todos, period, todo.parentId, { folded: false });
   const switched = followFullscreenResult("todos", period);
-  if (switched || !workspace.zoneVisibility.tasks || list.collapsed || (todo.done && !workspace.showCompletedTodos[period])) {
+  if (folded || switched || !workspace.zoneVisibility.tasks || list.collapsed || (todo.done && !workspace.showCompletedTodos[period])) {
     workspace.zoneVisibility.tasks = true;
     list.collapsed = false;
     if (todo.done) workspace.showCompletedTodos[period] = true;
@@ -3253,6 +3262,9 @@ function removeTodoList(listId: TodoListId, anchor?: HTMLElement): void {
     const workspace = state.workspaces.find((item) => item.id === workspaceId);
     if (!workspace || workspace.todoLists.some((item) => item.id === listId)) return;
     workspace.todoLists.splice(Math.min(index, workspace.todoLists.length), 0, removedList);
+    if (Object.values(workspace.todos).some(list => list.some(item => item.current))) {
+      for (const item of removedTodos) delete item.current;
+    }
     workspace.todos[listId] = removedTodos;
     if (movedInboxTarget && workspace.inbox?.code === inbox?.code && workspace.inbox.todoListId === fallbackList.id) workspace.inbox.todoListId = listId;
     if (completedVisible !== undefined) workspace.showCompletedTodos[listId] = completedVisible;
@@ -3312,9 +3324,39 @@ function assignTodoListSections(
   persistNow();
 }
 
-function createTodo(period: TodoPeriod, afterId?: string): void {
+function changeTodoDetails(period: TodoPeriod, id: string, changes: Pick<TodoItem, "goal" | "folded">): void {
+  activeWorkspace.value.todos = editTodoDetails(activeWorkspace.value.todos, period, id, changes);
+  persistNow();
+}
+
+function changeCurrentTodo(period: TodoPeriod, id?: string): void {
+  activeWorkspace.value.todos = setCurrentTodo(activeWorkspace.value.todos, period, id);
+  persistNow();
+}
+
+function changeTodoParent(period: TodoPeriod, id: string, parentId?: string): void {
+  const next = nestTodo(activeWorkspace.value.todos, period, id, parentId);
+  if (next === activeWorkspace.value.todos) return;
+  activeWorkspace.value.todos = next;
+  persistNow();
+}
+
+function handleTreeDrop(source: DraggedTodo, period: TodoPeriod, beforeId?: string, parentId?: string): void {
+  const next = dropTodo(activeWorkspace.value.todos, source, period, beforeId, parentId);
+  if (next === activeWorkspace.value.todos) return;
+  activeWorkspace.value.todos = next;
+  persistNow();
+  scheduleNextTodoNotification();
+}
+
+function createTodo(period: TodoPeriod, afterId?: string, parentId?: string): void {
   if (!isConfiguredTodoListId(period)) return;
-  if (!afterId) {
+  if (parentId) {
+    if (!getTodos(period).some(todo => todo.id === parentId && !todo.parentId && !todo.done)) return;
+    const list = activeWorkspace.value.todoLists.find(item => item.id === period);
+    if (list) list.collapsed = false;
+  }
+  if (!afterId && !parentId) {
     const blankTodo = findOpenBlankTodo();
     if (blankTodo) {
       cancelEmptyTodoRemoval(blankTodo.period, blankTodo.id);
@@ -3336,6 +3378,7 @@ function createTodo(period: TodoPeriod, afterId?: string): void {
       id,
       text: "",
       done: false,
+      ...(parentId ? { parentId } : {}),
     },
     afterId,
   );
@@ -3385,7 +3428,8 @@ function createTodosFromText(period: TodoPeriod, items: string[] | PolishTodoIte
 
 function findOpenBlankTodo(): { period: TodoPeriod; id: string } | undefined {
   for (const period of getTodoListIds()) {
-    const blankTodo = getTodos(period).find((todo) => !todo.done && todo.text.trim().length === 0);
+    const items = getTodos(period);
+    const blankTodo = items.find(todo => !todo.done && !todo.goal && !todo.text.trim() && !items.some(child => child.parentId === todo.id));
     if (blankTodo) return { period, id: blankTodo.id };
   }
   return undefined;
@@ -3448,10 +3492,9 @@ function splitTodo(period: TodoPeriod, id: string, before: string, after: string
 
 function complete(period: TodoPeriod, id: string, done: boolean, anchor?: HTMLElement): void {
   if (!isConfiguredTodoListId(period)) return;
-  // 完成 = 保留全部专注数据（贴图/随手记/累计时长）作追溯备份，徽标继续可读可续做；
-  // 只有真正删除提醒事项（deleteTodoNow 连坐）才清空对应图片与文本。
   activeWorkspace.value.todos = completeTodo(activeWorkspace.value.todos, period, id, done);
   persistNow();
+  scheduleNextTodoNotification();
   if (done) showBubble("todoCompleted", anchor);
 }
 
@@ -3479,9 +3522,10 @@ function deleteTodoNow(period: TodoPeriod, id: string, anchor?: HTMLElement): bo
   const index = getTodos(period).findIndex((todo) => todo.id === id);
   if (index < 0) return false;
   const workspaceId = activeWorkspace.value.id;
-  const deletedTodo = JSON.parse(JSON.stringify(getTodos(period)[index])) as TodoItem;
+  const deleted = getTodos(period).filter(todo => todo.id === id || todo.parentId === id).map(todo => ({ ...todo }));
   activeWorkspace.value.todos = removeTodoFromMap(activeWorkspace.value.todos, period, id);
   persistNow();
+  scheduleNextTodoNotification();
   showBubble("deleteTodo", anchor, {
     hideCompanionAfter: true,
     position: "pointer",
@@ -3492,7 +3536,11 @@ function deleteTodoNow(period: TodoPeriod, id: string, anchor?: HTMLElement): bo
       if (!workspace || !workspace.todoLists.some((list) => list.id === period)) return;
       const todos = workspace.todos[period] ?? [];
       if (todos.some((todo) => todo.id === id)) return;
-      todos.splice(Math.min(index, todos.length), 0, deletedTodo);
+      if (Object.values(workspace.todos).some(list => list.some(item => item.current))) {
+        for (const item of deleted) delete item.current;
+      }
+      if (deleted[0].parentId && !todos.some(item => item.id === deleted[0].parentId)) delete deleted[0].parentId;
+      todos.splice(Math.min(index, todos.length), 0, ...deleted);
       workspace.todos[period] = todos;
       persistNow();
       scheduleNextTodoNotification();
@@ -4711,6 +4759,11 @@ function moveItem<T extends { id: string }>(items: T[], dragId: string, targetId
 
       <template #tasks>
         <TodoPanel
+          ref="todoPanel"
+          @details="changeTodoDetails"
+          @current="changeCurrentTodo"
+          @nest="changeTodoParent"
+          @tree-drop="handleTreeDrop"
           :workspace-id="state.activeWorkspaceId"
           :fullscreen-id="activeWorkspace.fullscreenGroups?.todos ?? null"
           @update:fullscreen-id="updateFullscreenGroup('todos', $event)"

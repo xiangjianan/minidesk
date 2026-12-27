@@ -4,7 +4,7 @@ import { isDocumentPictureInPictureSupported, openDocumentPipWindow, type Docume
 export function useGroupPip(
   workspaceId: () => string | undefined,
   groups: () => readonly { id: string; title?: string }[],
-  mountClass: "quick-tag-group" | "todo-section",
+  mountClass: "quick-tag-group" | "todo-section" | "current-task-root",
   getColor: (id: string) => string | undefined,
 ) {
   const pipSupported = isDocumentPictureInPictureSupported();
@@ -37,6 +37,7 @@ export function useGroupPip(
         title: group.title,
         bodyClassName: "pip-body workbench-shell",
         mountClassName: "group-pip-root " + mountClass,
+        ...(mountClass === "current-task-root" ? { height: 272, width: 360 } : {}),
         onClose: () => {
           if (current.value?.session === session) current.value = null;
         },

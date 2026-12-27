@@ -11,6 +11,8 @@ import { installPointerSort } from "../utils/pointerSort";
 import { isGroupDropBefore } from "../utils/groupDrop";
 import { createStickyCollapseController } from "../utils/stickyCollapse";
 import { createGroupFocusMorph } from "../utils/groupFocusMorph";
+import CurrentTask from "./CurrentTask.vue";
+import TodoTaskDialog from "./TodoTaskDialog.vue";
 import TodoListCreateDialog from "./TodoListCreateDialog.vue";
 import { computed, h, nextTick, onMounted, onUnmounted, onUpdated, ref, shallowReactive, watch } from "vue";
 import type { Component, VNode } from "vue";
@@ -39,6 +41,7 @@ import {
   Trash2 as TrashOutline,
   Ellipsis,
   Smartphone,
+  Play, Square, Target, ListPlus, ListMinus,
 } from "lucide-vue-next";
 import { NDatePicker, NIcon, NModal, NButton } from "naive-ui";
 import type { DropdownOption } from "naive-ui";
@@ -72,7 +75,7 @@ import type {
   TodoStarChange,
   WorkspaceMoveTarget,
 } from "../types";
-import { TODO_DENSITY_THRESHOLD, countOverdueTodos, formatOverdueBadgeCount, getOrderedTodos, getTodoDropMoveTarget, getTodoReorderTarget, todoKey } from "../state/todos";
+import { indexChildren, TODO_DENSITY_THRESHOLD, countOverdueTodos, formatOverdueBadgeCount, getOrderedTodos, getTodoDropMoveTarget, getTodoReorderTarget, todoKey } from "../state/todos";
 import { clampCaret } from "../utils/caret";
 import { splitDroppedTodoText } from "../utils/textEditor";
 import { copySelection, copyTextToClipboard, getSelectionRange, probeClipboardForTextPaste } from "../utils/clipboard";
@@ -125,7 +128,11 @@ const emit = defineEmits<{
   notifyPresetTimesChange: [times: string[]];
   notifyPresetMinutesChange: [minutes: number[]];
   assignListColumn: [draggedId: TodoListId, targetColumn: number, anchorId: TodoListId | null, insertBefore: boolean];
-  create: [period: TodoPeriod, afterId?: string];
+  create: [period: TodoPeriod, afterId?: string, parentId?: string];
+  current: [period: TodoPeriod, id?: string];
+  details: [period: TodoPeriod, id: string, changes: Pick<TodoItem, "goal" | "folded">];
+  nest: [period: TodoPeriod, id: string, parentId?: string];
+  treeDrop: [source: DraggedTodo, period: TodoPeriod, beforeId?: string, parentId?: string];
   update: [period: TodoPeriod, id: string, text: string];
   split: [period: TodoPeriod, id: string, before: string, after: string];
   complete: [period: TodoPeriod, id: string, done: boolean, anchor?: HTMLElement];
@@ -510,6 +517,13 @@ const menuOptions = computed<DropdownOption[]>(() => {
         children: POLISH_STYLE_ENTRIES.map(({ key, labelKey }) => ({ label: uiText.value.common[labelKey], key })),
       });
     }
+    if (todo && !todo.done && todo.text.trim()) {
+      options.push({ label: todo.current ? uiText.value.todo.stop : uiText.value.todo.start, key: "current", icon: renderIcon(todo.current ? Square : Play) });
+      options.push(todo.parentId
+        ? { label: uiText.value.todo.lift, key: "lift", icon: renderIcon(ListMinus) }
+        : { label: uiText.value.todo.addChild, key: "add-child", icon: renderIcon(ListPlus) });
+      options.push({ label: todo.goal ? uiText.value.todo.editGoal : uiText.value.todo.addGoal, key: "goal", icon: renderIcon(Target) });
+    }
     options.push({
       label: isValidNotifyAt(todo?.notifyAt) ? uiText.value.todo.editNotify : uiText.value.todo.setNotify,
       key: "notify",
@@ -583,7 +597,7 @@ const contentTodoLists = computed<{ id: TodoListId }[]>((previous) => {
 // invalidate the memo, while changing only column assignments keeps it stable.
 const todoRenderSignatures = computed<Record<TodoListId, unknown[][]>>((previous) => Object.fromEntries(
   contentTodoLists.value.map(({ id }) => {
-    const next = getTodos(id).map(todo => [todo.id, todo.text, todo.done, todo.starred, todo.notifyAt]);
+    const next = getTodos(id).map(todo => [todo.id, todo.text, todo.done, todo.starred, todo.notifyAt, todo.parentId, todo.folded, todo.goal, todo.current]);
     const cached = previous?.[id];
     return [id, cached && cached.length === next.length && next.every((fields, index) =>
       fields.every((value, field) => value === cached[index]?.[field]),
@@ -601,13 +615,47 @@ const ordered = computed(() =>
   ) as TodoMap,
 );
 
+const taskDialog = ref<InstanceType<typeof TodoTaskDialog>>();
+const taskFocused = ref(false);
+const children = computed(() => Object.fromEntries(contentTodoLists.value.map(({ id }) => [id, indexChildren(getTodos(id))])));
+const currentTask = computed(() => {
+  for (const { id: period } of contentTodoLists.value) {
+    const task = getTodos(period).find(item => item.current && !item.done);
+    if (task) return {
+      period, task,
+      parent: task.parentId ? getTodoById(period, task.parentId) : undefined,
+      steps: children.value[period].get(task.id) ?? [],
+    };
+  }
+});
+function leaveTaskFocus() { taskFocused.value = false; }
+defineExpose({ leaveTaskFocus });
+watch(() => props.workspaceId, leaveTaskFocus);
+watch(currentTask, task => { if (!task) leaveTaskFocus(); });
+
+function editGoal(period: string, task: TodoItem, anchor?: HTMLElement) {
+  taskDialog.value?.open("goal", task, anchor, goal => {
+    if (getTodoById(period, task.id)) emit("details", period, task.id, { goal });
+  });
+}
+
+function removeTask(period: string, task: TodoItem, anchor?: HTMLElement) {
+  const remove = () => emit("remove", period, task.id, anchor);
+  if (children.value[period]?.has(task.id)) taskDialog.value?.open("delete", task, anchor, remove);
+  else remove();
+}
+
+function toggleSteps(period: string, task: TodoItem) {
+  emit("details", period, task.id, { folded: !task.folded });
+}
+
 const periodStats = computed(() =>
   Object.fromEntries(
     contentTodoLists.value.map((list) => {
       const period = list.id;
       const todos = getTodos(period);
-      const total = todos.length;
-      const done = todos.filter((todo) => todo.done).length;
+      const total = todos.filter(todo => !todo.parentId).length;
+      const done = todos.filter(todo => !todo.parentId && todo.done).length;
       return [period, `${done}/${total}`];
     }),
   ) as Record<TodoListId, string>,
@@ -658,11 +706,13 @@ const visibleOrdered = computed(() =>
     contentTodoLists.value.map((list) => {
       const period = list.id;
       const deferredIds = getDeferredTodoIds(period);
+      const folded = new Set(getTodos(period).filter(todo => todo.folded).map(todo => todo.id));
       return [
         period,
-        isCompletedVisible(period)
-          ? ordered.value[period]
-          : ordered.value[period].filter((todo) => !todo.done || deferredIds.has(todo.id)),
+        ordered.value[period].filter(todo => {
+          if (todo.parentId && folded.has(todo.parentId)) return false;
+          return isCompletedVisible(period) || !todo.done || deferredIds.has(todo.id);
+        }),
       ];
     }),
   ) as TodoMap,
@@ -755,6 +805,11 @@ function toggleListFocus(listId: TodoListId): void {
 
 function handleFocusEscape(event: KeyboardEvent): void {
   if (event.key !== "Escape" || event.defaultPrevented) return;
+  if (taskFocused.value && !isImeComposing(event) && !document.querySelector("dialog[open]")) {
+    event.preventDefault();
+    leaveTaskFocus();
+    return;
+  }
   if (!fullscreenListId.value || menu.value || notifyPicker.value || editingTodoKey.value || editingListTitleIds.value.size > 0 || isImeComposing(event)) return;
   event.preventDefault();
   exitListFocus();
@@ -922,7 +977,11 @@ function handleTodoItemDrop(event: DragEvent, period: TodoPeriod, targetId: stri
   }
   event.preventDefault();
   event.stopPropagation();
-  emitTodoDropMove(dragged.value, period, getTodoItemDropTargetId(event, period, targetId));
+  const before = getTodoItemDropTargetId(event, period, targetId);
+  const parent = dropParent(event, period, before);
+  if (parent || children.value[period]?.size || children.value[dragged.value.period]?.size) {
+    emit("treeDrop", dragged.value, period, before, parent);
+  } else emitTodoDropMove(dragged.value, period, before);
 }
 
 function handleTodoSectionDrop(event: DragEvent, period: TodoPeriod): void {
@@ -1006,8 +1065,6 @@ function handleEnter(event: KeyboardEvent, period: TodoPeriod, todo: TodoItem): 
   const after = input.value.slice(end);
   emit("split", period, todo.id, before, after);
 }
-
-const TODO_INDENT = "    ";
 
 function getAdjacentTodoInput(currentInput: HTMLInputElement, direction: -1 | 1): HTMLInputElement | null {
   const list = currentInput.closest<HTMLElement>(".todo-list, .today-focus-list");
@@ -1123,12 +1180,32 @@ function handleTodoTab(event: KeyboardEvent, period: TodoPeriod, todo: TodoItem)
   if (isImeComposing(event)) return;
   event.preventDefault();
   const input = event.currentTarget as HTMLInputElement;
-  const indented = input.value.startsWith(TODO_INDENT);
-  const nextText = indented ? input.value.slice(TODO_INDENT.length) : `${TODO_INDENT}${input.value}`;
-  if (!todo.done) editingTodoKey.value = todoKey(period, todo.id);
-  emit("update", period, todo.id, nextText);
-  const caret = input.selectionStart ?? input.value.length;
-  restoreTodoCaret(input, caret + (indented ? -TODO_INDENT.length : TODO_INDENT.length));
+  if (todo.done) return;
+  const caret = input.selectionStart ?? 0;
+  if (event.shiftKey) {
+    if (todo.parentId) emit("nest", period, todo.id);
+    else if (todo.text.startsWith("    ")) {
+      // A legacy indent was stored as literal spaces. Only remove it on explicit outdent.
+      emit("update", period, todo.id, todo.text.slice(4));
+      restoreTodoCaret(input, Math.max(0, caret - 4));
+      return;
+    } else return;
+  } else {
+    if (todo.parentId || children.value[period].has(todo.id)) return;
+    const rows = visibleOrdered.value[period];
+    const previous = rows[rows.findIndex(item => item.id === todo.id) - 1];
+    if (!previous) return;
+    const parentId = previous.parentId ?? previous.id;
+    const parent = getTodoById(period, parentId);
+    if (!parent || parent.done || !parent.text.trim()) return;
+    emit("nest", period, todo.id, parentId);
+  }
+  todoReorderBlurGuard++;
+  nextTick(() => {
+    input.focus({ preventScroll: true });
+    restoreTodoCaret(input, caret);
+    todoReorderBlurGuard--;
+  });
 }
 
 function getTodoLink(todo: TodoItem): string | undefined {
@@ -1136,7 +1213,17 @@ function getTodoLink(todo: TodoItem): string | undefined {
   return match?.replace(/[),.;!?，。；！？]+$/, "");
 }
 
-function handleChecked(period: TodoPeriod, id: string, checked: boolean): void {
+function handleChecked(period: TodoPeriod, id: string, checked: boolean, anchor?: HTMLElement): void {
+  const task = getTodoById(period, id);
+  if (task && checked && children.value[period]?.get(id)?.some(item => !item.done)) {
+    if (anchor?.tagName === "INPUT") (anchor as HTMLInputElement).checked = task.done;
+    taskDialog.value?.open("finish", task, anchor, () => applyChecked(period, id, true));
+    return;
+  }
+  applyChecked(period, id, checked);
+}
+
+function applyChecked(period: TodoPeriod, id: string, checked: boolean): void {
   const key = `${period}:${id}`;
   clearPendingReorder(key);
   if (checked) {
@@ -1500,7 +1587,7 @@ function handleTodoDragStart(event: DragEvent, period: TodoPeriod, todo: TodoIte
   dragged.value = { period, id: todo.id };
   if (!event.dataTransfer) return;
   const anchor = event.currentTarget as HTMLElement;
-  beginDragDelete(() => emit("remove", period, todo.id, anchor));
+  beginDragDelete(() => removeTask(period, todo, anchor));
   event.dataTransfer.effectAllowed = "copyMove";
   event.dataTransfer.setData("application/x-todo-id", `${period}:${todo.id}`);
   event.dataTransfer.setData("application/x-todo-text", todo.text);
@@ -1930,7 +2017,13 @@ async function handleMenuSelect(key: string): Promise<void> {
     const todo = getTodoById(period, id);
     emit("star", { period, id, starred: !todo?.starred, anchor });
   }
-  if (key === "delete") emit("remove", period, id, anchor ?? getTodoSectionAnchor(period));
+  const task = getTodoById(period, id);
+  if (!task) return;
+  if (key === "delete") removeTask(period, task, anchor ?? getTodoSectionAnchor(period));
+  if (key === "goal") editGoal(period, task, anchor);
+  if (key === "current") emit("current", period, task.current ? undefined : id);
+  if (key === "lift") emit("nest", period, id);
+  if (key === "add-child") emit("create", period, undefined, id);
 }
 
 
@@ -1975,7 +2068,11 @@ function isTodoHighlighted(period: TodoPeriod, id: string): boolean {
 }
 
 function isTodoNotificationFlashing(period: TodoPeriod, id: string): boolean {
-  return props.notificationFlashKeys.includes(todoKey(period, id));
+  if (!props.notificationFlashKeys.length) return false;
+  if (props.notificationFlashKeys.includes(todoKey(period, id))) return true;
+  const steps = children.value[period]?.get(id);
+  return Boolean(steps && getTodoById(period, id)?.folded &&
+    steps.some(step => props.notificationFlashKeys.includes(todoKey(period, step.id))));
 }
 
 function listHasNotificationFlash(listId: TodoListId): boolean {
@@ -2255,22 +2352,54 @@ function getListIdFromDragEvent(event: DragEvent): TodoListId | null {
   return (el?.dataset.listId as TodoListId) ?? null;
 }
 
+function dropParent(event: DragEvent, period: string, beforeId?: string): string | undefined {
+  const source = dragged.value;
+  const list = todoSectionRefs.get(period)?.querySelector(".todo-list");
+  if (!source || !list || children.value[source.period]?.has(source.id)) return;
+  const bounds = list.getBoundingClientRect();
+  const isChild = getTodoById(source.period, source.id)?.parentId;
+  if (!bounds.width || event.clientX - bounds.left < (isChild ? 29 : 42)) return;
+  const rows = visibleOrdered.value[period];
+  const end = beforeId ? rows.findIndex(item => item.id === beforeId) : rows.length;
+  const previous = rows.slice(0, end).reverse().find(row => source.period !== period || source.id !== row.id);
+  if (!previous) return;
+  const parent = getTodoById(period, previous.parentId ?? previous.id);
+  if (parent && !parent.done && parent.text.trim()) return parent.id;
+}
+
+let dropHint: HTMLElement | undefined;
+function clearDropHint() {
+  dropHint?.classList.remove("is-drop-parent");
+  dropHint = undefined;
+}
+
 function handleTodoDragOver(event: DragEvent): void {
   const types = Array.from(event.dataTransfer?.types ?? []);
   if ((types.includes("text/plain") || types.includes("application/x-quick-text")) && !types.includes("Files")) {
     dragHoverListId.value = getListIdFromDragEvent(event);
   }
   if (dragged.value) {
+    clearDropHint();
+    const period = getListIdFromDragEvent(event);
+    if (period) {
+      const parentId = dropParent(event, period, getTodoDropTargetId(event, period));
+      if (parentId) {
+        dropHint = getVisibleTodoItemElements(period).find(el => el.dataset.todoId === parentId);
+        dropHint?.classList.add("is-drop-parent");
+      }
+    }
     if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
     todoDragScroll.update(findDragScrollContainer(event.target, "todo-list-scrollbar"), event.clientY);
   }
 }
 
 function handleTodoDragLeave(): void {
+  clearDropHint();
   dragHoverListId.value = null;
 }
 
 function handleTodoDragEnd(): void {
+  dragged.value = null;
   handleTodoDragLeave();
   todoDragScroll.stop();
 }
@@ -2297,6 +2426,10 @@ function getTodoDropTargetId(event: DragEvent, period: TodoPeriod): string | und
 }
 
 function emitTodoDropMove(draggedTodo: DraggedTodo, destinationPeriod: TodoPeriod, beforeId?: string): void {
+  if (children.value[destinationPeriod]?.size || children.value[draggedTodo.period]?.size) {
+    emit("treeDrop", draggedTodo, destinationPeriod, beforeId);
+    return;
+  }
   emitTodoMove(draggedTodo, destinationPeriod, getTodoDropMoveTarget(
     props.todos, draggedTodo.period, draggedTodo.id, destinationPeriod, beforeId,
   ));
@@ -2329,7 +2462,7 @@ function buildTodoListEntries(period: TodoListId, todos: TodoItem[], deferredDon
   const entries: TodoListEntry[] = [];
   let completedDividerAdded = false;
   todos.forEach((todo) => {
-    if (todo.done && !deferredDoneIds.has(todo.id) && !completedDividerAdded) {
+    if (!todo.parentId && todo.done && !deferredDoneIds.has(todo.id) && !completedDividerAdded) {
       entries.push({ type: "divider", id: `completed-${todo.id}`, period });
       completedDividerAdded = true;
     }
@@ -2403,7 +2536,12 @@ onUnmounted(() => focusRegionAnimation?.cancel());
           @click.stop="openPanelMenu($event, true)"><NIcon :component="Ellipsis" /></button>
       </div>
     </div>
-    <div class="todo-content-scroll" :class="{ 'is-multi-column': columnCount > 1 }">
+    <TodoTaskDialog ref="taskDialog" :key="workspaceId" :language="language" />
+    <CurrentTask v-if="currentTask" :task="currentTask.task" :parent="currentTask.parent" :steps="currentTask.steps" :workspace-id="workspaceId" :language="language"
+      :focused="taskFocused" @focus="taskFocused = $event" @stop="emit('current', currentTask.period)"
+      @goal="editGoal(currentTask.period, currentTask.task, $event)"
+      @check="(id, done, anchor) => currentTask && handleChecked(currentTask.period, id, done, anchor)" />
+    <div v-show="!taskFocused" class="todo-content-scroll" :class="{ 'is-multi-column': columnCount > 1 }">
     <div ref="focusRegionRef" class="todo-focus-region">
       <Transition name="todo-focus-reveal" :duration="MOTION_DURATION_MEDIUM"
         @before-leave="positionLeavingFocusElement" @leave-cancelled="clearLeavingFocusPosition">
@@ -2425,6 +2563,7 @@ onUnmounted(() => focusRegionAnimation?.cancel());
             v-for="item in todayFocus"
             :key="`${item.period}-${item.todo.id}`"
             class="today-focus-item"
+            :data-parent="item.todo.parentId ? getTodoById(item.period, item.todo.parentId)?.text : undefined"
             :class="[
               { 'is-done': item.todo.done, 'is-completing': pendingDoneReorderIds.includes(`${item.period}:${item.todo.id}`), 'is-editing': isTodoEditing(item.period, item.todo.id), 'is-menu-selected': isTodoHighlighted(item.period, item.todo.id), 'is-notify-flashing': isTodoNotificationFlashing(item.period, item.todo.id), 'has-notify': Boolean(getTodoCompactNotifyLabel(item.todo)), 'has-link': Boolean(getTodoLink(item.todo)) },
               getTodoDeadlineClass(item.todo),
@@ -2439,8 +2578,9 @@ onUnmounted(() => focusRegionAnimation?.cancel());
               tabindex="-1"
               :checked="item.todo.done"
               :aria-label="uiText.todo.done"
-              @change="handleChecked(item.period, item.todo.id, ($event.target as HTMLInputElement).checked)"
+              @change="handleChecked(item.period, item.todo.id, ($event.target as HTMLInputElement).checked, $event.currentTarget as HTMLElement)"
             />
+            <small v-if="item.todo.parentId" class="step-parent">{{ getTodoById(item.period, item.todo.parentId)?.text }}</small>
             <input
               class="today-focus-input"
               tabindex="-1"
@@ -2683,7 +2823,7 @@ onUnmounted(() => focusRegionAnimation?.cancel());
                 class="todo-item"
                 :data-todo-id="entry.todo.id"
                 :class="[
-                  { 'is-done': entry.todo.done, 'is-starred': entry.todo.starred, 'is-editing': isTodoEditing(list.id, entry.todo.id), 'is-menu-selected': isTodoHighlighted(list.id, entry.todo.id), 'is-notify-flashing': isTodoNotificationFlashing(list.id, entry.todo.id), 'has-notify': Boolean(getTodoCompactNotifyLabel(entry.todo)), 'has-link': Boolean(getTodoLink(entry.todo)) },
+                  { 'is-subtask': entry.todo.parentId, 'is-current-task': entry.todo.current, 'is-done': entry.todo.done, 'is-starred': entry.todo.starred, 'is-editing': isTodoEditing(list.id, entry.todo.id), 'is-menu-selected': isTodoHighlighted(list.id, entry.todo.id), 'is-notify-flashing': isTodoNotificationFlashing(list.id, entry.todo.id), 'has-notify': Boolean(getTodoCompactNotifyLabel(entry.todo)), 'has-link': Boolean(getTodoLink(entry.todo)) },
                   getTodoDeadlineClass(entry.todo),
                 ]"
                 @contextmenu.stop="openMenu($event, list.id, entry.todo.id)"
@@ -2706,8 +2846,21 @@ onUnmounted(() => focusRegionAnimation?.cancel());
                   tabindex="-1"
                   :checked="entry.todo.done"
                   :aria-label="uiText.todo.done"
-                  @change="handleChecked(list.id, entry.todo.id, ($event.target as HTMLInputElement).checked)"
+                  @change="handleChecked(list.id, entry.todo.id, ($event.target as HTMLInputElement).checked, $event.currentTarget as HTMLElement)"
                 />
+                <div v-if="children[list.id].has(entry.todo.id) || entry.todo.goal" class="todo-details">
+                  <button v-if="children[list.id].has(entry.todo.id)" class="step-toggle" type="button"
+                    :aria-expanded="!entry.todo.folded" :title="entry.todo.folded ? uiText.todo.unfold : uiText.todo.fold"
+                    :aria-label="entry.todo.folded ? uiText.todo.unfold : uiText.todo.fold"
+                    @click.stop="toggleSteps(list.id, entry.todo)">
+                    <ChevronDownOutline :size="13" />
+                    {{ children[list.id].get(entry.todo.id)?.filter(step => step.done).length }}/{{ children[list.id].get(entry.todo.id)?.length }}
+                  </button>
+                  <button v-if="entry.todo.goal" class="step-goal" type="button" :title="entry.todo.goal"
+                    :aria-label="uiText.todo.editGoal" @click.stop="editGoal(list.id, entry.todo, $event.currentTarget as HTMLElement)">
+                    <Target :size="13" /> {{ entry.todo.goal }}
+                  </button>
+                </div>
                 <input
                   class="todo-input"
                   tabindex="-1"

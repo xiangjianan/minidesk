@@ -1,6 +1,6 @@
 import type { AppLanguage, TodoListConfig, WorkspaceData } from "../types";
 import { getDisplayTodoListTitle } from "./i18n";
-import { createId } from "./storage/shared";
+import { copyTodoRows } from "./todos";
 
 export function findTodoListByTitle(lists: TodoListConfig[], title: string, language: AppLanguage, exceptId?: string): TodoListConfig | undefined {
   return lists.find(list => list.id !== exceptId && getDisplayTodoListTitle(list, language).trim() === title.trim());
@@ -17,13 +17,7 @@ export function mergeDuplicateTodoLists(workspace: WorkspaceData, language: AppL
     if (!existing) { lists.push(list); continue; }
     aliases.set(list.id, existing.id);
     const merged = [...(todos[existing.id] ?? [])];
-    const ids = new Set(merged.map(todo => todo.id));
-    for (const todo of todos[list.id] ?? []) {
-      let id = todo.id;
-      while (ids.has(id)) id = createId();
-      ids.add(id);
-      merged.push({ ...todo, id });
-    }
+    merged.push(...copyTodoRows(todos[list.id] ?? [], merged));
     todos[existing.id] = merged;
     visibility[existing.id] = Boolean(visibility[existing.id] || visibility[list.id]);
     delete todos[list.id];

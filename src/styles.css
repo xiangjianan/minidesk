@@ -2735,6 +2735,7 @@ button.todo-star-button {
 
 /* The smallest checkbox column is 24px. Keep the whole native hit area
    stationary and animate only the ring and tick inside it. */
+.current-task .todo-checkbox,
 .todo-item .todo-checkbox,
 .today-focus-item .todo-checkbox {
   --todo-check-color: var(--desk-accent-emerald, #22c55e);

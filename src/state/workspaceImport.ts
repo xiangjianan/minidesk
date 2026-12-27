@@ -1,3 +1,4 @@
+import { repairTodoList } from "./todos";
 import type { AppLanguage, StoredImage, WorkspaceData, ZoneKey } from "../types";
 import { createId } from "./storage/shared";
 import { getDisplayTodoListTitle } from "./i18n";
@@ -69,6 +70,7 @@ export function mergeImportedWorkspace(target: WorkspaceData, source: WorkspaceD
     for (const button of source.quickButtons) importItem(workspace.quickButtons, { ...button, ...(button.tagId ? { tagId: tags.get(button.tagId) ?? button.tagId } : {}) });
   }
   if (zones.includes("tasks")) {
+    let hasCurrent = Object.values(workspace.todos).some(items => items.some(item => item.current));
     for (const list of source.todoLists) {
       let existing = workspace.todoLists.find((value) => value.id === list.id) ?? workspace.todoLists.find((value) => getDisplayTodoListTitle(value, language) === getDisplayTodoListTitle(list, language));
       if (!existing) {
@@ -76,9 +78,24 @@ export function mergeImportedWorkspace(target: WorkspaceData, source: WorkspaceD
         workspace.todoListOrder = [...(workspace.todoListOrder ?? target.todoLists.map((value) => value.id)), existing.id];
       }
       const destination = workspace.todos[existing.id] ?? (workspace.todos[existing.id] = []);
+      const parents = new Map<string, string>();
       for (const todo of source.todos[list.id] ?? []) {
-        importItem(destination, todo, (value) => ({ ...value, id: createId() }));
+        const item = { ...todo };
+        if (item.parentId) {
+          const parentId = parents.get(item.parentId);
+          if (parentId) item.parentId = parentId;
+          else delete item.parentId;
+        }
+        // An exact re-import may match the active row. A conflict copy must never start a second task.
+        if (hasCurrent && item.current && !destination.some(row => equal(row, item))) delete item.current;
+        const added = importItem(destination, item);
+        if (added?.current) hasCurrent = true;
+        if (!item.parentId) {
+          const parent = added ?? destination.find(row => !row.parentId && equal(withoutId(row), withoutId(item)));
+          if (parent) parents.set(todo.id, parent.id);
+        }
       }
+      workspace.todos[existing.id] = repairTodoList(destination);
     }
   }
   if (zones.includes("workspace")) {
