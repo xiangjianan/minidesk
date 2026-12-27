@@ -566,7 +566,7 @@ describe("Naive UI component usage", () => {
     const rowTimePicker = todo.slice(todo.indexOf('<div class="notify-time-panel"'), todo.indexOf('<div class="notify-panel-actions"'));
     expect(rowTimePicker).not.toMatch(/<button[\s\S]{0,160}class="notify-time-option"/);
     expect(rowTimePicker).toMatch(/<div[\s\S]{0,160}class="notify-time-option"/);
-    expect(todo).toContain('<Teleport to="body">');
+    expect(todo).toContain(`<Teleport :to="notifyPicker?.anchor.ownerDocument.body ?? 'body'">`);
     expect(todo).toContain("notify-floating-date-picker");
     expect(todo).toContain("panel");
     expect(todo).not.toContain(':to="false"');
@@ -632,7 +632,7 @@ describe("Naive UI component usage", () => {
     const text = read("src/components/TextPanel.vue");
     expect(text).not.toContain("NScrollbar");
     expect(text).toContain('@scroll="syncMirrorScroll"');
-    const todo = read("src/components/TodoPanel.vue");
+    const todo = read("src/components/TodoPanel.vue") + read("src/components/TodoRow.vue");
     expect(todo).not.toContain("NScrollbar");
     const preview = read("src/components/ImagePreview.vue");
     expect(preview).not.toContain("NScrollbar");
@@ -670,7 +670,7 @@ describe("Naive UI component usage", () => {
   });
 
   it("uses a clear separated drag handle for reminder rows", () => {
-    const todo = read("src/components/TodoPanel.vue");
+    const todo = read("src/components/TodoRow.vue");
     const styles = read("src/styles.css");
 
     expect(todo).toContain('class="todo-drag-handle"');
@@ -743,11 +743,11 @@ describe("Naive UI component usage", () => {
   });
 
   it("only reveals unstarred reminder star buttons on hover while starred buttons stay visible", () => {
-    const todo = read("src/components/TodoPanel.vue");
+    const todo = read("src/components/TodoRow.vue");
     const styles = read("src/styles.css");
     const starRule = styles.match(/\.todo-star-button\s*\{(?<body>[^}]*)\}/)?.groups?.body ?? "";
 
-    expect(todo).toContain(":class=\"{ 'is-starred': entry.todo.starred }\"");
+    expect(todo).toContain(":class=\"{ 'is-starred': todo.starred }\"");
     expect(starRule).toContain("opacity: 0");
     expect(starRule).toContain("pointer-events: none");
     expect(styles).toContain(".todo-item:hover .todo-star-button");

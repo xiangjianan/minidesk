@@ -3817,6 +3817,62 @@ describe("TodoPanel", () => {
     wrapper.unmount();
   });
 
+  it("keeps completion separate from editing and adds steps from the current card and its empty space", async ({ onTestFinished }) => {
+    // jsdom has a dialog element but does not implement the modal methods.
+    const prototype = HTMLDialogElement.prototype;
+    const descriptors = Object.getOwnPropertyDescriptors(prototype);
+    prototype.showModal = function () { this.open = true; };
+    prototype.close = function () { this.open = false; this.dispatchEvent(new Event("close")); };
+    onTestFinished(() => {
+      for (const name of ["showModal", "close"] as const) {
+        if (descriptors[name]) Object.defineProperty(prototype, name, descriptors[name]);
+        else Reflect.deleteProperty(prototype, name);
+      }
+    });
+    const task = { id: "p", text: "Ship", done: false, current: true };
+    const wrapper = mount(TodoPanel, {
+      attachTo: document.body,
+      props: { todos: { morning: [task] }, titles: DEFAULT_TITLES },
+    });
+    const card = wrapper.get(".current-task");
+    await card.get(".current-title .todo-input").trigger("click");
+    expect(card.find("label").exists()).toBe(false);
+    expect(card.get(".todo-drag-handle").attributes("draggable")).toBe("true");
+    expect(wrapper.emitted("complete")).toBeUndefined();
+    await card.get(".current-add").trigger("click");
+    expect(wrapper.emitted("create")?.[0]).toEqual(["morning", undefined, "p", "current"]);
+    await card.trigger("click");
+    expect(wrapper.emitted("create")).toHaveLength(2);
+    await card.get(".current-title .todo-checkbox").setValue(true);
+    await nextTick();
+    expect(wrapper.emitted("complete")).toBeUndefined();
+    expect(document.querySelector("dialog")?.textContent).toContain("确认完成当前任务");
+    (document.querySelector("dialog button") as HTMLButtonElement).click();
+    await nextTick();
+    expect(wrapper.emitted("complete")).toBeUndefined();
+    await card.get(".current-title .todo-checkbox").setValue(true);
+    await nextTick();
+    document.querySelector<HTMLButtonElement>('dialog button[type="submit"]')?.click();
+    await nextTick();
+    expect(wrapper.emitted("complete")?.[0].slice(0, 3)).toEqual(["morning", "p", true]);
+    wrapper.unmount();
+  });
+
+  it("keeps the toolbar actions in place when toggling compact mode", async () => {
+    const wrapper = mount(TodoPanel, {
+      props: { todos: { morning: [{ id: "p", text: "Ship", done: false, current: true }] }, titles: DEFAULT_TITLES },
+    });
+    const controls = () => wrapper.findAll(".current-task header button").map(button => button.element);
+    const before = controls();
+    await wrapper.get('[aria-label="精简显示"]').trigger("click");
+    expect(controls().every((button, index) => button === before[index])).toBe(true);
+    expect(wrapper.emitted("create")).toBeUndefined();
+    await wrapper.get('[aria-label="展开任务"]').trigger("click");
+    expect(controls().every((button, index) => button === before[index])).toBe(true);
+    expect(wrapper.emitted("create")).toBeUndefined();
+    wrapper.unmount();
+  });
+
   it("shows pinned child context, current step and parent progress even when folded", async () => {
     const morning = [
       { id: "p", text: "Ship", goal: "Publish a demo", done: false, current: true, folded: true },
@@ -3827,20 +3883,20 @@ describe("TodoPanel", () => {
       attachTo: document.body,
       props: { todos: { morning }, titles: DEFAULT_TITLES, language: "en", notificationFlashKeys: ["morning:two"] },
     });
-    expect(wrapper.findAll(".todo-item")).toHaveLength(1);
-    expect(wrapper.get(".todo-item").classes()).toContain("is-notify-flashing");
+    expect(wrapper.findAll(".todo-sections .todo-item")).toHaveLength(1);
+    expect(wrapper.get(".todo-sections .todo-item").classes()).toContain("is-notify-flashing");
     expect(wrapper.get(".step-parent").text()).toBe("Ship");
     expect(wrapper.get(".step-toggle").text()).toBe("1/2");
     await wrapper.get(".step-toggle").trigger("click");
     expect(wrapper.emitted("details")?.[0]).toEqual(["morning","p",{ folded: false }]);
     expect(wrapper.get(".current-task .goal").text()).toBe("Publish a demo");
-    expect(wrapper.get('[aria-current="step"]').text()).toBe("Test");
+    expect(wrapper.get<HTMLInputElement>('[aria-current="step"] .todo-input').element.value).toBe("Test");
     await wrapper.get('[aria-label="Focus on this task"]').trigger("click");
     expect(wrapper.get(".todo-content-scroll").isVisible()).toBe(false);
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     await nextTick();
     expect(wrapper.get(".todo-content-scroll").isVisible()).toBe(true);
-    await wrapper.get(".is-next input").setValue(true);
+    await wrapper.get(".is-next .todo-checkbox").setValue(true);
     expect(wrapper.emitted("complete")?.[0].slice(0,3)).toEqual(["morning","two",true]);
     await wrapper.setProps({ todos: { morning: [] } });
     expect(wrapper.find(".current-task").exists()).toBe(false);

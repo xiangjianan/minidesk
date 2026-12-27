@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useRemovalMotion } from "../composables/useRemovalMotion";
 import { useGroupPip } from "../composables/useGroupPip";
-import { beginDragDelete } from "../utils/dragDelete";
+import { beginDragDelete, cancelDragDelete } from "../utils/dragDelete";
 import { RemindersAreaIcon as CheckboxOutline } from "../utils/areaIcons";
 import SmartPasteIcon from "./SmartPasteIcon.vue";
 import GroupPipHeader from "./GroupPipHeader.vue";
@@ -11,6 +11,7 @@ import { installPointerSort } from "../utils/pointerSort";
 import { isGroupDropBefore } from "../utils/groupDrop";
 import { createStickyCollapseController } from "../utils/stickyCollapse";
 import { createGroupFocusMorph } from "../utils/groupFocusMorph";
+import TodoRow from "./TodoRow.vue";
 import CurrentTask from "./CurrentTask.vue";
 import TodoTaskDialog from "./TodoTaskDialog.vue";
 import TodoListCreateDialog from "./TodoListCreateDialog.vue";
@@ -128,7 +129,7 @@ const emit = defineEmits<{
   notifyPresetTimesChange: [times: string[]];
   notifyPresetMinutesChange: [minutes: number[]];
   assignListColumn: [draggedId: TodoListId, targetColumn: number, anchorId: TodoListId | null, insertBefore: boolean];
-  create: [period: TodoPeriod, afterId?: string, parentId?: string];
+  create: [period: TodoPeriod, afterId?: string, parentId?: string, source?: "current"];
   current: [period: TodoPeriod, id?: string];
   details: [period: TodoPeriod, id: string, changes: Pick<TodoItem, "goal" | "folded">];
   nest: [period: TodoPeriod, id: string, parentId?: string];
@@ -142,6 +143,7 @@ const emit = defineEmits<{
   clearCompleted: [period: TodoPeriod, anchor?: HTMLElement];
   clearAllCompleted: [anchor?: HTMLElement];
   toggleCompletedVisibility: [period: TodoPeriod, showCompleted: boolean];
+  focusEmpty: [period: TodoPeriod, id: string];
   blurEmpty: [period: TodoPeriod, id: string];
   blur: [];
   move: [dragged: DraggedTodo, destinationPeriod: TodoPeriod, targetId?: string];
@@ -167,6 +169,10 @@ const menu = ref<{
   fromToolbar?: boolean;
   pasteAtCaret?: boolean;
 } | null>(null);
+const menuTarget = computed(() => {
+  const doc = menu.value?.anchor?.ownerDocument;
+  return doc && doc !== document ? doc.body : undefined;
+});
 const openListMenuId = computed(() => {
   const current = menu.value;
   return current?.sectionActions && current.anchor?.ownerDocument === document ? current.period : null;
@@ -304,7 +310,6 @@ let focusedTodoKey: string | null = null;
 const lastTodoCarets = new Map<string, number>();
 const lastTodoSelections = new Map<string, { start: number; end: number }>();
 const todoSectionRefs = new Map<TodoListId, HTMLElement>();
-const notifyPickerAnchors = new Map<string, HTMLElement>();
 const uiText = computed(() => getUiText(props.language));
 const guideMenuOption = computed<DropdownOption>(() => ({ ...GUIDE_MENU_OPTION, label: uiText.value.common.tips }));
 const exclusiveMenu = createExclusiveContextMenu(closeMenu, () => menu.value?.anchor);
@@ -618,6 +623,7 @@ const ordered = computed(() =>
 const taskDialog = ref<InstanceType<typeof TodoTaskDialog>>();
 const taskFocused = ref(false);
 const children = computed(() => Object.fromEntries(contentTodoLists.value.map(({ id }) => [id, indexChildren(getTodos(id))])));
+const currentCard = ref<InstanceType<typeof CurrentTask>>();
 const currentTask = computed(() => {
   for (const { id: period } of contentTodoLists.value) {
     const task = getTodos(period).find(item => item.current && !item.done);
@@ -677,6 +683,7 @@ const todayFocus = computed(() => {
   return entries.sort(compareTodayFocusEntries).map(({ period, todo }) => ({ period, todo }));
 });
 
+const pickerInPopOut = computed(() => notifyPicker.value && notifyPicker.value.anchor.ownerDocument !== document);
 const notifyPickerStyle = computed(() => {
   if (!notifyPicker.value) return {};
   return {
@@ -1129,7 +1136,8 @@ function restoreTodoCaret(input: HTMLInputElement, caret: number): void {
  */
 function handleTodoReorder(event: KeyboardEvent, input: HTMLInputElement, period: TodoPeriod, todo: TodoItem, direction: -1 | 1): void {
   if (input.readOnly) return;
-  const target = getTodoReorderTarget(visibleOrdered.value[period] ?? [], todo.id, direction);
+  const rows = input.closest(".current-steps") ? currentTask.value?.steps : visibleOrdered.value[period];
+  const target = getTodoReorderTarget(rows ?? [], todo.id, direction);
   if (!target) return;
   event.preventDefault();
   const caret = input.selectionStart ?? input.value.length;
@@ -1215,9 +1223,12 @@ function getTodoLink(todo: TodoItem): string | undefined {
 
 function handleChecked(period: TodoPeriod, id: string, checked: boolean, anchor?: HTMLElement): void {
   const task = getTodoById(period, id);
-  if (task && checked && children.value[period]?.get(id)?.some(item => !item.done)) {
+  const unfinishedSteps = children.value[period]?.get(id)?.some(item => !item.done);
+  if (task && checked && (task.current || unfinishedSteps)) {
     if (anchor?.tagName === "INPUT") (anchor as HTMLInputElement).checked = task.done;
-    taskDialog.value?.open("finish", task, anchor, () => applyChecked(period, id, true));
+    taskDialog.value?.open(unfinishedSteps ? "finish" : "finishCurrent", task, anchor, () => {
+      if (getTodoById(period, id)?.done === false) applyChecked(period, id, true);
+    });
     return;
   }
   applyChecked(period, id, checked);
@@ -1265,7 +1276,7 @@ function handleInputComposition(event: CompositionEvent): void {
   // as empty on blur and the empty-row cleanup deletes the user's text. The
   // text comparison keeps Safari (real input after compositionend) from
   // emitting the same value twice.
-  const input = event.target instanceof HTMLInputElement ? event.target : null;
+  const input = event.target as HTMLInputElement | null;
   const identity = input ? getTodoInputIdentity(input) : null;
   if (input && identity && getTodoById(identity.period, identity.id)?.text !== input.value) {
     emit("update", identity.period, identity.id, input.value);
@@ -1277,7 +1288,10 @@ function handleInputFocus(period: TodoPeriod, todo: TodoItem, event: FocusEvent)
   focusedTodoKey = todoKey(period, todo.id);
   pausePendingReorder(focusedTodoKey);
   focusedListId.value = period;
-  if (!todo.done && todo.text.trim().length === 0) editingTodoKey.value = todoKey(period, todo.id);
+  if (!todo.done && !todo.text.trim()) {
+    editingTodoKey.value = todoKey(period, todo.id);
+    emit("focusEmpty", period, todo.id);
+  }
   const anchor = todoSectionRefs.get(period) ?? (event.currentTarget as HTMLElement);
   emit("focus", anchor);
   emitDeclutterPrompt(period, anchor);
@@ -1591,22 +1605,14 @@ function handleTodoDragStart(event: DragEvent, period: TodoPeriod, todo: TodoIte
   event.dataTransfer.effectAllowed = "copyMove";
   event.dataTransfer.setData("application/x-todo-id", `${period}:${todo.id}`);
   event.dataTransfer.setData("application/x-todo-text", todo.text);
-  const handle = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
-  const dragPreview = handle?.closest<HTMLElement>(".todo-item");
+  const dragPreview = anchor.closest<HTMLElement>(".todo-item");
   if (dragPreview) event.dataTransfer.setDragImage?.(dragPreview, 0, 0);
-}
-
-function setNotifyPickerAnchor(period: TodoPeriod, id: string, element: Element | null): void {
-  const key = todoKey(period, id);
-  if (element instanceof HTMLElement) notifyPickerAnchors.set(key, element);
-  else notifyPickerAnchors.delete(key);
 }
 
 function openNotifyPicker(period: TodoPeriod, id: string, anchor?: HTMLElement): void {
   if (!anchor) return;
   const key = todoKey(period, id);
   const position = getNotifyPickerPosition(anchor);
-  notifyPickerAnchors.set(key, anchor);
   notifyPickerDrafts.value = {
     ...notifyPickerDrafts.value,
     [key]: getNotifyPickerInitialValue(getTodoById(period, id)),
@@ -1760,7 +1766,7 @@ function confirmNotifyPicker(value: number | null): void {
   const picker = notifyPicker.value;
   if (!picker || value === null) return;
   const key = todoKey(picker.period, picker.id);
-  emit("notify", picker.period, picker.id, value, notifyPickerAnchors.get(key));
+  emit("notify", picker.period, picker.id, value, picker.anchor);
   notifyPicker.value = null;
   removeNotifyPickerDraft(key);
 }
@@ -1769,13 +1775,9 @@ function clearNotifyPicker(): void {
   const picker = notifyPicker.value;
   if (!picker) return;
   const key = todoKey(picker.period, picker.id);
-  emit("notify", picker.period, picker.id, undefined, getNotifyPickerListAnchor(key));
+  emit("notify", picker.period, picker.id, undefined, picker.anchor.closest<HTMLElement>(".todo-section") ?? picker.anchor);
   notifyPicker.value = null;
   removeNotifyPickerDraft(key);
-}
-
-function getNotifyPickerListAnchor(key: string): HTMLElement | undefined {
-  return (notifyPickerAnchors.get(key)?.closest(".todo-section") as HTMLElement | null | undefined) ?? notifyPickerAnchors.get(key);
 }
 
 function closeNotifyPicker(): void {
@@ -1792,8 +1794,9 @@ function clampToViewport(position: number, viewportSize: number, elementSize: nu
 
 function getNotifyPickerPosition(anchor: HTMLElement): { x: number; y: number } {
   const rect = anchor.getBoundingClientRect();
-  const viewportWidth = window.innerWidth || document.documentElement.clientWidth || NOTIFY_PICKER_WIDTH;
-  const viewportHeight = window.innerHeight || document.documentElement.clientHeight || NOTIFY_PICKER_HEIGHT;
+  const view = anchor.ownerDocument.defaultView ?? window;
+  const viewportWidth = view.innerWidth || document.documentElement.clientWidth || NOTIFY_PICKER_WIDTH;
+  const viewportHeight = view.innerHeight || document.documentElement.clientHeight || NOTIFY_PICKER_HEIGHT;
   const preferredY = rect.bottom + DEADLINE_EDITOR_OFFSET;
   const fallbackY = rect.top - NOTIFY_PICKER_HEIGHT - DEADLINE_EDITOR_OFFSET;
   const maxY = Math.max(DEADLINE_EDITOR_OFFSET, viewportHeight - NOTIFY_PICKER_HEIGHT - DEADLINE_EDITOR_OFFSET);
@@ -1809,10 +1812,28 @@ function removeNotifyPickerDraft(key: string): void {
   notifyPickerDrafts.value = nextDrafts;
 }
 
+// PiP has its own event target. Clean up its picker when the window closes.
+watch(() => notifyPicker.value?.anchor.ownerDocument, (doc, _, onCleanup) => {
+  if (!doc || doc === document) return;
+  function closeOnEscape(event: KeyboardEvent) {
+    if (event.key !== "Escape" || event.defaultPrevented || presetEditorOpen.value || isImeComposing(event)) return;
+    event.preventDefault();
+    closeNotifyPicker();
+  }
+  doc.addEventListener("pointerdown", handleFloatingEditorOutsidePointerDown, true);
+  doc.addEventListener("keydown", closeOnEscape);
+  doc.defaultView?.addEventListener("pagehide", closeNotifyPicker);
+  onCleanup(() => {
+    doc.removeEventListener("pointerdown", handleFloatingEditorOutsidePointerDown, true);
+    doc.removeEventListener("keydown", closeOnEscape);
+    doc.defaultView?.removeEventListener("pagehide", closeNotifyPicker);
+  });
+});
+
 function handleFloatingEditorOutsidePointerDown(event: PointerEvent): void {
   const target = event.target;
-  if (!(target instanceof Node)) return;
-  if (notifyPicker.value && !presetEditorOpen.value && !notifyPickerRef.value?.contains(target) && !(target as HTMLElement).closest?.(".todo-notify-button")) {
+  if (!(target as Element | null)?.closest) return;
+  if (notifyPicker.value && !presetEditorOpen.value && !notifyPickerRef.value?.contains(target as Node) && !(target as HTMLElement).closest?.(".todo-notify-button")) {
     closeNotifyPicker();
   }
 }
@@ -2023,7 +2044,10 @@ async function handleMenuSelect(key: string): Promise<void> {
   if (key === "goal") editGoal(period, task, anchor);
   if (key === "current") emit("current", period, task.current ? undefined : id);
   if (key === "lift") emit("nest", period, id);
-  if (key === "add-child") emit("create", period, undefined, id);
+  if (key === "add-child") {
+    if (anchor?.closest(".current-task")) currentCard.value?.add();
+    else emit("create", period, undefined, id);
+  }
 }
 
 
@@ -2510,6 +2534,54 @@ watch(() => todayFocus.value.map(item => `${item.period}:${item.todo.id}`).join(
 });
 onUnmounted(() => focusRegionAnimation?.cancel());
 
+// Both views use the same row and handlers. Only insertion and drop targets
+// depend on whether the row is shown in the focused card or the source list.
+function addCurrentStep(afterId?: string) {
+  const current = currentTask.value;
+  if (current && !current.parent) emit("create", current.period, afterId, current.task.id, "current");
+}
+
+function cardEnter(event: KeyboardEvent, period: string, todo: TodoItem) {
+  if (!isTodoEditable(period, todo) || isImeComposing(event)) return;
+  event.preventDefault();
+  if (!todo.text.trim()) {
+    (event.currentTarget as HTMLInputElement).blur();
+    return;
+  }
+  currentCard.value?.add(todo.current ? undefined : todo.id);
+}
+
+function cardDrop(event: DragEvent, target: TodoItem) {
+  const current = currentTask.value;
+  const source = dragged.value;
+  if (!current || !source || current.parent || (source.period === current.period && source.id === current.task.id)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  const after = event.clientY > rect.top + rect.height / 2;
+  const index = current.steps.findIndex(step => step.id === target.id);
+  const before = current.steps[index < 0 ? 0 : index + Number(after)];
+  emit("treeDrop", source, current.period, before?.id, current.task.id);
+}
+
+const rowActions = {
+  isTodoEditing, isTodoHighlighted, isTodoNotificationFlashing, getTodoCompactNotifyLabel,
+  getTodoLink, getTodoDeadlineClass, openMenu, handleTodoHover,
+  handleTodoDragStart, handleChecked, toggleSteps, editGoal,
+  isTodoEditable, handleInputComposition, handleTodoArrowKey, handleTodoHorizontalArrow,
+  rememberTodoCaret, handleTodoSelection, openTodoTextMenu, startTodoEdit,
+  handleInputFocus, handleInputBlur, handleNotifyClick, handleStarClick,
+  handleTodoItemDrop, handleEnter, handleTodoTab, cardEnter, cardDrop,
+  endDrag(event: DragEvent) {
+    // The main window's dragend listener does not see drags ending in PiP.
+    if ((event.currentTarget as HTMLElement).ownerDocument !== document) cancelDragDelete();
+    handleTodoDragEnd();
+  },
+  update(period: string, id: string, text: string) {
+    if (!todoComposing.value) emit("update", period, id, text);
+  },
+};
+export type TodoRowActions = typeof rowActions;
 </script>
 
 <template>
@@ -2537,10 +2609,17 @@ onUnmounted(() => focusRegionAnimation?.cancel());
       </div>
     </div>
     <TodoTaskDialog ref="taskDialog" :key="workspaceId" :language="language" />
-    <CurrentTask v-if="currentTask" :task="currentTask.task" :parent="currentTask.parent" :steps="currentTask.steps" :workspace-id="workspaceId" :language="language"
+    <CurrentTask v-if="currentTask" ref="currentCard" :task="currentTask.task" :parent="currentTask.parent"
+      :steps="currentTask.steps" :workspace-id="workspaceId" :language="language"
       :focused="taskFocused" @focus="taskFocused = $event" @stop="emit('current', currentTask.period)"
       @goal="editGoal(currentTask.period, currentTask.task, $event)"
-      @check="(id, done, anchor) => currentTask && handleChecked(currentTask.period, id, done, anchor)" />
+      @parent="emit('current', currentTask.period, currentTask.parent?.id)"
+      @add="addCurrentStep">
+      <template #row="{ item, next }">
+        <TodoRow v-if="currentTask" :period="currentTask.period" :todo="item" :actions="rowActions" :language="language" in-card
+          :class="{ 'current-title': item.current, 'is-next': next }" :aria-current="next ? 'step' : undefined" />
+      </template>
+    </CurrentTask>
     <div v-show="!taskFocused" class="todo-content-scroll" :class="{ 'is-multi-column': columnCount > 1 }">
     <div ref="focusRegionRef" class="todo-focus-region">
       <Transition name="todo-focus-reveal" :duration="MOTION_DURATION_MEDIUM"
@@ -2619,7 +2698,6 @@ onUnmounted(() => focusRegionAnimation?.cancel());
             <button
               class="todo-notify-button"
               :class="{ 'todo-deadline-slot': Boolean(getTodoCompactNotifyLabel(item.todo)), 'has-time': Boolean(getTodoCompactNotifyLabel(item.todo)) }"
-              :ref="(element) => setNotifyPickerAnchor(item.period, item.todo.id, element as Element | null)"
               type="button"
               :aria-label="getTodoCompactNotifyLabel(item.todo) ? uiText.todo.editNotify : uiText.todo.setNotify"
               :title="getTodoCompactNotifyLabel(item.todo) || undefined"
@@ -2818,109 +2896,8 @@ onUnmounted(() => focusRegionAnimation?.cancel());
               v-for="entry in listEntries[list.id]"
               :key="entry.type === 'todo' ? entry.todo.id : entry.id"
             >
-              <li
-                v-if="entry.type === 'todo'"
-                class="todo-item"
-                :data-todo-id="entry.todo.id"
-                :class="[
-                  { 'is-subtask': entry.todo.parentId, 'is-current-task': entry.todo.current, 'is-done': entry.todo.done, 'is-starred': entry.todo.starred, 'is-editing': isTodoEditing(list.id, entry.todo.id), 'is-menu-selected': isTodoHighlighted(list.id, entry.todo.id), 'is-notify-flashing': isTodoNotificationFlashing(list.id, entry.todo.id), 'has-notify': Boolean(getTodoCompactNotifyLabel(entry.todo)), 'has-link': Boolean(getTodoLink(entry.todo)) },
-                  getTodoDeadlineClass(entry.todo),
-                ]"
-                @contextmenu.stop="openMenu($event, list.id, entry.todo.id)"
-                @dragover.prevent
-                @drop="handleTodoItemDrop($event, list.id, entry.todo.id)"
-                @mouseenter="handleTodoHover($event, true)"
-                @mouseleave="handleTodoHover($event, false)"
-              >
-                <button
-                  class="todo-drag-handle"
-                  type="button"
-                  draggable="true"
-                  :aria-label="uiText.todo.dragTodo"
-                  @dragstart="handleTodoDragStart($event, list.id, entry.todo)"
-                  @dragend="dragged = null"
-                />
-                <input
-                  type="checkbox"
-                  class="todo-checkbox"
-                  tabindex="-1"
-                  :checked="entry.todo.done"
-                  :aria-label="uiText.todo.done"
-                  @change="handleChecked(list.id, entry.todo.id, ($event.target as HTMLInputElement).checked, $event.currentTarget as HTMLElement)"
-                />
-                <div v-if="children[list.id].has(entry.todo.id) || entry.todo.goal" class="todo-details">
-                  <button v-if="children[list.id].has(entry.todo.id)" class="step-toggle" type="button"
-                    :aria-expanded="!entry.todo.folded" :title="entry.todo.folded ? uiText.todo.unfold : uiText.todo.fold"
-                    :aria-label="entry.todo.folded ? uiText.todo.unfold : uiText.todo.fold"
-                    @click.stop="toggleSteps(list.id, entry.todo)">
-                    <ChevronDownOutline :size="13" />
-                    {{ children[list.id].get(entry.todo.id)?.filter(step => step.done).length }}/{{ children[list.id].get(entry.todo.id)?.length }}
-                  </button>
-                  <button v-if="entry.todo.goal" class="step-goal" type="button" :title="entry.todo.goal"
-                    :aria-label="uiText.todo.editGoal" @click.stop="editGoal(list.id, entry.todo, $event.currentTarget as HTMLElement)">
-                    <Target :size="13" /> {{ entry.todo.goal }}
-                  </button>
-                </div>
-                <input
-                  class="todo-input"
-                  tabindex="-1"
-                  :data-testid="`todo-input-${list.id}`"
-                  :data-todo-id="entry.todo.id"
-                  :data-period="list.id"
-                  :value="entry.todo.text"
-                  :readonly="!isTodoEditable(list.id, entry.todo)"
-                  draggable="false"
-                  @input="!todoComposing && emit('update', list.id, entry.todo.id, ($event.target as HTMLInputElement).value)"
-                  @compositionstart="handleInputComposition"
-                  @compositionend="handleInputComposition"
-                  @keydown.enter="handleEnter($event, list.id, entry.todo)"
-                  @keydown.up="handleTodoArrowKey($event, list.id, entry.todo, true)"
-                  @keydown.down="handleTodoArrowKey($event, list.id, entry.todo, true)"
-                  @keydown.left="handleTodoHorizontalArrow"
-                  @keydown.right="handleTodoHorizontalArrow"
-                  @keydown.tab="handleTodoTab($event, list.id, entry.todo)"
-                  @mouseup="rememberTodoCaret(list.id, entry.todo.id, $event)"
-                  @select="handleTodoSelection(list.id, entry.todo.id, $event)"
-                  @contextmenu.stop="openTodoTextMenu($event, list.id, entry.todo)"
-                  @click="startTodoEdit($event, list.id, entry.todo.id)"
-                  @focus="handleInputFocus(list.id, entry.todo, $event)"
-                  @blur="handleInputBlur(list.id, entry.todo.id)"
-                />
-                <a
-                  v-if="getTodoLink(entry.todo)"
-                  class="todo-link-button"
-                  :href="getTodoLink(entry.todo)"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  :aria-label="uiText.todo.openLink"
-                  @click.stop
-                >
-                  <NIcon :component="LinkOutline" />
-                </a>
-                <button
-                  class="todo-notify-button"
-                  :class="{ 'todo-deadline-slot': Boolean(getTodoCompactNotifyLabel(entry.todo)), 'has-time': Boolean(getTodoCompactNotifyLabel(entry.todo)) }"
-                  :ref="(element) => setNotifyPickerAnchor(list.id, entry.todo.id, element as Element | null)"
-                  type="button"
-                  :aria-label="getTodoCompactNotifyLabel(entry.todo) ? uiText.todo.editNotify : uiText.todo.setNotify"
-                  :title="getTodoCompactNotifyLabel(entry.todo) || undefined"
-                  @click="handleNotifyClick($event, list.id, entry.todo)"
-                >
-                  <span v-if="getTodoCompactNotifyLabel(entry.todo)" class="todo-deadline-label">
-                    {{ getTodoCompactNotifyLabel(entry.todo) }}
-                  </span>
-                  <NIcon v-else class="todo-notify-icon" :component="AlarmOutline" />
-                </button>
-                <button
-                  class="todo-star-button"
-                  :class="{ 'is-starred': entry.todo.starred }"
-                  type="button"
-                  :aria-label="entry.todo.starred ? uiText.todo.unpin : uiText.todo.pin"
-                  @click="handleStarClick($event, list.id, entry.todo)"
-                >
-                  <NIcon :component="StarOutline" />
-                </button>
-              </li>
+              <TodoRow v-if="entry.type === 'todo'" :period="list.id" :todo="entry.todo" :actions="rowActions"
+                :steps="children[list.id].get(entry.todo.id)" :language="language" />
               <li
                 v-else
                 class="todo-completed-divider"
@@ -2955,7 +2932,7 @@ onUnmounted(() => focusRegionAnimation?.cancel());
 
     </div>
 
-    <Teleport to="body">
+    <Teleport :to="notifyPicker?.anchor.ownerDocument.body ?? 'body'">
       <Transition name="floating-pop" :duration="MOTION_DURATION_MEDIUM">
         <div
           v-if="notifyPicker"
@@ -3043,6 +3020,7 @@ onUnmounted(() => focusRegionAnimation?.cancel());
           <div class="notify-panel-actions">
             <button class="notify-panel-action is-danger" type="button" @click="clearNotifyPicker">{{ uiText.todo.clear }}</button>
             <button class="notify-panel-action" type="button" @click="applyNotifyPickerToday">{{ uiText.todo.today }}</button>
+            <button v-if="pickerInPopOut" class="notify-panel-action" type="button" @click="closeNotifyPicker">{{ uiText.common.cancel }}</button>
             <button class="notify-panel-action is-save" type="button" @click="confirmNotifyPicker(getNotifyPickerValue())">{{ uiText.common.save }}</button>
           </div>
         </div>
@@ -3108,7 +3086,7 @@ onUnmounted(() => focusRegionAnimation?.cancel());
         <NButton type="primary" :disabled="presetEditor?.group === 'time' ? !presetTimeDraft : presetDurationMinutes === null" @click="savePreset">{{ uiText.common.save }}</NButton>
       </div>
     </NModal>
-    <ContextMenu v-if="menu" :to="pipTarget?.contains(menu.anchor ?? null) ? pipTarget.ownerDocument.body : undefined" :x="menu.x" :y="menu.y" :options="menuOptions"
+    <ContextMenu v-if="menu" :to="menuTarget" :x="menu.x" :y="menu.y" :options="menuOptions"
       :polish-labels="true"
       @select="handleMenuSelect" @clickoutside="exclusiveMenu.handleClickOutside" />
   </section>

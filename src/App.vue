@@ -3349,10 +3349,11 @@ function handleTreeDrop(source: DraggedTodo, period: TodoPeriod, beforeId?: stri
   scheduleNextTodoNotification();
 }
 
-function createTodo(period: TodoPeriod, afterId?: string, parentId?: string): void {
+function createTodo(period: TodoPeriod, afterId?: string, parentId?: string, source?: "current"): void {
   if (!isConfiguredTodoListId(period)) return;
-  if (parentId) {
-    if (!getTodos(period).some(todo => todo.id === parentId && !todo.parentId && !todo.done)) return;
+  const parent = parentId ? getTodos(period).find(todo => todo.id === parentId) : undefined;
+  if (parentId && (!parent || parent.parentId || parent.done)) return;
+  if (parentId && source !== "current") {
     const list = activeWorkspace.value.todoLists.find(item => item.id === period);
     if (list) list.collapsed = false;
   }
@@ -3382,8 +3383,11 @@ function createTodo(period: TodoPeriod, afterId?: string, parentId?: string): vo
     },
     afterId,
   );
+  if (source === "current" && parent?.folded) {
+    activeWorkspace.value.todos = editTodoDetails(activeWorkspace.value.todos, period, parent.id, { folded: true });
+  }
   persistNow();
-  nextTick(() => focusTodoInput(period, id));
+  if (source !== "current") nextTick(() => focusTodoInput(period, id));
 }
 
 /** 批量创建待办的统一入口：items 为纯文本拆分（粘贴/拖放）或结构化条目（智能粘贴，可带 notifyAt）。
@@ -4803,6 +4807,7 @@ function moveItem<T extends { id: string }>(items: T[], dragId: string, targetId
           @clear-completed="clearDone"
           @clear-all-completed="(anchor) => clearDone(undefined, anchor)"
           @toggle-completed-visibility="toggleCompletedVisibility"
+          @focus-empty="cancelEmptyTodoRemoval"
           @blur-empty="blurEmptyTodo"
           @blur="handleCompanionBlur"
           @move="moveTodo"

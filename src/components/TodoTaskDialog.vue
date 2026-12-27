@@ -3,10 +3,16 @@ import { computed, nextTick, ref, shallowRef } from "vue";
 import { getUiText } from "../state/i18n";
 import type { AppLanguage, TodoItem } from "../types";
 
-type Action = "goal" | "finish" | "delete";
+type Action = "goal" | "finish" | "finishCurrent" | "delete";
 const props = defineProps<{ language: AppLanguage }>();
 const ui = computed(() => getUiText(props.language));
 const prompt = shallowRef<{ action: Action; target: HTMLElement; title: string; submit: (value: string) => void }>();
+const labels = computed(() => ({
+  goal: [ui.value.todo.goal, ui.value.common.save],
+  finish: [ui.value.todo.finishQuestion, ui.value.todo.finishAll],
+  finishCurrent: [ui.value.todo.finishCurrent, ui.value.todo.done],
+  delete: [ui.value.todo.deleteFamily, ui.value.common.delete],
+}));
 const dialog = ref<HTMLDialogElement>();
 const value = ref("");
 
@@ -29,13 +35,13 @@ defineExpose({ open });
   <Teleport v-if="prompt" :to="prompt.target">
     <dialog ref="dialog" aria-labelledby="task-question" @close="prompt = undefined" @keydown.stop @contextmenu.stop>
       <form @submit.prevent="submit">
-        <strong id="task-question">{{ prompt.action === 'goal' ? ui.todo.goal : prompt.action === 'finish' ? ui.todo.finishQuestion : ui.todo.deleteFamily }}</strong>
+        <strong id="task-question">{{ labels[prompt.action][0] }}</strong>
         <p>{{ prompt.title }}</p>
         <textarea v-if="prompt.action === 'goal'" v-model="value" :aria-label="ui.todo.goal" rows="3" />
         <footer>
           <button type="button" @click="dialog?.close()">{{ ui.common.cancel }}</button>
           <button type="submit" :class="{ danger: prompt.action === 'delete' }">
-            {{ prompt.action === 'goal' ? ui.common.save : prompt.action === 'finish' ? ui.todo.finishAll : ui.common.delete }}
+            {{ labels[prompt.action][1] }}
           </button>
         </footer>
       </form>
