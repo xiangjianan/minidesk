@@ -685,7 +685,7 @@ describe("ImagePanel", () => {
       expect(add[1].attributes("title")).toBe("选择本地图片");
       const heading = wrapper.findAll(".image-group-heading")[1];
       expect(heading.findAll("button.icon-button").map(button => button.classes()[0])).toEqual([
-        "image-group-add-button", "image-group-focus-button", "image-group-paste-button", "image-group-menu-button",
+        "image-group-add-button", "image-group-paste-button", "image-group-focus-button", "image-group-menu-button",
       ]);
       await add[1].trigger("click");
       await add[1].trigger("dblclick");
@@ -1350,7 +1350,7 @@ describe("image groups interactions", () => {
     expect(groups[1].get(".image-group-heading").attributes("draggable")).toBe("false");
     expect(groups[1].find('[data-testid="image-group-exit-focus"]').exists()).toBe(true);
     expect(groups[1].findAll(".image-group-heading button").map(button => button.classes()[0])).toEqual([
-      "image-group-add-button", "image-group-focus-button", "image-group-paste-button", "image-group-menu-button",
+      "image-group-add-button", "image-group-paste-button", "image-group-focus-button", "image-group-menu-button",
     ]);
 
     // Escape exits fullscreen when no image preview is open.
@@ -1453,6 +1453,7 @@ describe("image groups interactions", () => {
         { transform: "translateX(26px)" },
         { transform: "translateX(0px)" },
       ]);
+      expect(enterExitBtn?.options?.fill).toBe("backwards");
       expect(enterExitBtn?.keyframes).toEqual([
         { opacity: 0, transform: "scale(0.82)" },
         { opacity: 1, transform: "scale(1)" },

@@ -1217,16 +1217,6 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
             >
               <NIcon :component="AddOutline" />
             </button>
-            <GroupViewButtons
-              v-if="group.title && editingTagId !== group.id && group.id !== QUICK_BUTTON_EMPTY_GROUP_ID"
-              kind="quick-tag"
-              :language="language"
-              :focused="isGroupFocused(group.id)"
-              :pip-supported="pipSupported"
-              :popped-out="pipId === group.id"
-              @pip="togglePip(group.id)"
-              @focus="toggleGroupFocus(group.id)"
-            />
             <button
               v-if="group.title && editingTagId !== group.id"
               type="button"
@@ -1239,6 +1229,16 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
             >
               <NIcon :component="ClipboardOutline" />
             </button>
+            <GroupViewButtons
+              v-if="group.title && editingTagId !== group.id && group.id !== QUICK_BUTTON_EMPTY_GROUP_ID"
+              kind="quick-tag"
+              :language="language"
+              :focused="isGroupFocused(group.id)"
+              :pip-supported="pipSupported"
+              :popped-out="pipId === group.id"
+              @pip="togglePip(group.id)"
+              @focus="toggleGroupFocus(group.id)"
+            />
             <button
               v-if="group.title && editingTagId !== group.id"
               type="button"

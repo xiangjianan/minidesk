@@ -2869,6 +2869,10 @@ export type TodoRowActions = typeof rowActions;
             <button type="button" class="icon-button todo-heading-add-button" :aria-label="uiText.desk.addReminder" :title="uiText.desk.addReminder"
               @mousedown.prevent
               @click.stop="handleHeadingAddClick(list)"><NIcon :component="AddOutline" /></button>
+            <button type="button" class="icon-button desk-paste-button"
+              :aria-label="uiText.common.paste" :title="uiText.common.paste"
+              @mousedown.prevent
+              @click.stop="openSectionActions($event, list.id); handleMenuSelect('paste')"><NIcon :component="ClipboardOutline" /></button>
             <GroupViewButtons
               kind="todo-list"
               :language="language"
@@ -2878,10 +2882,6 @@ export type TodoRowActions = typeof rowActions;
               @pip="togglePip(list.id)"
               @focus="toggleListFocus(list.id)"
             />
-            <button type="button" class="icon-button desk-paste-button"
-              :aria-label="uiText.common.paste" :title="uiText.common.paste"
-              @mousedown.prevent
-              @click.stop="openSectionActions($event, list.id); handleMenuSelect('paste')"><NIcon :component="ClipboardOutline" /></button>
             <button
               type="button"
               class="todo-section-menu-button icon-button"

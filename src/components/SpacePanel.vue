@@ -1348,6 +1348,17 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
         </span>
         <div class="space-card-actions" @click.stop @contextmenu.stop>
           <button
+            class="icon-button space-card-action-btn space-card-paste-button"
+            type="button"
+            data-testid="space-card-paste-button"
+            :aria-label="uiText.common.paste"
+            :title="uiText.space.appendPaste"
+            @mousedown.prevent
+            @click="runPasteOnSpace(focusedSpace.id, 'paste')"
+          >
+            <NIcon :component="ClipboardOutline" />
+          </button>
+          <button
             v-if="pipSupported"
             class="icon-button space-card-action-btn space-card-pip-button"
             :class="{ 'is-pip-active': isSpacePoppedOut(focusedSpace.id) }"
@@ -1371,17 +1382,6 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
             @click="exitFocus"
           >
             <NIcon :component="Minimize2" />
-          </button>
-          <button
-            class="icon-button space-card-action-btn space-card-paste-button"
-            type="button"
-            data-testid="space-card-paste-button"
-            :aria-label="uiText.common.paste"
-            :title="uiText.space.appendPaste"
-            @mousedown.prevent
-            @click="runPasteOnSpace(focusedSpace.id, 'paste')"
-          >
-            <NIcon :component="ClipboardOutline" />
           </button>
           <button
             class="icon-button space-card-action-btn"
@@ -1512,6 +1512,17 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
 
                 <div class="space-card-actions" @click.stop @contextmenu.stop>
                   <button
+                    class="icon-button space-card-action-btn space-card-paste-button"
+                    type="button"
+                    data-testid="space-card-paste-button"
+                    :aria-label="uiText.common.paste"
+                    :title="uiText.space.appendPaste"
+                    @mousedown.prevent
+                    @click="runPasteOnSpace(space.id, 'paste')"
+                  >
+                    <NIcon :component="ClipboardOutline" />
+                  </button>
+                  <button
                     v-if="pipSupported"
                     class="icon-button space-card-action-btn space-card-pip-button"
                     :class="{ 'is-pip-active': isSpacePoppedOut(space.id) }"
@@ -1536,17 +1547,6 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
                     @click="enterFocus(space.id)"
                   >
                     <NIcon :component="Maximize2" />
-                  </button>
-                  <button
-                    class="icon-button space-card-action-btn space-card-paste-button"
-                    type="button"
-                    data-testid="space-card-paste-button"
-                    :aria-label="uiText.common.paste"
-                    :title="uiText.space.appendPaste"
-                    @mousedown.prevent
-                    @click="runPasteOnSpace(space.id, 'paste')"
-                  >
-                    <NIcon :component="ClipboardOutline" />
                   </button>
                   <button
                     class="icon-button space-card-action-btn"
@@ -1669,17 +1669,6 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
           </span>
           <div class="space-card-actions" @click.stop @contextmenu.stop>
             <button
-              class="icon-button space-card-action-btn space-card-pip-button is-pip-active"
-              type="button"
-              data-testid="space-pip-return-button"
-              :aria-label="uiText.space.returnFromPopOut"
-              :title="uiText.space.returnFromPopOut"
-              @mousedown.prevent
-              @click="closeSpacePip({ focusReturned: true })"
-            >
-              <NIcon :component="PictureInPicture2" />
-            </button>
-            <button
               class="icon-button space-card-action-btn"
               type="button"
               data-testid="space-pip-paste-button"
@@ -1689,6 +1678,17 @@ function handlePanelTodoDragLeave(event: DragEvent): void {
               @click="runPasteOnSpace(pipSpace.id, 'paste')"
             >
               <NIcon :component="ClipboardOutline" />
+            </button>
+            <button
+              class="icon-button space-card-action-btn space-card-pip-button is-pip-active"
+              type="button"
+              data-testid="space-pip-return-button"
+              :aria-label="uiText.space.returnFromPopOut"
+              :title="uiText.space.returnFromPopOut"
+              @mousedown.prevent
+              @click="closeSpacePip({ focusReturned: true })"
+            >
+              <NIcon :component="PictureInPicture2" />
             </button>
             <button
               class="icon-button space-card-action-btn"

@@ -376,7 +376,7 @@ describe("SpacePanel", () => {
       { id: "a", title: "A", lines: [{ text: "原有", indent: 0 }], collapsed: false },
     ]);
     const actions = wrapper.findAll(".space-card-actions > button").map((btn) => btn.attributes("data-testid"));
-    expect(actions).toEqual(["space-focus-button", "space-card-paste-button", "space-card-menu-button"]);
+    expect(actions).toEqual(["space-card-paste-button", "space-focus-button", "space-card-menu-button"]);
 
     await wrapper.get('[data-testid="space-card-paste-button"]').trigger("click");
     await flushPromises();
@@ -454,8 +454,8 @@ describe("SpacePanel", () => {
     await wrapper.findAll('[data-testid="space-card-menu-button"]')[0].trigger("click");
     await wrapper.get('[data-key="focus"]').trigger("click");
     expect(wrapper.findAll(".space-focus-head .space-card-actions > button").map((b) => b.attributes("data-testid"))).toEqual([
-      "space-exit-focus",
       "space-card-paste-button",
+      "space-exit-focus",
       "space-card-menu-button",
     ]);
     wrapper.unmount();
@@ -1088,7 +1088,7 @@ describe("SpacePanel Document Picture-in-Picture", () => {
     try {
       const cards = wrapper.findAll(".space-card");
       const actions = cards[0].findAll(".space-card-actions > button").map((btn) => btn.attributes("data-testid"));
-      expect(actions).toEqual(["space-pip-button", "space-focus-button", "space-card-paste-button", "space-card-menu-button"]);
+      expect(actions).toEqual(["space-card-paste-button", "space-pip-button", "space-focus-button", "space-card-menu-button"]);
 
       // Pop out card A
       await cards[0].get('[data-testid="space-pip-button"]').trigger("click");
@@ -1109,7 +1109,7 @@ describe("SpacePanel Document Picture-in-Picture", () => {
       expect(pipShell?.classList.contains("has-card-color")).toBe(true);
       const pipActions = Array.from(pip.doc.querySelectorAll<HTMLButtonElement>(".space-pip-head .space-card-actions > button"))
         .map((btn) => btn.dataset.testid);
-      expect(pipActions).toEqual(["space-pip-return-button", "space-pip-paste-button", "space-pip-menu-button"]);
+      expect(pipActions).toEqual(["space-pip-paste-button", "space-pip-return-button", "space-pip-menu-button"]);
       expect(pipShell?.querySelector(".space-card-title")?.getAttribute("title")).toBe("常用命令");
       expect(pipShell?.querySelector('[data-testid="space-pip-paste-button"]')?.getAttribute("title")).toBe(getUiText("zh").space.appendPaste);
       const pipMenu = pip.doc.querySelector<HTMLButtonElement>('[data-testid="space-pip-menu-button"]')!;

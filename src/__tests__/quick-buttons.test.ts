@@ -1879,8 +1879,8 @@ describe("QuickButtons", () => {
 
     const smart = wrapper.get(".quick-tag-heading .desk-paste-button");
     expect(smart.attributes("aria-label")).toBe("粘贴");
-    expect(smart.element.previousElementSibling?.classList.contains("quick-tag-focus-button")).toBe(true);
-    expect(smart.element.previousElementSibling?.previousElementSibling?.classList.contains("quick-tag-add-button")).toBe(true);
+    expect(smart.element.nextElementSibling?.classList.contains("quick-tag-focus-button")).toBe(true);
+    expect(smart.element.previousElementSibling?.classList.contains("quick-tag-add-button")).toBe(true);
 
     Object.assign(navigator, { clipboard: { readText: vi.fn(async () => "https://github.com") } });
     await smart.trigger("click");
@@ -2283,8 +2283,8 @@ describe("QuickButtons 跨空间移动", () => {
     expect(g2.get(".quick-tag-heading").attributes("draggable")).toBe("false");
     expect(g2.find('[data-testid="quick-tag-exit-focus"]').exists()).toBe(true);
     expect(g2.findAll(".quick-tag-heading > button").map(button => button.element)).toEqual([
-      g2.get(".quick-tag-add-button").element, g2.get(".quick-tag-focus-button").element,
-      g2.get(".desk-paste-button").element, g2.get(".quick-tag-menu-button").element,
+      g2.get(".quick-tag-add-button").element, g2.get(".desk-paste-button").element,
+      g2.get(".quick-tag-focus-button").element, g2.get(".quick-tag-menu-button").element,
     ]);
 
     // Click exit fullscreen button restores collapsed state.
@@ -2379,6 +2379,7 @@ describe("QuickButtons 跨空间移动", () => {
         { transform: "translateX(30px)" },
         { transform: "translateX(0px)" },
       ]);
+      expect(enterExitBtn?.options?.fill).toBe("backwards");
       expect(enterExitBtn?.keyframes).toEqual([
         { opacity: 0, transform: "scale(0.82)" },
         { opacity: 1, transform: "scale(1)" },

@@ -1396,12 +1396,6 @@ function handleImageDragWheel(event: WheelEvent): void {
             >
               <NIcon :component="AddOutline" />
             </button>
-            <GroupViewButtons
-              kind="image-group"
-              :language="language"
-              :focused="isGroupFocused(group.id)"
-              @focus="toggleGroupFocus(group.id)"
-            />
             <button
               type="button"
               class="image-group-paste-button icon-button desk-paste-button"
@@ -1413,6 +1407,12 @@ function handleImageDragWheel(event: WheelEvent): void {
             >
               <NIcon :component="ClipboardOutline" />
             </button>
+            <GroupViewButtons
+              kind="image-group"
+              :language="language"
+              :focused="isGroupFocused(group.id)"
+              @focus="toggleGroupFocus(group.id)"
+            />
             <button
               type="button"
               class="image-group-menu-button icon-button"

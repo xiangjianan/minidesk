@@ -6234,8 +6234,8 @@ describe("完成提醒共用两秒倒计时", () => {
       expect(second.get(".todo-heading").attributes("draggable")).toBe("false");
       expect(second.find('[data-testid="todo-list-exit-focus"]').exists()).toBe(true);
       expect(second.findAll(".todo-heading-actions > button").map(button => button.element)).toEqual([
-        second.get(".todo-heading-add-button").element, second.get(".todo-heading-focus-button").element,
-        second.get(".desk-paste-button").element, second.get(".todo-section-menu-button").element,
+        second.get(".todo-heading-add-button").element, second.get(".desk-paste-button").element,
+        second.get(".todo-heading-focus-button").element, second.get(".todo-section-menu-button").element,
       ]);
 
       const enterCard = animateCalls.find((c) => c.el.classList.contains("todo-section"));
@@ -6250,6 +6250,7 @@ describe("完成提醒共用两秒倒计时", () => {
       expect(enterTitle?.keyframes).toEqual([{ transform: "translateX(28px)" }, { transform: "translateX(0px)" }]);
       expect(enterAddBtn).toBeUndefined();
       expect(enterCount?.keyframes).toEqual([{ transform: "translateX(30px)" }, { transform: "translateX(0px)" }]);
+      expect(enterExitBtn?.options?.fill).toBe("backwards");
       expect(enterExitBtn?.keyframes).toEqual([{ opacity: 0, transform: "scale(0.82)" }, { opacity: 1, transform: "scale(1)" }]);
       enterCard?.onfinish?.();
       await nextTick();

@@ -1631,7 +1631,7 @@ html[data-theme="dark"] .quick-color-custom-preview {
     --group-action-opacity: 0;
     --group-action-events: none;
   }
-  .workbench-shell :is(.image-group, .quick-tag-group, .todo-section, .space-card):is(:hover, .is-group-focused, .is-pip-popped) :is(.image-group-heading, .quick-tag-heading, .todo-heading, .space-card-head),
+  .workbench-shell :is(.image-group, .quick-tag-group, .todo-section, .space-card):is(:hover, .is-pip-popped) :is(.image-group-heading, .quick-tag-heading, .todo-heading, .space-card-head),
   .workbench-shell :is(.image-group-heading, .quick-tag-heading, .todo-heading, .space-card-head):has(button:is(:focus-visible:not([data-pointer-focus]), [aria-haspopup="menu"][aria-expanded="true"])),
   .workbench-shell .space-card .space-card-actions:has(:focus-visible) {
     --group-action-opacity: 1;

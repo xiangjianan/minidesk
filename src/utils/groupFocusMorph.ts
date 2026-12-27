@@ -188,7 +188,9 @@ export function createGroupFocusMorph(config: GroupFocusMorphConfig) {
         const exitFrames = direction === "enter"
           ? [{ opacity: 0, transform: "scale(0.82)" }, { opacity: 1, transform: "scale(1)" }]
           : [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(0.82)" }];
-        trackAnimation(exitBtn.animate(exitFrames, { ...options, fill: "both" }));
+        // The live button is reused after exit. Only the departing overlay
+        // should retain its last frame, so CSS can hide the idle button.
+        trackAnimation(exitBtn.animate(exitFrames, { ...options, fill: direction === "enter" ? "backwards" : "both" }));
       }
     }
 
