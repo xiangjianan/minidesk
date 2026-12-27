@@ -6,6 +6,8 @@ export const STICKY_COLLAPSE_CLEANUP_MS = MOTION_DURATION_MEDIUM + MOTION_CLEANU
 export interface StickyCollapseParams {
   scrollContainer: HTMLElement | null | undefined;
   card: HTMLElement | null | undefined;
+  /** Use the visible heading edge when the sticky inset is nonzero. */
+  stickyHeading?: HTMLElement | null;
   /** First in-flow child inside the `overflow: hidden` grid clip box. */
   body: HTMLElement | null | undefined;
   /** Optional clip box holding the body (plus siblings like an add-row) to measure full scrollable body height. */
@@ -43,9 +45,9 @@ export function createStickyCollapseController() {
     clear(key);
     const { scrollContainer, card, body, contentBox, onOffsetChange } = params;
     if (!scrollContainer || !card) return false;
-    const containerRect = scrollContainer.getBoundingClientRect();
+    const pinnedTop = (params.stickyHeading ?? scrollContainer).getBoundingClientRect().top;
     const cardRect = card.getBoundingClientRect();
-    const scrolledPast = containerRect.top - cardRect.top;
+    const scrolledPast = pinnedTop - cardRect.top;
     if (scrolledPast <= 0.5) return false;
 
     const targetScrollTop = Math.max(0, Math.floor(scrollContainer.scrollTop - scrolledPast));

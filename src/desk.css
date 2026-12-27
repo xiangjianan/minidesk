@@ -342,7 +342,9 @@ html[data-theme="dark"] .workbench-shell,
   padding-block: 0 16px;
   padding-inline-start: var(--desk-group-scroll-gutter);
   padding-inline-end: max(0px, calc(var(--desk-group-scroll-gutter) - var(--desk-scroll-rail-inset) - var(--todo-scrollbar-width, 0px)));
-  scrollbar-gutter: auto;
+  /* WebKit can change the custom scrollbar width a frame before the
+     measured padding catches up when a group crosses the overflow threshold. */
+  overflow-y: scroll;
   scroll-padding-top: calc(var(--desk-group-heading-height) + 6px);
   overflow-anchor: none;
 }
@@ -1312,6 +1314,11 @@ html[data-theme="dark"] .workbench-shell {
 }
 .workbench-shell .todo-heading-sticky > .todo-heading {
   z-index: 1;
+}
+/* Let the moving card edge round the heading as the last rows disappear.
+   Leave room above for the sticky mask and the overdue badge. */
+.workbench-shell .todo-section {
+  clip-path: inset(-8px 0 0 round 0 0 var(--desk-card-radius) var(--desk-card-radius));
 }
 .workbench-shell .quick-tag-group,
 .workbench-shell .image-group,
@@ -2563,14 +2570,11 @@ html[data-theme="dark"] .workbench-shell .image-group-heading::before {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
-.workbench-shell .todo-section.is-collapsed .todo-heading::before {
-  border-radius: var(--desk-card-radius);
-  border-bottom-color: transparent;
-}
 .workbench-shell .todo-section.drag-hover .todo-heading,
 html[data-theme="dark"] .workbench-shell .todo-section.drag-hover .todo-heading {
   background: transparent;
 }
+.workbench-shell .todo-section.is-collapsed .todo-heading::before,
 .workbench-shell .quick-tag-group:has(> .quick-tag-content.is-collapsed) > .quick-tag-heading::before,
 .workbench-shell .image-group.is-collapsed > .image-group-heading::before {
   border-bottom-color: transparent;

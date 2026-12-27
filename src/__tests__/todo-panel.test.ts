@@ -6009,13 +6009,15 @@ describe("完成提醒共用两秒倒计时", () => {
 
       column.scrollTop = 360;
       vi.spyOn(column, "getBoundingClientRect").mockReturnValue({ top: 100 } as DOMRect);
+      const heading = section.querySelector<HTMLElement>(".todo-heading-sticky")!;
+      vi.spyOn(heading, "getBoundingClientRect").mockReturnValue({ top: 106 } as DOMRect);
       vi.spyOn(section, "getBoundingClientRect").mockReturnValue({ top: -20 } as DOMRect);
       vi.spyOn(clip, "getBoundingClientRect").mockReturnValue({ height: 280 } as DOMRect);
 
       await wrapper.get('.todo-section[data-list-id="second"] .todo-collapse-button').trigger("click");
       expect(wrapper.emitted("toggleListCollapsed")?.[0]).toEqual(["second", true]);
-      expect(column.scrollTop).toBe(240);
-      expect(list.style.marginTop).toBe("-120px");
+      expect(column.scrollTop).toBe(234);
+      expect(list.style.marginTop).toBe("-126px");
 
       await vi.advanceTimersByTimeAsync(260);
       expect(list.style.marginTop).toBe("");

@@ -650,7 +650,12 @@ describe("workbench style contract", () => {
   it("masks scrolled card corners behind rounded sticky reminder and quick-group headers while preserving bottom rounded rims", () => {
     const desk = readFileSync(resolve(__dirname, "../desk.css"), "utf8");
     const styles = readFileSync(resolve(__dirname, "../styles.css"), "utf8");
-    expect(ruleBodies(desk, ".workbench-shell .todo-section").join("\n")).not.toContain("clip-path");
+    expectSelectorBody(desk, ".workbench-shell .todo-column", "overflow-y: scroll");
+    expectSelectorBody(desk, ".workbench-shell .todo-section", "clip-path: inset(-8px 0 0 round 0 0 var(--desk-card-radius) var(--desk-card-radius))");
+    expectSelectorBody(styles, ".todo-heading-sticky > .todo-overdue-badge", "top: -4px");
+    const collapsedHeading = ruleBodies(desk, ".workbench-shell .todo-section.is-collapsed .todo-heading::before").join("\n");
+    expect(collapsedHeading).toContain("border-bottom-color: transparent");
+    expect(collapsedHeading).not.toContain("border-radius");
     expectSelectorBody(desk, ".workbench-shell .todo-column", "padding-block: 0 16px");
     expectSelectorBody(desk, ".workbench-shell .todo-column::before", "flex: 0 0 6px");
     expectSelectorBody(desk, ".workbench-shell .todo-column::before", "margin-block-end: calc(-1 * var(--desk-group-gap))");

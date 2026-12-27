@@ -944,6 +944,7 @@ function handleToggleListCollapsed(list: TodoListConfig): void {
     stickyCollapse.prepare(list.id, {
       scrollContainer: section?.closest<HTMLElement>(".todo-column"),
       card: section,
+      stickyHeading: section?.querySelector<HTMLElement>(".todo-heading-sticky"),
       body: section?.querySelector<HTMLElement>(".todo-list"),
       contentBox: section?.querySelector<HTMLElement>(".todo-list-scrollbar"),
     });
