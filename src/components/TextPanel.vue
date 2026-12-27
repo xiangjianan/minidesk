@@ -24,6 +24,7 @@ import {
   handleTextareaTab,
   insertIndentedLineBreak,
   insertPlainLineBreak,
+  joinNextNumberedItem,
   linesFromEditorState,
   moveCaretToLineBoundary,
   moveTextareaLineWithMarks,
@@ -508,6 +509,15 @@ function handleKeydown(event: KeyboardEvent): void {
     if (moved !== undefined) {
       commitEditorText(moved.text, moved.marks, selection);
       update();
+    }
+    return;
+  }
+  if (event.key === "Delete" && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+    const selection = readSelection(textarea);
+    if (joinNextNumberedItem(textarea)) {
+      event.preventDefault();
+      update(selection);
+      nextTick(() => revealCaretInTextarea(textarea));
     }
     return;
   }

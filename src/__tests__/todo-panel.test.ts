@@ -3817,6 +3817,22 @@ describe("TodoPanel", () => {
     wrapper.unmount();
   });
 
+  it("emphasizes only parents, including folded and pinned copies, until their last step is removed", async () => {
+    const parent = { id: "p", text: "Plan", done: false, starred: true };
+    const step = { id: "s", text: "Step", done: false, parentId: "p", starred: true };
+    const single = { id: "a", text: "Alone", done: false };
+    const wrapper = mount(TodoPanel, {
+      props: { todos: { morning: [parent, step, single] }, titles: DEFAULT_TITLES },
+    });
+    const emphasized = () => wrapper.findAll(".has-subtasks :is(.todo-input, .today-focus-input)").map(input => input.attributes("data-todo-id"));
+    expect(emphasized()).toEqual(["p", "p"]);
+    await wrapper.setProps({ todos: { morning: [{ ...parent, folded: true }, step, single] } });
+    expect(emphasized()).toEqual(["p", "p"]);
+    await wrapper.setProps({ todos: { morning: [parent, single] } });
+    expect(emphasized()).toEqual([]);
+    wrapper.unmount();
+  });
+
   it("offers Start before the alarm and in the menu for top-level reminders only", async () => {
     const parent = { id: "p", text: "Plan", done: false };
     const child = { id: "c", parentId: "p", text: "Step", starred: true, done: false };

@@ -29,6 +29,7 @@ const time = computed(() => props.actions.getTodoCompactNotifyLabel(props.todo))
     :class="[
       {
         'is-subtask': todo.parentId && !(inCard && todo.current),
+        'has-subtasks': steps?.length,
         'is-current-task': !inCard && todo.current,
         'is-done': todo.done,
         'is-starred': todo.starred,

@@ -2709,6 +2709,7 @@ export type TodoRowActions = typeof rowActions;
             class="today-focus-item"
             :data-parent="item.todo.parentId ? getTodoById(item.period, item.todo.parentId)?.text : undefined"
             :class="[
+              { 'has-subtasks': children[item.period].has(item.todo.id) },
               { 'is-done': item.todo.done, 'is-completing': pendingDoneReorderIds.includes(`${item.period}:${item.todo.id}`), 'is-editing': isTodoEditing(item.period, item.todo.id), 'is-menu-selected': isTodoHighlighted(item.period, item.todo.id), 'is-notify-flashing': isTodoNotificationFlashing(item.period, item.todo.id), 'has-notify': Boolean(getTodoCompactNotifyLabel(item.todo)), 'has-link': Boolean(getTodoLink(item.todo)) },
               getTodoDeadlineClass(item.todo),
             ]"

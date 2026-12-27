@@ -3918,6 +3918,7 @@ body.pip-body .group-pip-root {
 
 /* A subtask keeps the standard editing grid. Only its leading inset changes. */
 .workbench-shell :is(.todo-section.is-compact, .current-task) .todo-item.is-subtask { padding-inline-start: 24px; }
+.workbench-shell .has-subtasks > :is(.todo-input, .today-focus-input) { font-weight: 600; }
 
 /* Optional links, Start and progress collapse to zero width when absent.
    Reserve Start's space on hover so the text and alarm stay still. */

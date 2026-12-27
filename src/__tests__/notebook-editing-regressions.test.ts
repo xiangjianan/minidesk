@@ -140,6 +140,53 @@ describe('notebook editing audit regressions', () => {
     expect(renumberOrderedListText(long).split('\n').at(-1)).toBe('1000. item');
   });
 
+  it.each([0, 1])('joins numbered siblings with Delete at indent %i, preserving marks, caret and undo', async (indent) => {
+    const lines: LineItem[] = ['1. 甲', '2. 乙', '3. 丙', '4. 丁'].map(text => ({ text, indent }));
+    lines[2].marks = [mark(3, 4)];
+    lines[3].marks = [mark(3, 4)];
+    const wrapper = panel(lines);
+    const input = wrapper.get('textarea');
+    const field = input.element as HTMLTextAreaElement;
+    await input.trigger('click');
+    const original = field.value;
+    const caret = original.indexOf('乙') + 1;
+    field.setSelectionRange(caret, caret);
+    await input.trigger('keydown', { key: 'Delete' });
+    expect(wrapper.emitted('update')?.at(-1)?.[0]).toEqual([
+      lines[0], { text: '2. 乙丙', indent, marks: [mark(4, 5)] }, { text: '3. 丁', indent, marks: [mark(3, 4)] },
+    ]);
+    expect([field.selectionStart, field.selectionEnd]).toEqual([caret, caret]);
+    const joined = field.value;
+    await input.trigger('keydown', { key: 'z', ctrlKey: true });
+    expect(field.value).toBe(original);
+    expect(field.selectionStart).toBe(caret);
+    await input.trigger('keydown', { key: 'z', ctrlKey: true, shiftKey: true });
+    expect(field.value).toBe(joined);
+    expect(field.selectionStart).toBe(caret);
+    wrapper.unmount();
+  });
+
+  it('leaves ordinary Delete, selected text and unrelated numbers to the browser', async () => {
+    const wrapper = panel(['1. abc', '2. xyz', '    1. nested', '', '2025. 报告', '2026. 报告', 'plain', '1. another']
+      .map(text => ({ text, indent: 0 })));
+    const input = wrapper.get('textarea');
+    const field = input.element as HTMLTextAreaElement;
+    await input.trigger('click');
+    const original = field.value;
+    const end = original.indexOf('\n');
+    for (const caret of [end - 1, original.indexOf('xyz') + 3, original.indexOf('报告') + 2, original.indexOf('plain') + 5, original.length]) {
+      field.setSelectionRange(caret, caret);
+      await input.trigger('keydown', { key: 'Delete' });
+    }
+    field.setSelectionRange(end, end + 1);
+    await input.trigger('keydown', { key: 'Delete' });
+    field.setSelectionRange(end, end);
+    await input.trigger('keydown', { key: 'Delete', ctrlKey: true });
+    expect(field.value).toBe(original);
+    expect(wrapper.emitted('update')).toBeUndefined();
+    wrapper.unmount();
+  });
+
   it('restores a deleted selection in the middle of a note and its caret on redo', async () => {
     const wrapper = panel([{ text: '第一段', indent: 0 }, { text: '第二段', indent: 0, marks: [mark(0, 3)] }, { text: '末尾', indent: 0 }]);
     const input = wrapper.get('textarea');

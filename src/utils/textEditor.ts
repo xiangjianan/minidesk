@@ -278,6 +278,32 @@ export function handleTextareaTab(textarea: HTMLTextAreaElement, outdent = false
   return textarea.value;
 }
 
+/** Forward Delete joins the next item's body without its indentation or number. */
+export function joinNextNumberedItem(textarea: HTMLTextAreaElement): boolean {
+  const { value, selectionStart: caret, selectionEnd } = textarea;
+  if (caret !== selectionEnd || value[caret] !== "\n") return false;
+  let line = getLineAt(value, caret);
+  const current = splitListLine(line.text);
+  const next = splitListLine(getLineAt(value, caret + 1).text);
+  if (current.kind !== "numbered" || next.kind !== "numbered" || current.indent !== next.indent) return false;
+  const number = Number.parseInt(current.marker, 10);
+  if (Number.parseInt(next.marker, 10) !== number + 1) return false;
+
+  // As in renumberOrderedListText, only a "1." starts a list. Consecutive
+  // years, for example, are ordinary text. Skip intervening nested items.
+  let expected = number;
+  while (expected > 1 && line.start > 0) {
+    line = getLineAt(value, line.start - 1);
+    const previous = splitListLine(line.text);
+    if (previous.indent.length > current.indent.length) continue;
+    if (previous.indent !== current.indent || Number.parseInt(previous.marker, 10) !== expected - 1) return false;
+    expected--;
+  }
+  if (expected !== 1) return false;
+  textarea.setRangeText("", caret, caret + 1 + next.indent.length + next.marker.length, "start");
+  return true;
+}
+
 export function insertIndentedLineBreak(textarea: HTMLTextAreaElement): string {
   const { selectionStart, value } = textarea;
   const lineStart = getLineAt(value, selectionStart).start;
