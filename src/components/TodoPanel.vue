@@ -42,7 +42,7 @@ import {
   Trash2 as TrashOutline,
   Ellipsis,
   Smartphone,
-  Play, Square, Target, ListPlus, ListMinus,
+  Play, Square, ListPlus, ListMinus,
 } from "lucide-vue-next";
 import { NDatePicker, NIcon, NModal, NButton } from "naive-ui";
 import type { DropdownOption } from "naive-ui";
@@ -131,7 +131,7 @@ const emit = defineEmits<{
   assignListColumn: [draggedId: TodoListId, targetColumn: number, anchorId: TodoListId | null, insertBefore: boolean];
   create: [period: TodoPeriod, afterId?: string, parentId?: string, source?: "current"];
   current: [period: TodoPeriod, id?: string];
-  details: [period: TodoPeriod, id: string, changes: Pick<TodoItem, "goal" | "folded">];
+  details: [period: TodoPeriod, id: string, changes: Pick<TodoItem, "folded">];
   nest: [period: TodoPeriod, id: string, parentId?: string];
   treeDrop: [source: DraggedTodo, period: TodoPeriod, beforeId?: string, parentId?: string];
   update: [period: TodoPeriod, id: string, text: string];
@@ -527,7 +527,6 @@ const menuOptions = computed<DropdownOption[]>(() => {
       options.push(todo.parentId
         ? { label: uiText.value.todo.lift, key: "lift", icon: renderIcon(ListMinus) }
         : { label: uiText.value.todo.addChild, key: "add-child", icon: renderIcon(ListPlus) });
-      options.push({ label: todo.goal ? uiText.value.todo.editGoal : uiText.value.todo.addGoal, key: "goal", icon: renderIcon(Target) });
     }
     options.push({
       label: isValidNotifyAt(todo?.notifyAt) ? uiText.value.todo.editNotify : uiText.value.todo.setNotify,
@@ -602,7 +601,7 @@ const contentTodoLists = computed<{ id: TodoListId }[]>((previous) => {
 // invalidate the memo, while changing only column assignments keeps it stable.
 const todoRenderSignatures = computed<Record<TodoListId, unknown[][]>>((previous) => Object.fromEntries(
   contentTodoLists.value.map(({ id }) => {
-    const next = getTodos(id).map(todo => [todo.id, todo.text, todo.done, todo.starred, todo.notifyAt, todo.parentId, todo.folded, todo.goal, todo.current]);
+    const next = getTodos(id).map(todo => [todo.id, todo.text, todo.done, todo.starred, todo.notifyAt, todo.parentId, todo.folded, todo.current]);
     const cached = previous?.[id];
     return [id, cached && cached.length === next.length && next.every((fields, index) =>
       fields.every((value, field) => value === cached[index]?.[field]),
@@ -636,14 +635,12 @@ const currentTask = computed(() => {
 });
 function leaveTaskFocus() { taskFocused.value = false; }
 defineExpose({ leaveTaskFocus });
-watch(() => props.workspaceId, leaveTaskFocus);
-watch(currentTask, task => { if (!task) leaveTaskFocus(); });
-
-function editGoal(period: string, task: TodoItem, anchor?: HTMLElement) {
-  taskDialog.value?.open("goal", task, anchor, goal => {
-    if (getTodoById(period, task.id)) emit("details", period, task.id, { goal });
-  });
-}
+// Only a change of task should enter focus. Editing a title, adding a step
+// or ticking a checkbox must not override a manual return to the lists.
+watch([() => props.workspaceId, () => currentTask.value?.task.id], ([, id]) => {
+  taskFocused.value = Boolean(id);
+}, { immediate: true });
+const showLists = computed(() => !taskFocused.value || currentCard.value?.minimized === true);
 
 function removeTask(period: string, task: TodoItem, anchor?: HTMLElement) {
   const remove = () => emit("remove", period, task.id, anchor);
@@ -812,7 +809,7 @@ function toggleListFocus(listId: TodoListId): void {
 
 function handleFocusEscape(event: KeyboardEvent): void {
   if (event.key !== "Escape" || event.defaultPrevented) return;
-  if (taskFocused.value && !isImeComposing(event) && !document.querySelector("dialog[open]")) {
+  if (!showLists.value && !isImeComposing(event) && !document.querySelector("dialog[open]")) {
     event.preventDefault();
     leaveTaskFocus();
     return;
@@ -2041,7 +2038,6 @@ async function handleMenuSelect(key: string): Promise<void> {
   const task = getTodoById(period, id);
   if (!task) return;
   if (key === "delete") removeTask(period, task, anchor ?? getTodoSectionAnchor(period));
-  if (key === "goal") editGoal(period, task, anchor);
   if (key === "current") emit("current", period, task.current ? undefined : id);
   if (key === "lift") emit("nest", period, id);
   if (key === "add-child") {
@@ -2567,7 +2563,7 @@ function cardDrop(event: DragEvent, target: TodoItem) {
 const rowActions = {
   isTodoEditing, isTodoHighlighted, isTodoNotificationFlashing, getTodoCompactNotifyLabel,
   getTodoLink, getTodoDeadlineClass, openMenu, handleTodoHover,
-  handleTodoDragStart, handleChecked, toggleSteps, editGoal,
+  handleTodoDragStart, handleChecked, toggleSteps,
   isTodoEditable, handleInputComposition, handleTodoArrowKey, handleTodoHorizontalArrow,
   rememberTodoCaret, handleTodoSelection, openTodoTextMenu, startTodoEdit,
   handleInputFocus, handleInputBlur, handleNotifyClick, handleStarClick,
@@ -2612,15 +2608,10 @@ export type TodoRowActions = typeof rowActions;
     <CurrentTask v-if="currentTask" ref="currentCard" :task="currentTask.task" :parent="currentTask.parent"
       :steps="currentTask.steps" :workspace-id="workspaceId" :language="language"
       :focused="taskFocused" @focus="taskFocused = $event" @stop="emit('current', currentTask.period)"
-      @goal="editGoal(currentTask.period, currentTask.task, $event)"
+      :period="currentTask.period" :actions="rowActions"
       @parent="emit('current', currentTask.period, currentTask.parent?.id)"
-      @add="addCurrentStep">
-      <template #row="{ item, next }">
-        <TodoRow v-if="currentTask" :period="currentTask.period" :todo="item" :actions="rowActions" :language="language" in-card
-          :class="{ 'current-title': item.current, 'is-next': next }" :aria-current="next ? 'step' : undefined" />
-      </template>
-    </CurrentTask>
-    <div v-show="!taskFocused" class="todo-content-scroll" :class="{ 'is-multi-column': columnCount > 1 }">
+      @add="addCurrentStep" />
+    <div v-show="showLists" class="todo-content-scroll" :class="{ 'is-multi-column': columnCount > 1 }">
     <div ref="focusRegionRef" class="todo-focus-region">
       <Transition name="todo-focus-reveal" :duration="MOTION_DURATION_MEDIUM"
         @before-leave="positionLeavingFocusElement" @leave-cancelled="clearLeavingFocusPosition">

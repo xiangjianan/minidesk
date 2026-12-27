@@ -3009,7 +3009,6 @@ describe("TodoPanel", () => {
       "复制",
       "设为正在做",
       "添加子任务",
-      "添加目标",
       "设置通知时间",
       "取消星标",
       "删除",
@@ -3669,7 +3668,6 @@ describe("TodoPanel", () => {
       "复制",
       "设为正在做",
       "添加子任务",
-      "添加目标",
       "设置通知时间",
       "星标",
       "删除",
@@ -3858,6 +3856,50 @@ describe("TodoPanel", () => {
     wrapper.unmount();
   });
 
+  it("fills the reminder panel when starting another task and respects manual return while editing", async () => {
+    const a = { id: "a", text: "First", done: false };
+    const b = { id: "b", text: "Second", done: false };
+    const wrapper = mount(TodoPanel, {
+      attachTo: document.body,
+      props: { todos: { morning: [a, b] }, titles: DEFAULT_TITLES },
+    });
+    const setRows = (morning: TodoMap[string]) => wrapper.setProps({ todos: { morning } });
+    const list = wrapper.get(".todo-content-scroll");
+    expect(list.isVisible()).toBe(true);
+    await setRows([{ ...a, current: true }, b]);
+    expect(wrapper.get(".current-task").classes()).toContain("is-focused");
+    expect(list.isVisible()).toBe(false);
+    await wrapper.get('[aria-label="精简显示"]').trigger("click");
+    expect(list.isVisible()).toBe(true);
+    await wrapper.get('[aria-label="展开任务"]').trigger("click");
+    expect(list.isVisible()).toBe(false);
+    await wrapper.get('[aria-label="显示全部提醒"]').trigger("click");
+    await setRows([{ ...a, text: "Edited", current: true }, b]);
+    expect(list.isVisible()).toBe(true);
+    await setRows([a, { ...b, current: true }]);
+    expect(list.isVisible()).toBe(false);
+    await setRows([a, b]);
+    expect(list.isVisible()).toBe(true);
+    wrapper.unmount();
+  });
+
+  it("transitions the first and subsequent steps in the current card", async () => {
+    const task = { id: "p", text: "Plan", done: false, current: true };
+    const wrapper = mount(TodoPanel, {
+      props: { todos: { morning: [task] }, titles: DEFAULT_TITLES },
+      global: { stubs: { TransitionGroup: false } },
+    });
+    const list = wrapper.get(".current-steps").element;
+    const rows = [task] as TodoMap[string];
+    for (const id of ["first", "second"]) {
+      rows.push({ id, text: id, done: false, parentId: task.id });
+      await wrapper.setProps({ todos: { morning: [...rows] } });
+      expect(wrapper.get(".current-steps").element).toBe(list);
+      expect(wrapper.get(`.current-steps li[data-todo-id="${id}"]`).classes()).toContain("todo-move-enter-active");
+    }
+    wrapper.unmount();
+  });
+
   it("keeps the toolbar actions in place when toggling compact mode", async () => {
     const wrapper = mount(TodoPanel, {
       props: { todos: { morning: [{ id: "p", text: "Ship", done: false, current: true }] }, titles: DEFAULT_TITLES },
@@ -3889,13 +3931,15 @@ describe("TodoPanel", () => {
     expect(wrapper.get(".step-toggle").text()).toBe("1/2");
     await wrapper.get(".step-toggle").trigger("click");
     expect(wrapper.emitted("details")?.[0]).toEqual(["morning","p",{ folded: false }]);
-    expect(wrapper.get(".current-task .goal").text()).toBe("Publish a demo");
+    expect(wrapper.text()).not.toContain("Publish a demo");
+    expect(wrapper.find('[aria-label="Edit goal"]').exists()).toBe(false);
     expect(wrapper.get<HTMLInputElement>('[aria-current="step"] .todo-input').element.value).toBe("Test");
-    await wrapper.get('[aria-label="Focus on this task"]').trigger("click");
     expect(wrapper.get(".todo-content-scroll").isVisible()).toBe(false);
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     await nextTick();
     expect(wrapper.get(".todo-content-scroll").isVisible()).toBe(true);
+    await wrapper.get('[aria-label="Focus on this task"]').trigger("click");
+    expect(wrapper.get(".todo-content-scroll").isVisible()).toBe(false);
     await wrapper.get(".is-next .todo-checkbox").setValue(true);
     expect(wrapper.emitted("complete")?.[0].slice(0,3)).toEqual(["morning","two",true]);
     await wrapper.setProps({ todos: { morning: [] } });
@@ -4149,7 +4193,6 @@ describe("TodoPanel", () => {
       "复制",
       "设为正在做",
       "添加子任务",
-      "添加目标",
       "设置通知时间",
       "星标",
       "删除",
@@ -4217,7 +4260,6 @@ describe("TodoPanel", () => {
       "复制",
       "设为正在做",
       "添加子任务",
-      "添加目标",
       "设置通知时间",
       "星标",
       "删除",
@@ -4370,7 +4412,6 @@ describe("TodoPanel", () => {
       "粘贴",
       "设为正在做",
       "添加子任务",
-      "添加目标",
       "设置通知时间",
       "星标",
       "删除",

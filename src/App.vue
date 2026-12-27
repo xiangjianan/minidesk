@@ -3324,7 +3324,7 @@ function assignTodoListSections(
   persistNow();
 }
 
-function changeTodoDetails(period: TodoPeriod, id: string, changes: Pick<TodoItem, "goal" | "folded">): void {
+function changeTodoDetails(period: TodoPeriod, id: string, changes: Pick<TodoItem, "folded">): void {
   activeWorkspace.value.todos = editTodoDetails(activeWorkspace.value.todos, period, id, changes);
   persistNow();
 }

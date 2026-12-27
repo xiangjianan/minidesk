@@ -111,6 +111,7 @@ export interface QuickButton {
 export interface TodoItem {
   parentId?: string;
   folded?: boolean;
+  /** 兼容已保存的旧版目标，编辑提醒时保留原值。 */
   goal?: string;
   current?: boolean;
   id: string;

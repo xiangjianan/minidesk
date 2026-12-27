@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
-import { ChevronDown, ChevronUp, Maximize2, Minimize2, PictureInPicture2, Play, Plus, Target, X } from "lucide-vue-next";
+import { ChevronDown, ChevronUp, Maximize2, Minimize2, PictureInPicture2, Play, Plus, X } from "lucide-vue-next";
+import TodoRowsTransition from "./TodoRowsTransition";
+import TodoRow from "./TodoRow.vue";
+import type { TodoRowActions } from "./TodoPanel.vue";
 import { useGroupPip } from "../composables/useGroupPip";
 import { getUiText } from "../state/i18n";
 import type { AppLanguage, TodoItem } from "../types";
 
 const props = defineProps<{
+  period: string;
+  actions: TodoRowActions;
   task: TodoItem;
   parent?: TodoItem;
   steps: TodoItem[];
@@ -16,7 +21,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   stop: [];
   focus: [value: boolean];
-  goal: [anchor: HTMLElement];
   add: [afterId?: string];
   parent: [];
 }>();
@@ -53,7 +57,7 @@ async function add(afterId?: string) {
   if (compact.value) toggleCompact();
   if (!props.steps.some(item => !item.done && !item.text.trim())) emit("add", afterId);
   await nextTick();
-  const input = Array.from(card.value?.querySelectorAll<HTMLInputElement>(".current-steps .todo-input") ?? [])
+  const input = Array.from(card.value?.querySelectorAll<HTMLInputElement>(".current-steps .todo-item:not(.todo-move-leave-active) .todo-input") ?? [])
     .find(item => !item.value.trim() && !item.readOnly);
   input?.focus({ preventScroll: true });
   input?.scrollIntoView({ block: "nearest" });
@@ -63,7 +67,11 @@ function onBlank(event: MouseEvent) {
   if (compact.value || !(event.target as Element).matches(".current-task, .current-body, .current-steps, .current-root")) return;
   void add();
 }
-defineExpose({ add });
+// Collapsing or detaching the card should reveal the lists, while preserving
+// the user's choice of full or split view when the card returns.
+const minimized = computed(() => compact.value || Boolean(pipTarget.value));
+const fullPanel = computed(() => props.focused && !minimized.value);
+defineExpose({ add, minimized });
 </script>
 
 <template>
@@ -81,14 +89,12 @@ defineExpose({ add });
         <span v-if="steps.length" class="count" :aria-label="ui.todo.progress">{{ count }}/{{ steps.length }}</span>
         <span class="spacer" />
         <button v-if="!parent" type="button" :aria-label="ui.todo.addChild" :title="ui.todo.addChild" @click="add()"><Plus /></button>
-        <button type="button" :aria-label="ui.todo.editGoal" :title="ui.todo.editGoal"
-          @click="emit('goal', $event.currentTarget as HTMLElement)"><Target /></button>
-        <button v-if="!pipTarget" type="button" :aria-label="focused ? ui.todo.leaveFocus : ui.todo.enterFocus"
-          :title="focused ? ui.todo.leaveFocus : ui.todo.enterFocus" @click="compact = false; emit('focus', !focused)">
-          <Minimize2 v-if="focused" /><Maximize2 v-else />
+        <button v-if="!pipTarget" type="button" :aria-label="fullPanel ? ui.todo.leaveFocus : ui.todo.enterFocus"
+          :title="fullPanel ? ui.todo.leaveFocus : ui.todo.enterFocus" @click="emit('focus', !fullPanel); compact = false">
+          <Minimize2 v-if="fullPanel" /><Maximize2 v-else />
         </button>
         <button v-if="pipSupported" type="button" :aria-label="pipTarget ? ui.space.returnFromPopOut : ui.space.popOut"
-          :title="pipTarget ? ui.space.returnFromPopOut : ui.space.popOut" @click="emit('focus', false); togglePip('current')">
+          :title="pipTarget ? ui.space.returnFromPopOut : ui.space.popOut" @click="togglePip('current')">
           <PictureInPicture2 />
         </button>
         <button type="button" :aria-label="compact ? ui.todo.expandCard : ui.todo.collapseCard"
@@ -98,18 +104,18 @@ defineExpose({ add });
         <button type="button" :title="ui.todo.stop" :aria-label="ui.todo.stop" @click="emit('stop')"><X /></button>
       </header>
       <div v-if="!compact" class="current-body">
-        <button v-if="parent" type="button" class="goal" :title="ui.todo.viewParent" @click="emit('parent')">{{ parent.text }}</button>
+        <button v-if="parent" type="button" class="parent-task" :title="ui.todo.viewParent" @click="emit('parent')">{{ parent.text }}</button>
         <ul class="todo-list current-root">
-          <slot name="row" :item="task" :next="false" />
+          <TodoRow class="current-title" :period="period" :todo="task" :actions="actions" :language="language" in-card />
         </ul>
-        <button v-if="task.goal" class="goal" type="button" :title="ui.todo.editGoal"
-          @click="emit('goal', $event.currentTarget as HTMLElement)">{{ task.goal }}</button>
-        <progress v-if="steps.length" :max="steps.length" :value="count" :aria-label="ui.todo.progress" />
-        <ul v-if="steps.length" class="todo-list current-steps">
-          <template v-for="item in steps" :key="item.id">
-            <slot name="row" :item="item" :next="step === item" />
-          </template>
-        </ul>
+        <Transition name="step-progress">
+          <progress v-if="steps.length" :max="steps.length" :value="count" :aria-label="ui.todo.progress" />
+        </Transition>
+        <TodoRowsTransition :key="task.id" :memo="[steps, step?.id, period, language]" name="todo-move" tag="ul"
+          class="todo-list todo-move current-steps">
+          <TodoRow v-for="item in steps" :key="item.id" :period="period" :todo="item" :actions="actions"
+            :language="language" in-card :class="{ 'is-next': step === item }" :aria-current="step === item ? 'step' : undefined" />
+        </TodoRowsTransition>
         <button v-if="!parent" type="button" class="todo-add-row current-add" @click.stop="add()">
           <Plus :size="16" />{{ ui.todo.addChild }}
         </button>
@@ -139,7 +145,7 @@ defineExpose({ add });
 .current-task-root .current-task { margin: 0; border-radius: 0; }
 .current-body { min-height: 0; flex: 1 1 auto; display: flex; flex-direction: column; overflow: auto; scrollbar-width: thin; }
 .current-body > * { flex-shrink: 0; }
-.current-task .current-steps { position: relative; flex: 0 1 auto; min-height: 44px; overflow-y: auto; padding-block: 0; scrollbar-width: thin; }
+.current-task .current-steps { position: relative; flex: 0 1 auto; min-height: 0; overflow-y: auto; padding-block: 0; scrollbar-width: thin; }
 .current-task .current-root { flex: none; padding-block: 4px 0; }
 header { flex: none; display: flex; align-items: center; gap: 2px; padding: 5px 6px 5px 12px; background: var(--desk-group-surface, var(--card)); }
 .play { flex: none; color: var(--primary); margin-right: 4px; }
@@ -148,15 +154,19 @@ strong { color: var(--accent-foreground); }
 .count { flex: none; margin-inline: 4px; font-variant-numeric: tabular-nums; color: var(--muted); }
 .summary, strong, .current-return span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .spacer { flex: 1; }
-header button, .goal, .current-return { border: 0; color: var(--muted); background: transparent; cursor: pointer; padding: 0; }
+header button, .parent-task, .current-return { border: 0; color: var(--muted); background: transparent; cursor: pointer; padding: 0; }
 header button { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: 7px; }
-header button:hover, .goal:hover, .current-return:hover { color: var(--text); background: var(--accent); }
+header button:hover, .parent-task:hover, .current-return:hover { color: var(--text); background: var(--accent); }
 header button svg { width: 15px; height: 15px; }
 .current-return { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 10px; height: 34px; font-size: 12px; border-radius: 8px; white-space: nowrap; }
 .current-return svg { flex: none; color: var(--primary); }
 .current-return span { flex: 1; text-align: left; }
-.goal { display: block; margin: 0 12px 4px 68px; white-space: pre-wrap; font-size: 13px; line-height: 1.5; text-align: left; overflow-wrap: anywhere; }
+.parent-task { display: block; margin: 0 12px 4px 68px; white-space: pre-wrap; font-size: 13px; line-height: 1.5; text-align: left; overflow-wrap: anywhere; }
 progress { display: block; width: calc(100% - 32px); height: 3px; margin: 4px 16px 6px; accent-color: var(--primary); border-radius: 4px; overflow: hidden; }
+.step-progress-enter-active, .step-progress-leave-active {
+  transition: height var(--motion-medium) var(--motion-ease), margin var(--motion-medium) var(--motion-ease);
+}
+.step-progress-enter-from, .step-progress-leave-to { height: 0; margin-block: 0; }
 progress::-webkit-progress-bar { background: var(--muted-surface); }
 progress::-webkit-progress-value { background: var(--primary); border-radius: 4px; }
 @container (max-width: 310px) {

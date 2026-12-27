@@ -57,13 +57,12 @@ export function setCurrentTodo(todos: TodoMap, period: string, id?: string): Tod
   return next;
 }
 
-export function editTodoDetails(todos: TodoMap, period: string, id: string, changes: Pick<TodoItem, "folded" | "goal">): TodoMap {
+export function editTodoDetails(todos: TodoMap, period: string, id: string, changes: Pick<TodoItem, "folded">): TodoMap {
   const list = todos[period]?.slice();
   const index = list?.findIndex(todo => todo.id === id) ?? -1;
   if (index < 0) return todos;
   const todo = { ...list[index], ...changes };
   if (!todo.folded) delete todo.folded;
-  if (!todo.goal) delete todo.goal;
   list[index] = todo;
   return { ...todos, [period]: list };
 }

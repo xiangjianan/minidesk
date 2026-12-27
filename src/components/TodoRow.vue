@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { NIcon } from "naive-ui";
-import { AlarmClock as AlarmOutline, ChevronDown as ChevronDownOutline, Link as LinkOutline, Star as StarOutline, Target } from "lucide-vue-next";
+import { AlarmClock as AlarmOutline, ChevronDown as ChevronDownOutline, Link as LinkOutline, Star as StarOutline } from "lucide-vue-next";
 import { getUiText } from "../state/i18n";
 import type { TodoItem, AppLanguage } from "../types";
 import type { TodoRowActions } from "./TodoPanel.vue";
@@ -125,11 +125,5 @@ const time = computed(() => props.actions.getTodoCompactNotifyLabel(props.todo))
     >
       <NIcon :component="StarOutline" />
     </button>
-    <div v-if="!inCard && todo.goal" class="todo-details">
-      <button class="step-goal" type="button" :title="todo.goal"
-        :aria-label="uiText.todo.editGoal" @click.stop="actions.editGoal(period, todo, $event.currentTarget as HTMLElement)">
-        <Target :size="13" /> {{ todo.goal }}
-      </button>
-    </div>
   </li>
 </template>
