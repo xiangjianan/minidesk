@@ -156,6 +156,7 @@ const emit = defineEmits<{
   polishMessage: [phase: SmartPastePhase, message: string, anchor: HTMLElement | undefined];
 }>();
 
+type TodoEditor = HTMLInputElement | HTMLTextAreaElement;
 const focusedListId = ref<TodoListId | null>(null);
 const menu = ref<{
   x: number;
@@ -163,7 +164,7 @@ const menu = ref<{
   period: TodoListId;
   id?: string;
   anchor?: HTMLElement;
-  target?: HTMLInputElement;
+  target?: TodoEditor;
   selection?: { start: number; end: number; text: string; baseline: string };
   sectionActions?: boolean;
   fromToolbar?: boolean;
@@ -533,7 +534,7 @@ const menuOptions = computed<DropdownOption[]>(() => {
       key: "notify",
       icon: renderIcon(NotificationsOutline),
     });
-    options.push({ label: todo?.starred ? uiText.value.todo.unstar : uiText.value.todo.star, key: "star", icon: renderIcon(todo?.starred ? Star : StarOutline) });
+    options.push({ label: todo?.starred ? uiText.value.todo.unpin : uiText.value.todo.pin, key: "star", icon: renderIcon(todo?.starred ? Star : StarOutline) });
     options.push(...buildTodoMoveOptions());
     options.push({ label: uiText.value.common.delete, key: "delete", icon: renderIcon(TrashOutline, true) });
   }
@@ -687,7 +688,7 @@ const todayFocus = computed(() => {
   const entries: TodayFocusEntry[] = contentTodoLists.value.flatMap((list) => {
     const deferredIds = getDeferredTodoIds(list.id);
     return (ordered.value[list.id] ?? [])
-      .filter((todo) => todo.starred && (!todo.done || isCompletedVisible(list.id) || deferredIds.has(todo.id)))
+      .filter((todo) => todo.starred && !todo.current && (!todo.done || isCompletedVisible(list.id) || deferredIds.has(todo.id)))
       .map((todo) => ({ period: list.id, todo, index: 0, deferredDone: deferredIds.has(todo.id) }));
   });
   entries.forEach((entry, index) => {
@@ -1103,7 +1104,7 @@ function getAdjacentTodoInput(currentInput: HTMLInputElement, direction: -1 | 1)
   return inputs[index + direction] ?? null;
 }
 
-function getTodoInputIdentity(input: HTMLInputElement): { period: TodoPeriod; id: string } | null {
+function getTodoInputIdentity(input: TodoEditor): { period: TodoPeriod; id: string } | null {
   const id = input.dataset.todoId;
   const period = input.dataset.period ?? input.closest<HTMLElement>(".todo-section")?.dataset.period;
   if (!id || !period) return null;
@@ -1116,6 +1117,7 @@ function revealTodoRow(input: HTMLInputElement | undefined): void {
 
 function handleTodoArrowKey(event: KeyboardEvent, period: TodoPeriod, todo: TodoItem, allowReorder = false): void {
   if (isImeComposing(event)) return;
+  if ((event.currentTarget as Element).tagName === "TEXTAREA") return;
   const direction: -1 | 1 | 0 = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
   if (direction === 0) return;
   const input = event.currentTarget as HTMLInputElement;
@@ -1141,7 +1143,7 @@ function handleTodoArrowKey(event: KeyboardEvent, period: TodoPeriod, todo: Todo
   });
 }
 
-function restoreTodoCaret(input: HTMLInputElement, caret: number): void {
+function restoreTodoCaret(input: TodoEditor, caret: number): void {
   void nextTick(() => {
     const position = clampCaret(caret, input.value.length);
     input.setSelectionRange(position, position);
@@ -1198,7 +1200,7 @@ let todoReorderBlurGuard = 0;
 /** Ctrl/Cmd+Left/Right 跳到提醒文本的行首/行尾（单行输入，无列表标记）。 */
 function handleTodoHorizontalArrow(event: KeyboardEvent): void {
   if (!(event.ctrlKey || event.metaKey) || event.shiftKey || isImeComposing(event)) return;
-  const input = event.currentTarget as HTMLInputElement;
+  const input = event.currentTarget as TodoEditor;
   if (input.readOnly) return;
   event.preventDefault();
   const position = event.key === "ArrowLeft" ? 0 : input.value.length;
@@ -1297,7 +1299,7 @@ function handleInputComposition(event: CompositionEvent): void {
   // as empty on blur and the empty-row cleanup deletes the user's text. The
   // text comparison keeps Safari (real input after compositionend) from
   // emitting the same value twice.
-  const input = event.target as HTMLInputElement | null;
+  const input = event.target as TodoEditor | null;
   const identity = input ? getTodoInputIdentity(input) : null;
   if (input && identity && getTodoById(identity.period, identity.id)?.text !== input.value) {
     emit("update", identity.period, identity.id, input.value);
@@ -1305,7 +1307,7 @@ function handleInputComposition(event: CompositionEvent): void {
 }
 
 function handleInputFocus(period: TodoPeriod, todo: TodoItem, event: FocusEvent): void {
-  stopHoverScroll(event.currentTarget as HTMLInputElement);
+  if ((event.currentTarget as Element).tagName === "INPUT") stopHoverScroll(event.currentTarget as HTMLInputElement);
   focusedTodoKey = todoKey(period, todo.id);
   pausePendingReorder(focusedTodoKey);
   focusedListId.value = period;
@@ -1424,7 +1426,7 @@ function stopHoverScroll(input: HTMLInputElement | null): void {
 
 function handleTodoHover(event: MouseEvent, enter: boolean): void {
   const row = event.currentTarget as HTMLElement | null;
-  const input = row?.querySelector<HTMLInputElement>(".todo-input, .today-focus-input") ?? null;
+  const input = row?.querySelector<HTMLInputElement>("input.todo-input, input.today-focus-input") ?? null;
   if (enter) startHoverScroll(input);
   else stopHoverScroll(input);
 }
@@ -1472,7 +1474,7 @@ function openMenu(event: MouseEvent, period: TodoPeriod, id: string): void {
   event.stopPropagation();
   selectedMenuTodoKey.value = todoKey(period, id);
   exclusiveMenu.notifyOpen(event, { replacingExistingMenu: Boolean(menu.value) });
-  const focused = (event.currentTarget as HTMLElement).querySelector<HTMLInputElement>("input.todo-input");
+  const focused = (event.currentTarget as HTMLElement).querySelector<TodoEditor>(".todo-input");
   const todo = getTodoById(period, id);
   if (todo && focused && isTodoEditable(period, todo)) {
     const range = getSelectionRange(focused);
@@ -1483,7 +1485,7 @@ function openMenu(event: MouseEvent, period: TodoPeriod, id: string): void {
 }
 
 function openTodoTextMenu(event: MouseEvent, period: TodoPeriod, todo: TodoItem): void {
-  const target = event.currentTarget as HTMLInputElement;
+  const target = event.currentTarget as TodoEditor;
   event.preventDefault();
   event.stopPropagation();
   selectedMenuTodoKey.value = todoKey(period, todo.id);
@@ -1885,7 +1887,7 @@ async function handleMenuSelect(key: string): Promise<void> {
     const selection = menu.value.selection?.text.trim()
       ? menu.value.selection
       : { start: 0, end: todo.text.length, text: todo.text, baseline: todo.text };
-    const input = target ?? anchor?.querySelector<HTMLInputElement>(".todo-input, .today-focus-input") ?? undefined;
+    const input = target ?? anchor?.querySelector<TodoEditor>(".todo-input, .today-focus-input") ?? undefined;
     closeMenu();
     await polishTodoSelection(period, id, input, selection, style);
     return;
@@ -2184,7 +2186,7 @@ function compareTodayFocusEntries(left: TodayFocusEntry, right: TodayFocusEntry)
 async function polishTodoSelection(
   period: TodoPeriod,
   id: string,
-  target: HTMLInputElement | undefined,
+  target: TodoEditor | undefined,
   selection: { start: number; end: number; text: string; baseline: string },
   style: PolishStyle,
 ): Promise<void> {
@@ -2218,11 +2220,11 @@ async function polishTodoSelection(
   });
 }
 
-function hasSelection(target: HTMLTextAreaElement | HTMLInputElement): boolean {
+function hasSelection(target: TodoEditor): boolean {
   return (target.selectionStart ?? 0) !== (target.selectionEnd ?? 0);
 }
 
-function rememberTodoSelection(period: TodoPeriod, id: string, target: HTMLInputElement): void {
+function rememberTodoSelection(period: TodoPeriod, id: string, target: TodoEditor): void {
   if (!hasSelection(target)) return;
   lastTodoSelections.set(todoKey(period, id), {
     start: target.selectionStart ?? 0,
@@ -2230,11 +2232,11 @@ function rememberTodoSelection(period: TodoPeriod, id: string, target: HTMLInput
   });
 }
 
-function getTodoSelectionRange(period: TodoPeriod, id: string, target: HTMLInputElement): { start: number; end: number } {
+function getTodoSelectionRange(period: TodoPeriod, id: string, target: TodoEditor): { start: number; end: number } {
   return getSelectionRange(target, lastTodoSelections.get(todoKey(period, id)));
 }
 
-function canCopyTextSelection(period: TodoPeriod, id: string, target: HTMLInputElement): boolean {
+function canCopyTextSelection(period: TodoPeriod, id: string, target: TodoEditor): boolean {
   const range = getTodoSelectionRange(period, id, target);
   return range.start !== range.end;
 }
@@ -2244,9 +2246,9 @@ function canPasteTodoText(period: TodoPeriod): boolean {
   return todo?.done !== true && typeof navigator.clipboard?.readText === "function";
 }
 
-async function copyTextSelection(target: HTMLTextAreaElement | HTMLInputElement): Promise<void> {
+async function copyTextSelection(target: TodoEditor): Promise<void> {
   const current = menu.value;
-  const range = target instanceof HTMLInputElement && current?.id
+  const range = current?.id
     ? getTodoSelectionRange(current.period, current.id, target)
     : { start: target.selectionStart ?? 0, end: target.selectionEnd ?? target.selectionStart ?? 0 };
   await copySelection(target, range);
@@ -2277,7 +2279,7 @@ async function pasteTodosFromClipboard(period: TodoPeriod): Promise<void> {
 async function pasteTodoAtCaret(
   period: TodoPeriod,
   id: string,
-  target: HTMLInputElement,
+  target: TodoEditor,
   selection: { start: number; end: number; baseline: string },
 ): Promise<void> {
   const landingLists = props.todoLists;
@@ -2320,7 +2322,7 @@ function notifyClipboardPasteProbe(kind: "image" | "empty", period: TodoPeriod):
 }
 
 async function startTodoEdit(event: MouseEvent, period: TodoPeriod, id: string): Promise<void> {
-  const input = event.currentTarget as HTMLInputElement;
+  const input = event.currentTarget as TodoEditor;
   const key = todoKey(period, id);
   if (editingTodoKey.value === key) return;
   if (hasSelection(input)) {
@@ -2343,7 +2345,7 @@ async function startTodoEdit(event: MouseEvent, period: TodoPeriod, id: string):
 }
 
 function rememberTodoCaret(period: TodoPeriod, id: string, event: MouseEvent): void {
-  const input = event.currentTarget as HTMLInputElement;
+  const input = event.currentTarget as TodoEditor;
   if (hasSelection(input)) {
     rememberTodoSelection(period, id, input);
     return;
@@ -2352,7 +2354,7 @@ function rememberTodoCaret(period: TodoPeriod, id: string, event: MouseEvent): v
 }
 
 function handleTodoSelection(period: TodoPeriod, id: string, event: Event): void {
-  const input = event.currentTarget as HTMLInputElement;
+  const input = event.currentTarget as TodoEditor;
   const key = todoKey(period, id);
   if (!hasSelection(input)) {
     lastTodoSelections.delete(key);
@@ -2379,7 +2381,7 @@ function setTodoSectionRef(period: TodoListId, element: Element | null): void {
   todoSectionRefs.delete(period);
 }
 
-function collapseSelection(input: HTMLInputElement, caret: number): void {
+function collapseSelection(input: TodoEditor, caret: number): void {
   const position = clampCaret(caret, input.value.length);
   input.setSelectionRange(position, position);
   window.setTimeout(() => {
@@ -2564,7 +2566,7 @@ function cardEnter(event: KeyboardEvent, period: string, todo: TodoItem) {
   if (!isTodoEditable(period, todo) || isImeComposing(event)) return;
   event.preventDefault();
   if (!todo.text.trim()) {
-    (event.currentTarget as HTMLInputElement).blur();
+    (event.currentTarget as TodoEditor).blur();
     return;
   }
   currentCard.value?.add();
@@ -2611,8 +2613,16 @@ const rowActions = {
     if ((event.currentTarget as HTMLElement).ownerDocument !== document) cancelDragDelete();
     handleTodoDragEnd();
   },
-  update(period: string, id: string, text: string) {
-    if (!todoComposing.value) emit("update", period, id, text);
+  update(period: string, id: string, event: Event) {
+    if (todoComposing.value) return;
+    const input = event.target as TodoEditor;
+    // The focused editor wraps visually, but reminders still store a single line.
+    if (input.value.includes("\n")) {
+      const caret = input.selectionStart;
+      input.value = input.value.replace(/\n/g, " ");
+      input.setSelectionRange(caret, caret);
+    }
+    emit("update", period, id, input.value);
   },
 };
 export type TodoRowActions = typeof rowActions;

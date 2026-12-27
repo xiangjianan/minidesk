@@ -11,6 +11,7 @@ const props = defineProps<{
   todo: TodoItem;
   steps?: TodoItem[];
   inCard?: boolean;
+  primary?: boolean;
   language: AppLanguage;
   actions: TodoRowActions;
 }>();
@@ -59,7 +60,11 @@ const time = computed(() => props.actions.getTodoCompactNotifyLabel(props.todo))
       :aria-label="uiText.todo.done"
       @change="actions.handleChecked(period, todo.id, ($event.target as HTMLInputElement).checked, $event.currentTarget as HTMLElement)"
     />
-    <input
+    <!-- The mirror gives the editor its wrapped height even without field-sizing support. -->
+    <span v-if="primary" class="current-title-size" aria-hidden="true">{{ todo.text }}</span>
+    <component
+      :is="primary ? 'textarea' : 'input'"
+      :rows="primary ? 1 : undefined"
       class="todo-input"
       tabindex="-1"
       :data-testid="inCard ? undefined : `todo-input-${period}`"
@@ -69,7 +74,7 @@ const time = computed(() => props.actions.getTodoCompactNotifyLabel(props.todo))
       :readonly="!actions.isTodoEditable(period, todo)"
       :title="inCard ? todo.text : undefined"
       draggable="false"
-      @input="actions.update(period, todo.id, ($event.target as HTMLInputElement).value)"
+      @input="actions.update(period, todo.id, $event)"
       @compositionstart="actions.handleInputComposition"
       @compositionend="actions.handleInputComposition"
       @keydown.enter="inCard ? actions.cardEnter($event, period, todo) : actions.handleEnter($event, period, todo)"

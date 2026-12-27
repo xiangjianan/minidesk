@@ -8146,3 +8146,38 @@ html[data-theme="dark"] .default-message button.default-message-action:focus-vis
   color: var(--danger);
   font-size: 13px;
 }
+
+.settings-gif-preview {
+  display: block;
+  flex: none;
+  width: 23px;
+  height: 23px;
+  border-radius: 6px;
+  background: var(--still) center / cover no-repeat;
+}
+html[data-theme="dark"] .settings-gif-preview { background-image: var(--still-dark); }
+@media (prefers-reduced-motion: no-preference) {
+  .n-dropdown-option-body--pending .settings-gif-preview { background-image: var(--motion); }
+  html[data-theme="dark"] .n-dropdown-option-body--pending .settings-gif-preview { background-image: var(--motion-dark); }
+}
+
+.settings-ai-switch {
+  display: block;
+  flex: none;
+  width: 24px;
+  height: 14px;
+  padding: 2px;
+  box-sizing: border-box;
+  border-radius: 7px;
+  background: var(--muted);
+}
+.settings-ai-switch::after {
+  content: "";
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: white;
+}
+[aria-checked="true"] .settings-ai-switch { background: var(--primary); }
+[aria-checked="true"] .settings-ai-switch::after { margin-inline-start: auto; }

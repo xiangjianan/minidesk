@@ -58,7 +58,7 @@ describe("ShortcutHelp", () => {
 
     expect(wrapper.text()).toContain("Help & Shortcuts");
     expect(wrapper.text()).toContain("Double-click group titles or notebook tabs to rename them");
-    expect(wrapper.text()).toContain("Notification time works without starring");
+    expect(wrapper.text()).toContain("You can set a notification for any reminder.");
     expect(wrapper.text()).toContain("Drag button");
     expect(wrapper.text()).not.toContain("Tool menu");
     expect(wrapper.text()).not.toContain("tool panel");

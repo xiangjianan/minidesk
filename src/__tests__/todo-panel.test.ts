@@ -2945,7 +2945,7 @@ describe("TodoPanel", () => {
     });
 
     await wrapper.get(".todo-item").trigger("contextmenu");
-    await wrapper.findAll(".dropdown-option").find((option) => option.text() === "星标")?.trigger("click");
+    await wrapper.findAll(".dropdown-option").find((option) => option.text() === "设为重点")?.trigger("click");
 
     expect(wrapper.emitted("star")?.[0]).toEqual([
       { period: "morning", id: "a", starred: true, anchor: expect.any(HTMLElement) },
@@ -3010,7 +3010,7 @@ describe("TodoPanel", () => {
       "设为正在做",
       "添加子任务",
       "设置通知时间",
-      "取消星标",
+      "取消重点",
       "删除",
     ]);
 
@@ -3669,11 +3669,11 @@ describe("TodoPanel", () => {
       "设为正在做",
       "添加子任务",
       "设置通知时间",
-      "星标",
+      "设为重点",
       "删除",
     ]);
 
-    await wrapper.findAll(".dropdown-option").find((option) => option.text() === "星标")?.trigger("click");
+    await wrapper.findAll(".dropdown-option").find((option) => option.text() === "设为重点")?.trigger("click");
     expect(wrapper.emitted("star")?.[0]).toEqual([
       { period: "morning", id: "b", starred: true, anchor: expect.any(HTMLElement) },
     ]);
@@ -3881,6 +3881,38 @@ describe("TodoPanel", () => {
     await setRows([a, b]);
     expect(animate).toHaveBeenCalledTimes(2);
     expect(list.isVisible()).toBe(true);
+    wrapper.unmount();
+  });
+
+  it.each(["zh", "en"] as const)("keeps one editable current row in all reminders and restores the pin on stop (%s)", async language => {
+    const task = { id: "p", text: "Complete the weekend guide by the sea", done: false, starred: true, current: true, notifyAt: Date.now() + 3600000 };
+    const other = { id: "q", text: "Other", starred: true, done: false };
+    const wrapper = mount(TodoPanel, {
+      props: { todos: { morning: [task, other] }, titles: DEFAULT_TITLES, language },
+    });
+    const back = wrapper.get(".current-label");
+    expect(back.text()).toBe(language === "zh" ? "全部提醒" : "All reminders");
+    const title = wrapper.get<HTMLTextAreaElement>(".current-title textarea.todo-input");
+    expect(title.element.value).toBe(task.text);
+    expect(wrapper.find(".current-title .todo-deadline-slot").exists()).toBe(true);
+    await title.trigger("click");
+    await title.setValue("A revised\ntitle");
+    expect(title.element.value).toBe("A revised title");
+    expect(wrapper.emitted("update")?.[0]).toEqual(["morning", "p", "A revised title"]);
+    await back.trigger("click");
+    expect(wrapper.emitted("current")).toBeUndefined();
+    expect(wrapper.find(".current-body").exists()).toBe(false);
+    expect(wrapper.get(".current-label").text()).toBe(language === "zh" ? "回到正在做" : "Resume task");
+    expect(wrapper.findAll('[data-todo-id="p"].todo-input')).toHaveLength(1);
+    expect(wrapper.findAll(".today-focus-input").map(row => row.attributes("data-todo-id"))).toEqual(["q"]);
+    await wrapper.setProps({ todos: { morning: [task] } });
+    expect(wrapper.find(".today-focus-section").exists()).toBe(false);
+    await wrapper.get(".current-label").trigger("click");
+    expect(wrapper.get(".current-body").isVisible()).toBe(true);
+    await wrapper.get(".current-task header button:last-child").trigger("click");
+    expect(wrapper.emitted("current")?.[0]).toEqual(["morning"]);
+    await wrapper.setProps({ todos: { morning: [{ ...task, current: false }] } });
+    expect(wrapper.get(".today-focus-input").attributes("data-todo-id")).toBe("p");
     wrapper.unmount();
   });
 
@@ -4228,7 +4260,7 @@ describe("TodoPanel", () => {
       "设为正在做",
       "添加子任务",
       "设置通知时间",
-      "星标",
+      "设为重点",
       "删除",
     ]);
 
@@ -4295,7 +4327,7 @@ describe("TodoPanel", () => {
       "设为正在做",
       "添加子任务",
       "设置通知时间",
-      "星标",
+      "设为重点",
       "删除",
     ]);
     wrapper.unmount();
@@ -4447,7 +4479,7 @@ describe("TodoPanel", () => {
       "设为正在做",
       "添加子任务",
       "设置通知时间",
-      "星标",
+      "设为重点",
       "删除",
     ]);
 

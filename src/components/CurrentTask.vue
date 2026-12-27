@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
-import { PictureInPicture2, Play, Plus, X } from "lucide-vue-next";
+import { ArrowLeft, PictureInPicture2, Play, Plus, X } from "lucide-vue-next";
 import TodoRowsTransition from "./TodoRowsTransition";
 import TodoRow from "./TodoRow.vue";
 import type { TodoRowActions } from "./TodoPanel.vue";
@@ -63,6 +63,7 @@ function onBlank(event: MouseEvent) {
   void add();
 }
 const poppedOut = computed(() => Boolean(pipTarget.value));
+const expanded = computed(() => props.focused || poppedOut.value);
 defineExpose({ add, poppedOut });
 </script>
 
@@ -72,15 +73,18 @@ defineExpose({ add, poppedOut });
     <PictureInPicture2 :size="15" /><span>{{ task.text }}</span>{{ ui.space.returnFromPopOut }}
   </button>
   <Teleport :to="pipTarget ?? 'body'" :disabled="!pipTarget">
-    <section ref="card" class="current-task" :class="{ 'is-focused': focused || pipTarget }"
+    <section ref="card" class="current-task" :class="{ 'is-focused': expanded }"
       :aria-label="ui.todo.current" @contextmenu.stop @click="onBlank"
       @dragover.prevent @drop="actions.cardDrop($event)">
       <header @click.stop>
-        <button class="current-label" type="button" :disabled="poppedOut" :aria-pressed="focused"
-          :title="poppedOut ? undefined : (focused ? ui.todo.leaveFocus : ui.todo.enterFocus)" @click="emit('focus', !focused)">
-          <Play class="play" :size="12" fill="currentColor" />{{ ui.todo.current }}
+        <span v-if="poppedOut" class="current-label">{{ ui.todo.current }}</span>
+        <button v-else class="current-label" type="button"
+          :title="focused ? ui.todo.leaveFocus : task.text" @click="emit('focus', !focused)">
+          <ArrowLeft v-if="focused" :size="14" />
+          <Play v-else :size="12" fill="currentColor" />
+          {{ focused ? ui.todo.leaveFocus : ui.todo.enterFocus }}
         </button>
-        <span v-if="steps.length" class="count" :aria-label="ui.todo.progress">{{ count }}/{{ steps.length }}</span>
+        <span v-if="steps.length && expanded" class="count" :aria-label="ui.todo.progress">{{ count }}/{{ steps.length }}</span>
         <button v-if="pipSupported" type="button" :aria-label="pipTarget ? ui.space.returnFromPopOut : ui.space.popOut"
           :title="pipTarget ? ui.space.returnFromPopOut : ui.space.popOut" @click="togglePip('current')">
           <PictureInPicture2 />
@@ -88,10 +92,10 @@ defineExpose({ add, poppedOut });
         <span class="spacer" />
         <button type="button" :title="ui.todo.stop" :aria-label="ui.todo.stop" @click="emit('stop')"><X /></button>
       </header>
-      <div class="current-body">
+      <div v-if="expanded" class="current-body">
         <button v-if="parent" type="button" class="parent-task" :title="ui.todo.viewParent" @click="emit('parent')">{{ parent.text }}</button>
         <ul class="todo-list current-root">
-          <TodoRow class="current-title" :period="period" :todo="task" :actions="actions" :language="language" in-card />
+          <TodoRow class="current-title" primary :period="period" :todo="task" :actions="actions" :language="language" in-card />
         </ul>
         <Transition name="step-progress">
           <progress v-if="steps.length" :max="steps.length" :value="count" :aria-label="ui.todo.progress" />
@@ -117,7 +121,6 @@ defineExpose({ add, poppedOut });
   flex-direction: column;
   flex: 0 0 auto;
   min-height: 0;
-  max-height: 38%;
   overflow: hidden;
   margin: var(--desk-group-top, 6px) 0 var(--desk-group-gap, 10px);
   border-radius: var(--desk-card-radius, 12px);
@@ -126,16 +129,19 @@ defineExpose({ add, poppedOut });
   box-shadow: var(--desk-card-shadow);
   font-size: 14px;
 }
-.current-task.is-focused { flex: 1; max-height: none; }
+.current-task.is-focused { flex: 1; }
 .current-task-root .current-task { margin: 0; border-radius: 0; }
 .current-body { min-height: 0; flex: 1 1 auto; display: flex; flex-direction: column; overflow: auto; scrollbar-width: thin; }
 .current-body > * { flex-shrink: 0; }
 .current-task .current-steps { position: relative; flex: 0 1 auto; min-height: 0; overflow-y: auto; padding-block: 0; scrollbar-width: thin; }
-.current-task .current-root { flex: none; padding-block: 4px 0; }
+.current-task .current-root { flex: none; padding-block: 8px; }
+.current-task .current-steps:not(:empty) { min-height: 48px; padding-top: 4px; }
 header { flex: none; display: flex; align-items: center; gap: 2px; padding: 5px 6px 5px 12px; background: var(--desk-group-surface, var(--card)); }
-.play { flex: none; color: var(--primary); margin-right: 4px; }
+header .current-label svg { flex: none; width: 13px; height: 13px; }
 header .current-label {
   display: flex;
+  align-items: center;
+  gap: 5px;
   width: auto;
   min-width: 0;
   padding-inline: 3px;
@@ -145,7 +151,7 @@ header .current-label {
   white-space: nowrap;
   overflow: hidden;
 }
-.current-label:disabled { cursor: default; }
+
 .current-task .current-add.is-lift-target {
   color: var(--primary);
   border: 1px dashed var(--primary);
@@ -177,8 +183,12 @@ progress::-webkit-progress-value { background: var(--primary); border-radius: 4p
   .count { margin-inline: 3px; }
 }
 @container (max-width: 266px) {
-  .play { display: none; }
+  header .current-label svg { display: none; }
+  header .current-label { padding-inline: 6px; }
   header { padding-inline: 5px; }
   header button { width: 21px; }
+}
+@container (max-width: 200px) {
+  .count { display: none; }
 }
 </style>

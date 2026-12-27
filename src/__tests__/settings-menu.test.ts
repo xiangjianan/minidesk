@@ -125,7 +125,12 @@ describe("SettingsMenu", () => {
     const settings = wrapper.findAllComponents(dropdownStub)[2];
     settings.vm.$emit("update:show", true);
     await wrapper.vm.$nextTick();
+    const ai = () => settings.props("options").find((option: { key: string }) => option.key === "toggle-ai");
+    expect(ai().props).toMatchObject({ role: "menuitemcheckbox", "aria-checked": false });
+    expect(ai().icon().props.class).toContain("settings-ai-switch");
     await wrapper.find('[data-key="toggle-ai"]').trigger("click");
+    await wrapper.setProps({ aiEnabled: true });
+    expect(ai().props["aria-checked"]).toBe(true);
     settings.vm.$emit("update:show", false);
     await wrapper.vm.$nextTick();
     expect(settings.props("show")).toBe(true);
@@ -559,6 +564,12 @@ describe("SettingsMenu", () => {
     expect(wrapper.find('[data-key="gif-theme:none"]').classes()).toContain("is-selected");
     const gifOptions = (wrapper.findAllComponents(dropdownStub)[2].props("options") as any[]).find((option) => option.key === "gif-theme").children;
     expect(gifOptions.every((option: any) => typeof option.icon === "function")).toBe(true);
+    const previews = gifOptions.slice(1, 4).map((option: any) => option.icon().props.style);
+    expect(new Set(previews.map((style: any) => style["--still"])).size).toBe(3);
+    for (const style of previews) {
+      expect(style["--still"]).toMatch(/\.(png|jpg)/);
+      expect(style["--motion"]).toContain(".gif");
+    }
     expect(gifOptions.find((option: any) => option.key === "gif-theme:none").label().children[1]?.props.class).toBe("settings-zone-check");
     expect(gifOptions.find((option: any) => option.key === "gif-theme:cat").label().children[1]).toBeNull();
     await wrapper.setProps({ language: "en" });

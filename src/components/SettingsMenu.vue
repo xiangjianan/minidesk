@@ -22,7 +22,7 @@ import {
 import { NBadge, NButton, NDropdown, NIcon, NModal, NUpload } from "naive-ui";
 import type { Component } from "vue";
 import type { UploadFileInfo } from "naive-ui";
-import { COMPANION_GIF_THEME_OPTIONS } from "../state/companionGifThemes";
+import { COMPANION_GIF_THEME_OPTIONS, getCompanionGifSrc, getCompanionNotificationIconSrc } from "../state/companionGifThemes";
 import { getUiText, normalizeLanguage } from "../state/i18n";
 import type { AppLanguage, CompanionCustomGif, CompanionGifTheme, GuideKey, ThemeMode, ZoneKey, ZoneVisibility } from "../types";
 import { CONTEXT_MENU_Z_INDEX } from "../utils/contextMenu";
@@ -114,7 +114,19 @@ function selectionLabel(label: string, selected: boolean) {
     selected ? h(CheckmarkOutline, { class: "settings-zone-check", size: 15, "aria-hidden": "true" }) : null,
   ]);
 }
-const gifIcons = { cat: ImagesAreaIcon, hermes: ImagesAreaIcon, ikun: ImagesAreaIcon, custom: ImagePlus, none: Ban };
+function gifIcon(theme: CompanionGifTheme) {
+  if (theme === "none" || theme === "custom") return renderIcon(theme === "none" ? Ban : ImagePlus);
+  return () => h("span", {
+    class: "settings-gif-preview",
+    "aria-hidden": "true",
+    style: {
+      "--still": `url("${getCompanionNotificationIconSrc(theme, "light")}")`,
+      "--motion": `url("${getCompanionGifSrc(theme, "light")}")`,
+      "--still-dark": `url("${getCompanionNotificationIconSrc(theme, "dark")}")`,
+      "--motion-dark": `url("${getCompanionGifSrc(theme, "dark")}")`,
+    },
+  });
+}
 const zoneOptions = computed(() => [
   ...(["assets", "notes", "tasks", "workspace"] as const).map((zone) => ({
     label: () => h("span", { class: "settings-zone-label" }, [
@@ -196,13 +208,18 @@ const options = computed(() => [
     children: COMPANION_GIF_THEME_OPTIONS.map((option) => ({
       label: selectionLabel(getCompanionGifThemeLabel(option.value), option.value === props.companionGifTheme),
       key: `gif-theme:${option.value}`,
-      icon: renderIcon(gifIcons[option.value]),
+      icon: gifIcon(option.value),
       props: { role: "menuitemradio", "aria-checked": option.value === props.companionGifTheme },
     })),
   },
   { type: "divider", key: "preferences-divider" },
   ...(!props.offline ? [
-    { label: text.value.settings.aiFeatures, key: "toggle-ai", icon: renderIcon(props.aiEnabled ? CheckmarkOutline : Ban), props: { role: "menuitemcheckbox", "aria-checked": props.aiEnabled } },
+    {
+      label: text.value.settings.aiFeatures,
+      key: "toggle-ai",
+      icon: () => h("span", { class: "settings-ai-switch", "aria-hidden": "true" }),
+      props: { role: "menuitemcheckbox", "aria-checked": props.aiEnabled },
+    },
     { label: text.value.app.inboxPair, key: "pair-inbox", icon: renderIcon(PhonePortraitOutline) },
     { type: "divider" as const, key: "help-divider" },
   ] : []),
