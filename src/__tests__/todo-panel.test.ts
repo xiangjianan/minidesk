@@ -3107,8 +3107,9 @@ describe("TodoPanel", () => {
     expect(rowChildren[0]).toContain("todo-drag-handle");
     expect(rowChildren[1]).toContain("todo-checkbox");
     expect(rowChildren[2]).toContain("todo-input");
-    expect(rowChildren[3]).toContain("todo-deadline-slot");
-    expect(rowChildren[4]).toContain("todo-star-button");
+    expect(rowChildren[3]).toContain("todo-start-button");
+    expect(rowChildren[4]).toContain("todo-deadline-slot");
+    expect(rowChildren[5]).toContain("todo-star-button");
     expect(wrapper.get(".todo-item .todo-checkbox").attributes("tabindex")).toBe("-1");
     expect(wrapper.get(".todo-item .todo-input").attributes("tabindex")).toBe("-1");
     wrapper.unmount();
@@ -3140,8 +3141,9 @@ describe("TodoPanel", () => {
 
     expect(rowChildren[0]).toContain("todo-checkbox");
     expect(rowChildren[1]).toContain("today-focus-input");
-    expect(rowChildren[2]).toContain("todo-deadline-slot");
-    expect(rowChildren[3]).toContain("todo-star-button");
+    expect(rowChildren[2]).toContain("todo-start-button");
+    expect(rowChildren[3]).toContain("todo-deadline-slot");
+    expect(rowChildren[4]).toContain("todo-star-button");
     expect(wrapper.get(".today-focus-item .todo-checkbox").attributes("tabindex")).toBe("-1");
     expect(wrapper.get(".today-focus-item .today-focus-input").attributes("tabindex")).toBe("-1");
     wrapper.unmount();
@@ -3812,6 +3814,41 @@ describe("TodoPanel", () => {
     await input.trigger("keydown", { key: "Tab", shiftKey: true });
     expect(wrapper.find(".is-subtask").exists()).toBe(false);
     expect(wrapper.emitted("update")).toBeUndefined();
+    wrapper.unmount();
+  });
+
+  it("offers Start before the alarm and in the menu for top-level reminders only", async () => {
+    const parent = { id: "p", text: "Plan", done: false };
+    const child = { id: "c", parentId: "p", text: "Step", starred: true, done: false };
+    const morning = [parent, child, { ...parent, id: "blank", text: " " },
+      { ...parent, id: "done", done: true }, { ...parent, id: "single", starred: true }];
+    const wrapper = mount(TodoPanel, {
+      props: { todos: { morning }, titles: DEFAULT_TITLES },
+      global: { stubs: { Dropdown: dropdownStub, NDropdown: dropdownStub } },
+    });
+    expect(wrapper.findAll(".todo-start-button")).toHaveLength(3);
+    for (const row of [".today-focus-item:not([data-parent])", '.todo-item[data-todo-id="single"]', '.todo-item[data-todo-id="p"]']) {
+      const start = wrapper.get(row).get(".todo-start-button");
+      expect(start.attributes("aria-label")).toBe("设为正在做");
+      expect(start.element.nextElementSibling?.matches(".todo-notify-button")).toBe(true);
+      await start.trigger("click");
+    }
+    expect(wrapper.get('.todo-item[data-todo-id="p"] .todo-notify-button + .todo-star-button + .step-toggle').text()).toBe("0/1");
+    for (const row of [".today-focus-item[data-parent]", '.todo-item[data-todo-id="c"] .todo-input']) {
+      await wrapper.get(row).trigger("contextmenu");
+      expect(wrapper.find('[data-key="lift"]').exists()).toBe(true);
+      expect(wrapper.find('[data-key="current"]').exists()).toBe(false);
+    }
+    await wrapper.get('.todo-item[data-todo-id="p"]').trigger("contextmenu");
+    expect(wrapper.get('[data-key="current"]').text()).toBe("设为正在做");
+    await wrapper.get('[data-key="current"]').trigger("click");
+    expect(wrapper.emitted("current")).toEqual(["single", "single", "p", "p"].map(id => ["morning", id]));
+    await wrapper.setProps({ todos: { morning: [{ ...parent, current: true }, child] } });
+    expect(wrapper.find(".todo-start-button").exists()).toBe(false);
+    await wrapper.get(".current-title").trigger("contextmenu");
+    expect(wrapper.get('[data-key="current"]').text()).toBe("停止专注");
+    await wrapper.get('[data-key="current"]').trigger("click");
+    expect(wrapper.emitted("current")?.at(-1)).toEqual(["morning", undefined]);
     wrapper.unmount();
   });
 

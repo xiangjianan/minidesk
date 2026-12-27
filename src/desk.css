@@ -458,10 +458,10 @@ html[data-theme="dark"] .workbench-shell,
 }
 
 @container (max-width: 360px) {
-  .workbench-shell .todo-item:not(.has-link, .has-notify, :has(.step-toggle)) {
+  .workbench-shell .todo-item:not(.has-link, .has-notify, :has(.step-toggle, .todo-start-button)) {
     grid-template-columns: 18px 24px minmax(0, 1fr) 26px 26px;
   }
-  .workbench-shell .todo-item.has-link:not(.has-notify, :has(.step-toggle)) {
+  .workbench-shell .todo-item.has-link:not(.has-notify, :has(.step-toggle, .todo-start-button)) {
     grid-template-columns: 18px 24px minmax(0, 1fr) 26px 26px 26px;
   }
   .workbench-shell .todo-item .todo-input { padding-inline: 4px; }
@@ -3918,6 +3918,44 @@ body.pip-body .group-pip-root {
 
 /* A subtask keeps the standard editing grid. Only its leading inset changes. */
 .workbench-shell :is(.todo-section.is-compact, .current-task) .todo-item.is-subtask { padding-inline-start: 24px; }
+
+/* Optional links, Start and progress collapse to zero width when absent.
+   Reserve Start's space on hover so the text and alarm stay still. */
+.workbench-shell :is(.todo-item, .today-focus-item):has(.todo-start-button, .step-toggle) {
+  grid-template-columns: var(--todo-leading, 22px 32px) minmax(0, 1fr) auto
+    [start-task] auto [alarm] minmax(30px, max-content) [star] 26px [steps] auto;
+}
+.workbench-shell .today-focus-item { --todo-leading: 24px; }
+.workbench-shell :is(.todo-item, .today-focus-item):has(.todo-start-button, .step-toggle) .todo-notify-button {
+  grid-column: alarm;
+  margin-right: 4px;
+}
+.workbench-shell :is(.todo-item, .today-focus-item):has(.todo-start-button, .step-toggle) .todo-star-button {
+  grid-column: star;
+}
+.workbench-shell .todo-start-button {
+  grid-column: start-task;
+  margin-inline-end: 4px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
+}
+.workbench-shell :is(.todo-item, .today-focus-item):hover .todo-start-button,
+.workbench-shell .todo-start-button:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.workbench-shell .todo-start-button:hover { color: var(--primary); }
 .workbench-shell .todo-item.is-current-task { box-shadow: inset 3px 0 var(--primary); }
 .workbench-shell .todo-item.is-drop-parent { background: var(--accent); outline: 1px solid var(--primary); }
 .workbench-shell .today-focus-item[data-parent] {
@@ -3940,16 +3978,9 @@ body.pip-body .group-pip-root {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* Count, alarm and star share the action line. Links precede the count. */
-.workbench-shell .todo-item:has(.step-toggle) {
-  grid-template-columns: 22px 32px minmax(0, 1fr) auto auto minmax(26px, max-content) 26px;
-}
-.workbench-shell .todo-item:has(.step-toggle) .todo-link-button { grid-column: 4; }
-.workbench-shell .todo-item:has(.step-toggle) .todo-notify-button { grid-column: 6; }
-.workbench-shell .todo-item:has(.step-toggle) .todo-star-button { grid-column: 7; }
 .todo-item .step-toggle {
-  grid-column: 5;
-  grid-row: 1;
+  grid-column: steps;
+  margin-inline-start: 4px;
   display: inline-flex;
   gap: 3px;
   padding: 0 5px;
@@ -3982,59 +4013,28 @@ body.pip-body .group-pip-root {
 .step-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
 .today-focus-item .step-parent { grid-area: 2 / 2 / 3 / -1; padding-left: 9px; }
 @container (max-width: 360px) {
-  .workbench-shell .todo-item:has(.step-toggle):not(.has-notify) {
-    grid-template-columns: 18px 24px minmax(0, 1fr) auto auto 26px 26px;
-  }
+  .workbench-shell .todo-item { --todo-leading: 18px 24px; }
   .workbench-shell .today-focus-item.has-notify[data-parent] {
     grid-template-rows: 30px 22px 20px;
     min-height: 78px;
   }
   .workbench-shell .today-focus-item.has-notify .step-parent { grid-row: 3; }
-  .workbench-shell .todo-section.is-compact .todo-item.has-notify:has(.step-toggle) {
-    grid-template-columns: 18px 24px minmax(0, 1fr) auto 26px;
-    grid-template-rows: 30px 24px;
-    padding-block: 3px;
-    height: auto;
-    min-height: 60px;
-  }
-  .workbench-shell .todo-item.has-notify:has(.step-toggle) .todo-star-button { grid-area: 1 / -2; }
-  .workbench-shell .todo-section.is-compact .todo-item.has-notify:has(.step-toggle) .todo-deadline-slot {
-    grid-area: 2 / 3 / 3 / -1;
-    justify-self: end;
-    height: 24px;
-    min-height: 24px;
-    max-width: calc(100% - 54px);
-  }
-  .todo-item.has-notify .step-toggle { grid-area: 2 / 3 / 3 / -1; justify-self: start; height: 24px; }
-}
-
-/* Keep the current reminder's disclosure at the trailing edge. */
-.workbench-shell .todo-item.is-current-task:has(.step-toggle) {
-  grid-template-columns: 22px 32px minmax(0, 1fr) auto minmax(26px, max-content) 28px auto;
-}
-.workbench-shell .todo-item.is-current-task:has(.step-toggle) .todo-notify-button { grid-column: 5; }
-.workbench-shell .todo-item.is-current-task:has(.step-toggle) .todo-star-button { grid-column: 6; }
-.workbench-shell .todo-item.is-current-task .step-toggle {
-  grid-column: 7;
-  /* Match the combined 2px margins between the alarm and star. */
-  margin-inline-start: 4px;
-}
-@container (max-width: 360px) {
-  .workbench-shell .todo-item.is-current-task:has(.step-toggle):not(.has-notify) {
-    grid-template-columns: 18px 24px minmax(0, 1fr) auto 26px 28px auto;
-  }
-  .workbench-shell .todo-section.is-compact .todo-item.is-current-task.has-notify:has(.step-toggle) {
-    grid-template-columns: 18px 24px minmax(0, 1fr) auto minmax(0, max-content) 28px auto;
+  /* Keep the title on its own line and the actions together below it. */
+  .workbench-shell :is(.todo-section.is-compact .todo-item, .today-focus-item).has-notify:has(.todo-start-button, .step-toggle) {
     grid-template-rows: 30px 26px;
+    height: 62px;
+    min-height: 62px;
   }
-  .workbench-shell .todo-item.is-current-task.has-notify:has(.step-toggle) .todo-input { grid-area: 1 / 3 / 2 / -1; }
-  .workbench-shell .todo-item.is-current-task.has-notify:has(.step-toggle) .todo-link-button { grid-row: 2; }
-  .workbench-shell .todo-section.is-compact .todo-item.is-current-task.has-notify:has(.step-toggle) .todo-deadline-slot {
-    grid-area: 2 / 5;
+  .workbench-shell :is(.todo-item, .today-focus-item).has-notify:has(.todo-start-button, .step-toggle) :is(.todo-input, .today-focus-input) {
+    grid-area: 1 / var(--deadline-start) / 2 / -1;
+  }
+  .workbench-shell :is(.todo-item, .today-focus-item).has-notify:has(.todo-start-button, .step-toggle)
+    :is(.todo-link-button, .todo-start-button, .todo-star-button, .step-toggle) { grid-row: 2; }
+  .workbench-shell :is(.todo-section.is-compact .todo-item, .today-focus-item).has-notify:has(.todo-start-button, .step-toggle) .todo-deadline-slot {
+    grid-area: 2 / alarm;
+    justify-self: end;
     max-width: 100%;
   }
-  .workbench-shell .todo-item.is-current-task.has-notify:has(.step-toggle) .todo-star-button { grid-area: 2 / 6; }
-  .workbench-shell .todo-item.is-current-task.has-notify .step-toggle { grid-area: 2 / 7; }
 }
 body.pip-body .notify-floating-date-picker {
   max-height: calc(100vh - 16px);

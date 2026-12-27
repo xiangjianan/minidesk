@@ -11,6 +11,9 @@ it.each([
   const state = defaultState();
   state.workspaces[0].quickTags[0].backgroundColor = "#ef4444";
   state.workspaces[0].todoLists[0].backgroundColor = "#22c55e";
+  state.workspaces[0].todos[state.workspaces[0].todoLists[0].id] = [
+    { id: "p", text: "Plan", done: false }, { id: "s", text: "Step", parentId: "p", done: false },
+  ];
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   const frame = document.createElement("iframe");
   document.body.appendChild(frame);
@@ -67,6 +70,10 @@ it.each([
       expect(wrapper.find(toggle).exists()).toBe(false);
     }
     if (focus === "focus-list") {
+      const child = root.querySelector('.todo-item.is-subtask[data-parent-id="p"]');
+      expect(child?.closest(".todo-section.is-compact")).toBe(root);
+      expect(child?.querySelector(".todo-start-button")).toBeNull();
+      expect(root.querySelector('[data-todo-id="p"] .todo-start-button + .todo-notify-button')).toBeTruthy();
       const count = () => pip.document.querySelectorAll(".todo-input").length;
       const before = count();
       pip.document.querySelector<HTMLElement>(".todo-list-scrollbar")!.click();

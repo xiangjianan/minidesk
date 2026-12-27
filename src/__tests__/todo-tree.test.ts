@@ -75,6 +75,19 @@ describe("reminder families", () => {
     }
   });
 
+  it("only starts top-level reminders and stops a reminder when it becomes a subtask", () => {
+    const current = setCurrentTodo(tree(), "morning", "d");
+    expect(current.morning[3].current).toBe(true);
+    expect(setCurrentTodo(current, "morning", "b")).toBe(current);
+    expect(setCurrentTodo(current, "morning", "c")).toBe(current);
+    const nested = nestTodo(current, "morning", "d", "a");
+    expect(nested.morning[3].parentId).toBe("a");
+    expect(nested.morning[3].current).toBeUndefined();
+    expect(setCurrentTodo(current, "morning").morning.some(item => item.current)).toBe(false);
+    const saved = normalizeTodos({ morning: [row("p"), row("s", { parentId: "p", current: true }), row("r", { current: true })] });
+    expect(saved.morning.filter(item => item.current).map(item => item.id)).toEqual(["r"]);
+  });
+
   it("keeps one current item, requires explicit parent completion and reopens a completed parent", () => {
     const current = setCurrentTodo(setCurrentTodo(tree(), "noon", "e"), "morning", "a");
     expect(current.noon[0].current).toBeFalsy();

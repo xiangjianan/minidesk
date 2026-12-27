@@ -36,7 +36,7 @@ export function useGroupPip(
       session = await openDocumentPipWindow({
         title: group.title,
         bodyClassName: "pip-body workbench-shell",
-        mountClassName: "group-pip-root " + mountClass,
+        mountClassName: "group-pip-root " + (mountClass === "todo-section" ? "todo-section is-compact" : mountClass),
         ...(mountClass === "current-task-root" ? { height: 272, width: 360 } : {}),
         onClose: () => {
           if (current.value?.session === session) current.value = null;

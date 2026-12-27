@@ -79,7 +79,7 @@ import type {
   TodoStarChange,
   WorkspaceMoveTarget,
 } from "../types";
-import { indexChildren, TODO_DENSITY_THRESHOLD, countOverdueTodos, formatOverdueBadgeCount, getOrderedTodos, getTodoDropMoveTarget, getTodoReorderTarget, todoKey } from "../state/todos";
+import { canStartTodo, indexChildren, TODO_DENSITY_THRESHOLD, countOverdueTodos, formatOverdueBadgeCount, getOrderedTodos, getTodoDropMoveTarget, getTodoReorderTarget, todoKey } from "../state/todos";
 import { clampCaret } from "../utils/caret";
 import { splitDroppedTodoText } from "../utils/textEditor";
 import { copySelection, copyTextToClipboard, getSelectionRange, probeClipboardForTextPaste } from "../utils/clipboard";
@@ -527,7 +527,9 @@ const menuOptions = computed<DropdownOption[]>(() => {
       });
     }
     if (todo && !todo.done && todo.text.trim()) {
-      options.push({ label: todo.current ? uiText.value.todo.stop : uiText.value.todo.start, key: "current", icon: renderIcon(todo.current ? Square : Play) });
+      if (!todo.parentId) {
+        options.push({ label: todo.current ? uiText.value.todo.stop : uiText.value.todo.start, key: "current", icon: renderIcon(todo.current ? Square : Play) });
+      }
       options.push(todo.parentId
         ? { label: uiText.value.todo.lift, key: "lift", icon: renderIcon(ListMinus) }
         : { label: uiText.value.todo.addChild, key: "add-child", icon: renderIcon(ListPlus) });
@@ -1619,6 +1621,10 @@ function isListTitleEditing(listId: TodoListId): boolean {
   return editingListTitleIds.value.has(listId);
 }
 
+function startTodo(period: TodoPeriod, todo: TodoItem): void {
+  if (canStartTodo(todo)) emit("current", period, todo.id);
+}
+
 function handleStarClick(event: MouseEvent, period: TodoPeriod, todo: TodoItem): void {
   event.preventDefault();
   event.stopPropagation();
@@ -2088,7 +2094,10 @@ async function handleMenuSelect(key: string): Promise<void> {
   const task = getTodoById(period, id);
   if (!task) return;
   if (key === "delete") removeTask(period, task, anchor ?? getTodoSectionAnchor(period));
-  if (key === "current") emit("current", period, task.current ? undefined : id);
+  if (key === "current" && !task.parentId) {
+    if (task.current) emit("current", period, undefined);
+    else startTodo(period, task);
+  }
   if (key === "lift") emit("nest", period, id);
   if (key === "add-child") {
     if (anchor?.closest(".current-task")) currentCard.value?.add();
@@ -2623,7 +2632,7 @@ const rowActions = {
   handleTodoDragStart, handleChecked, toggleSteps,
   isTodoEditable, handleInputComposition, handleTodoArrowKey, handleTodoHorizontalArrow,
   rememberTodoCaret, handleTodoSelection, openTodoTextMenu, startTodoEdit,
-  handleInputFocus, handleInputBlur, handleNotifyClick, handleStarClick,
+  handleInputFocus, handleInputBlur, startTodo, handleNotifyClick, handleStarClick,
   handleTodoItemDrop, handleEnter, handleTodoTab, cardEnter, cardDrop,
   endDrag(event: DragEvent) {
     // The main window's dragend listener does not see drags ending in PiP.
@@ -2751,6 +2760,11 @@ export type TodoRowActions = typeof rowActions;
             >
               <NIcon :component="LinkOutline" />
             </a>
+            <button v-if="canStartTodo(item.todo)" type="button" class="todo-start-button"
+              :aria-label="uiText.todo.start" :title="uiText.todo.start"
+              @click.stop="startTodo(item.period, item.todo)">
+              <Play :size="15" />
+            </button>
             <button
               class="todo-notify-button"
               :class="{ 'todo-deadline-slot': Boolean(getTodoCompactNotifyLabel(item.todo)), 'has-time': Boolean(getTodoCompactNotifyLabel(item.todo)) }"

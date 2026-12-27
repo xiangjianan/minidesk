@@ -1787,7 +1787,8 @@ export const SHORTCUT_HELP: Record<AppLanguage, ShortcutHelpSection[]> = {
       { key: "拖动条目", desc: "排序或跨分组移动" },
       { key: "Ctrl/⌘ + ←/→", desc: "跳到行首 / 行尾" },
       { key: "Ctrl/⌘ + ↑/↓", desc: "在普通分组中上移 / 下移提醒顺序" },
-      { key: "右键条目", desc: "设为正在做 / 添加子任务 / 设为重点 / 通知" },
+      { key: "悬停或右键一级提醒", desc: "设为正在做" },
+      { key: "右键条目", desc: "添加子任务 / 设为重点 / 通知" },
       { key: "右键空白", desc: "新增提醒事项分组" },
     ]},
     { area: "记事本", icon: "notes", summary: "适合放草稿、清单和拆解步骤。", tips: [
@@ -1866,7 +1867,8 @@ export const SHORTCUT_HELP: Record<AppLanguage, ShortcutHelpSection[]> = {
       { key: "Drag item", desc: "Reorder or move across groups" },
       { key: "Ctrl/⌘ + ←/→", desc: "Jump to line start / end" },
       { key: "Ctrl/⌘ + ↑/↓", desc: "Move reminder up / down in its group" },
-      { key: "Right-click item", desc: "Start working / Add subtask / Pin / Notify" },
+      { key: "Hover or right-click a top-level reminder", desc: "Start working on this" },
+      { key: "Right-click item", desc: "Add subtask / Pin / Notify" },
       { key: "Right-click blank", desc: "New reminder group" },
     ]},
     { area: "Notebook", icon: "notes", summary: "Good for drafts, checklists, and breaking tasks into steps.", tips: [

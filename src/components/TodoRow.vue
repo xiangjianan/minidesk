@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { NIcon } from "naive-ui";
-import { AlarmClock as AlarmOutline, ChevronDown as ChevronDownOutline, Link as LinkOutline, Star as StarOutline } from "lucide-vue-next";
+import { AlarmClock as AlarmOutline, ChevronDown as ChevronDownOutline, Link as LinkOutline, Play, Star as StarOutline } from "lucide-vue-next";
 import { getUiText } from "../state/i18n";
+import { canStartTodo } from "../state/todos";
 import type { TodoItem, AppLanguage } from "../types";
 import type { TodoRowActions } from "./TodoPanel.vue";
 
@@ -102,6 +103,11 @@ const time = computed(() => props.actions.getTodoCompactNotifyLabel(props.todo))
     >
       <NIcon :component="LinkOutline" />
     </a>
+    <button v-if="canStartTodo(todo)" type="button" class="todo-start-button"
+      :aria-label="uiText.todo.start" :title="uiText.todo.start"
+      @click.stop="actions.startTodo(period, todo)">
+      <Play :size="15" />
+    </button>
     <button
       class="todo-notify-button"
       :class="{ 'todo-deadline-slot': Boolean(time), 'has-time': Boolean(time) }"

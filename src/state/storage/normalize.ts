@@ -551,7 +551,7 @@ export function normalizeTodos(todos: unknown, todoLists: TodoListConfig[] = DEF
     result[list.id] = repairTodoList(result[list.id]);
     for (const todo of result[list.id]) {
       if (!todo.current) continue;
-      if (hasCurrent || todo.done) delete todo.current;
+      if (hasCurrent || todo.done || todo.parentId) delete todo.current;
       else hasCurrent = true;
     }
   });

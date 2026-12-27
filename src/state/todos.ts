@@ -45,8 +45,12 @@ export function repairTodoList(items: TodoItem[]): TodoItem[] {
   return groupTodos(items);
 }
 
+export function canStartTodo(todo: TodoItem): boolean {
+  return Boolean(!todo.parentId && !todo.done && !todo.current && todo.text.trim());
+}
+
 export function setCurrentTodo(todos: TodoMap, period: string, id?: string): TodoMap {
-  if (id && !todos[period]?.some(item => item.id === id && !item.done && item.text.trim())) return todos;
+  if (id !== undefined && !todos[period]?.some(item => item.id === id && canStartTodo(item))) return todos;
   const next = cloneTodoMap(todos);
   for (const [listId, items] of Object.entries(next)) {
     for (const item of items) {
@@ -271,6 +275,7 @@ export function dropTodo(
   let position = list.length;
   if (parent) {
     moved[0].parentId = parent.id;
+    delete moved[0].current;
     const index = list.indexOf(parent);
     if (parent.folded && !sortingSiblings) list[index] = { ...parent, folded: false };
     position = before?.parentId === parent.id ? list.indexOf(before) : afterFamily(list, index);
