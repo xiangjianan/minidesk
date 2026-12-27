@@ -1,7 +1,7 @@
 import { defineComponent, nextTick, ref } from "vue";
 import type { VNode } from "vue";
 import { config, flushPromises, mount } from "@vue/test-utils";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { NModal } from "naive-ui";
 import { Plus as AddOutline } from "lucide-vue-next";
 import { readFileSync } from "node:fs";
@@ -76,6 +76,20 @@ config.global.stubs = {
 const tooltipStub = {
   template: '<span><slot name="trigger" /><slot /></span>',
 };
+
+function stubTodoDialog() {
+  // jsdom has a dialog element but does not implement the modal methods.
+  const prototype = HTMLDialogElement.prototype;
+  const descriptors = Object.getOwnPropertyDescriptors(prototype);
+  prototype.showModal = function () { this.open = true; };
+  prototype.close = function () { this.open = false; this.dispatchEvent(new Event("close")); };
+  onTestFinished(() => {
+    for (const name of ["showModal", "close"] as const) {
+      if (descriptors[name]) Object.defineProperty(prototype, name, descriptors[name]);
+      else Reflect.deleteProperty(prototype, name);
+    }
+  });
+}
 
 function values(wrapper: ReturnType<typeof mount>): string[] {
   return wrapper.findAll("input.todo-input").map((input) => (input.element as HTMLInputElement).value);
@@ -3307,6 +3321,43 @@ describe("TodoPanel", () => {
     }
   });
 
+  it.each([false, true])("holds the newly checked family together until the completion delay ends (show completed=%s)", async (show) => {
+    vi.useFakeTimers();
+    stubTodoDialog();
+    const todos: TodoMap = { morning: [
+      { id: "p", text: "Plan", done: false, starred: true },
+      { id: "a", text: "First", done: false, parentId: "p", starred: true },
+      { id: "b", text: "Second", done: false, parentId: "p" },
+      { id: "c", text: "Earlier", done: true, parentId: "p" },
+      { id: "d", text: "Other", done: false },
+    ] };
+    const wrapper = mount(TodoPanel, {
+      attachTo: document.body,
+      props: { todos, titles: DEFAULT_TITLES, showCompleted: { morning: show } },
+    });
+    try {
+      const family = show ? ["Plan", "First", "Second", "Earlier"] : ["Plan", "First", "Second"];
+      await wrapper.get('.todo-item[data-todo-id="p"] .todo-checkbox').setValue(true);
+      expect(wrapper.emitted("complete")).toBeUndefined();
+      expect(document.querySelector("dialog")?.textContent).toContain("全部完成");
+      document.querySelector<HTMLButtonElement>('dialog button[type="submit"]')!.click();
+      expect(wrapper.emitted("complete")?.[0].slice(0, 3)).toEqual(["morning", "p", true]);
+      await wrapper.setProps({ todos: completeTodo(todos, "morning", "p", true) });
+      expect(values(wrapper)).toEqual([...family, "Other"]);
+      expect(wrapper.findAll(".todo-item .todo-checkbox:checked")).toHaveLength(family.length);
+      expect(wrapper.findAll(".today-focus-item .todo-checkbox:checked")).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(values(wrapper)).toEqual([...family, "Other"]);
+      expect(wrapper.find(".todo-completed-divider").exists()).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(values(wrapper)).toEqual(show ? ["Other", ...family] : ["Other"]);
+      expect(wrapper.findAll(".today-focus-item")).toHaveLength(show ? 2 : 0);
+    } finally {
+      wrapper.unmount();
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps a newly completed todo in place for 2 seconds before animated regrouping", async () => {
     vi.useFakeTimers();
 
@@ -3868,18 +3919,8 @@ describe("TodoPanel", () => {
     wrapper.unmount();
   });
 
-  it("keeps completion separate from editing and adds steps from the current card and its empty space", async ({ onTestFinished }) => {
-    // jsdom has a dialog element but does not implement the modal methods.
-    const prototype = HTMLDialogElement.prototype;
-    const descriptors = Object.getOwnPropertyDescriptors(prototype);
-    prototype.showModal = function () { this.open = true; };
-    prototype.close = function () { this.open = false; this.dispatchEvent(new Event("close")); };
-    onTestFinished(() => {
-      for (const name of ["showModal", "close"] as const) {
-        if (descriptors[name]) Object.defineProperty(prototype, name, descriptors[name]);
-        else Reflect.deleteProperty(prototype, name);
-      }
-    });
+  it("keeps completion separate from editing and adds steps from the current card and its empty space", async () => {
+    stubTodoDialog();
     const task = { id: "p", text: "Ship", done: false, current: true };
     const wrapper = mount(TodoPanel, {
       attachTo: document.body,

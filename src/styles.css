@@ -2276,14 +2276,6 @@ button.todo-notify-button.has-time {
   pointer-events: none;
 }
 
-.todo-notify-icon,
-.todo-notify-icon .n-icon,
-.todo-notify-icon svg {
-  width: 14px;
-  height: 14px;
-  font-size: 14px;
-}
-
 .notify-floating-date-picker {
   --notify-date-column-width: 332px;
   --notify-time-column-width: 114px;

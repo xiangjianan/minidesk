@@ -1282,6 +1282,11 @@ html[data-theme="dark"] .workbench-shell {
   padding: 0;
 }
 .workbench-shell .quick-tag-add-button .n-icon { font-size: 16px; }
+/* The diagonal arrows reach into both corners of the icon box. */
+.workbench-shell :is(.todo-heading-focus-button, .quick-tag-focus-button, .image-group-focus-button, .space-focus-button) > .n-icon svg {
+  width: 15px;
+  height: 15px;
+}
 
 /* The confirmation tint must follow the header's rounded surface. */
 .workbench-shell :is(.todo-heading, .quick-tag-heading, .image-group-heading, .space-card-head)[data-confirm-target] {

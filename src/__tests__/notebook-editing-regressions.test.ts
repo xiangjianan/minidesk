@@ -166,6 +166,40 @@ describe('notebook editing audit regressions', () => {
     wrapper.unmount();
   });
 
+  it.each([0, 1])('joins dash items at indent %i without the next marker, keeping text formatting and undo', async (indent) => {
+    const wrapper = panel([
+      { text: '- 准备', indent }, { text: '- 晚餐', indent, marks: [mark(2, 4)] }, { text: '- 洗碗', indent },
+    ]);
+    const input = wrapper.get('textarea');
+    const field = input.element as HTMLTextAreaElement;
+    await input.trigger('click');
+    const original = field.value;
+    const caret = original.indexOf('\n');
+    field.setSelectionRange(caret, caret);
+    await input.trigger('keydown', { key: 'Delete' });
+    expect(wrapper.emitted('update')?.at(-1)?.[0]).toEqual([
+      { text: '- 准备晚餐', indent, marks: [mark(4, 6)] }, { text: '- 洗碗', indent },
+    ]);
+    expect([field.selectionStart, field.selectionEnd]).toEqual([caret, caret]);
+    await input.trigger('keydown', { key: 'z', ctrlKey: true });
+    expect(field.value).toBe(original);
+    expect(field.selectionStart).toBe(caret);
+    wrapper.unmount();
+  });
+
+  it.each(['- 唱歌\n    - 练习', '说明\n- 清单', '- 数量\n-10', '- 甲\n1. 乙'])('keeps native Delete outside matching dash items: %s', async (text) => {
+    const wrapper = panel(text.split('\n').map(text => ({ text, indent: 0 })));
+    const input = wrapper.get('textarea');
+    const field = input.element as HTMLTextAreaElement;
+    await input.trigger('click');
+    field.setSelectionRange(text.indexOf('\n'), text.indexOf('\n'));
+    const event = new KeyboardEvent('keydown', { key: 'Delete', cancelable: true });
+    field.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(field.value).toBe(text);
+    wrapper.unmount();
+  });
+
   it('leaves ordinary Delete, selected text and unrelated numbers to the browser', async () => {
     const wrapper = panel(['1. abc', '2. xyz', '    1. nested', '', '2025. 报告', '2026. 报告', 'plain', '1. another']
       .map(text => ({ text, indent: 0 })));

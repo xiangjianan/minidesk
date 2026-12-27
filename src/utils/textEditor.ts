@@ -278,14 +278,22 @@ export function handleTextareaTab(textarea: HTMLTextAreaElement, outdent = false
   return textarea.value;
 }
 
-/** Forward Delete joins the next item's body without its indentation or number. */
-export function joinNextNumberedItem(textarea: HTMLTextAreaElement): boolean {
+/** Forward Delete joins the next item's body without its indentation or marker. */
+export function joinNextListItem(textarea: HTMLTextAreaElement): boolean {
   const { value, selectionStart: caret, selectionEnd } = textarea;
   if (caret !== selectionEnd || value[caret] !== "\n") return false;
-  let line = getLineAt(value, caret);
+  const line = getLineAt(value, caret);
   const current = splitListLine(line.text);
   const next = splitListLine(getLineAt(value, caret + 1).text);
-  if (current.kind !== "numbered" || next.kind !== "numbered" || current.indent !== next.indent) return false;
+  if (current.indent !== next.indent || current.kind !== next.kind) return false;
+  const dashItems = current.marker.startsWith("-") && next.marker.startsWith("-");
+  if (!dashItems && !areConsecutiveNumbers(value, line, current, next)) return false;
+  textarea.setRangeText("", caret, caret + 1 + next.indent.length + next.marker.length, "start");
+  return true;
+}
+
+function areConsecutiveNumbers(value: string, line: LineSlice, current: ListLineParts, next: ListLineParts): boolean {
+  if (current.kind !== "numbered") return false;
   const number = Number.parseInt(current.marker, 10);
   if (Number.parseInt(next.marker, 10) !== number + 1) return false;
 
@@ -299,9 +307,7 @@ export function joinNextNumberedItem(textarea: HTMLTextAreaElement): boolean {
     if (previous.indent !== current.indent || Number.parseInt(previous.marker, 10) !== expected - 1) return false;
     expected--;
   }
-  if (expected !== 1) return false;
-  textarea.setRangeText("", caret, caret + 1 + next.indent.length + next.marker.length, "start");
-  return true;
+  return expected === 1;
 }
 
 export function insertIndentedLineBreak(textarea: HTMLTextAreaElement): string {

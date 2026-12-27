@@ -24,7 +24,7 @@ import {
   handleTextareaTab,
   insertIndentedLineBreak,
   insertPlainLineBreak,
-  joinNextNumberedItem,
+  joinNextListItem,
   linesFromEditorState,
   moveCaretToLineBoundary,
   moveTextareaLineWithMarks,
@@ -514,7 +514,7 @@ function handleKeydown(event: KeyboardEvent): void {
   }
   if (event.key === "Delete" && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
     const selection = readSelection(textarea);
-    if (joinNextNumberedItem(textarea)) {
+    if (joinNextListItem(textarea)) {
       event.preventDefault();
       update(selection);
       nextTick(() => revealCaretInTextarea(textarea));

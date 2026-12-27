@@ -1271,11 +1271,20 @@ function handleChecked(period: TodoPeriod, id: string, checked: boolean, anchor?
 }
 
 function applyChecked(period: TodoPeriod, id: string, checked: boolean): void {
-  const key = `${period}:${id}`;
-  clearPendingReorder(key);
+  const pending = new Set(pendingDoneReorderIds.value);
   if (checked) {
-    pendingDoneReorderIds.value = [...pendingDoneReorderIds.value, key];
+    pending.add(todoKey(period, id));
+    // completeTodo checks the whole family. Defer only newly completed rows
+    // so previously hidden steps don't flash back into the list.
+    for (const step of children.value[period]?.get(id) ?? []) {
+      if (!step.done) pending.add(todoKey(period, step.id));
+    }
+  } else {
+    pending.delete(todoKey(period, id));
+    const parentId = getTodoById(period, id)?.parentId;
+    if (parentId) pending.delete(todoKey(period, parentId));
   }
+  pendingDoneReorderIds.value = [...pending];
   stopReorderTimer();
   reorderRemaining = COMPLETION_DELAY_MS;
   resumePendingReorder();
@@ -1470,16 +1479,6 @@ function resumePendingReorder(): void {
     pendingDoneReorderIds.value = [];
     reorderRemaining = COMPLETION_DELAY_MS;
   }, reorderRemaining);
-}
-
-function clearPendingReorder(key: string): void {
-  pendingDoneReorderIds.value = pendingDoneReorderIds.value.filter((item) => item !== key);
-  if (pendingDoneReorderIds.value.length === 0) {
-    stopReorderTimer();
-    reorderRemaining = COMPLETION_DELAY_MS;
-  } else {
-    resumePendingReorder();
-  }
 }
 
 function openMenu(event: MouseEvent, period: TodoPeriod, id: string): void {
@@ -2764,7 +2763,7 @@ export type TodoRowActions = typeof rowActions;
             <button v-if="canStartTodo(item.todo)" type="button" class="todo-start-button"
               :aria-label="uiText.todo.start" :title="uiText.todo.start"
               @click.stop="startTodo(item.period, item.todo)">
-              <Play :size="15" />
+              <NIcon :component="Play" />
             </button>
             <button
               class="todo-notify-button"

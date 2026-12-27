@@ -107,7 +107,7 @@ const time = computed(() => props.actions.getTodoCompactNotifyLabel(props.todo))
     <button v-if="canStartTodo(todo)" type="button" class="todo-start-button"
       :aria-label="uiText.todo.start" :title="uiText.todo.start"
       @click.stop="actions.startTodo(period, todo)">
-      <Play :size="15" />
+      <NIcon :component="Play" />
     </button>
     <button
       class="todo-notify-button"
