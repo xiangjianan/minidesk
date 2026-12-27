@@ -20,6 +20,18 @@ it.each([
   const wrapper = mountApp();
   try {
     const original = wrapper.get(content).element;
+    const pop = wrapper.get(focus === "focus-tag" ? ".quick-tag-heading .group-pip-button" : ".todo-heading-actions .group-pip-button");
+    expect(pop.attributes("aria-label")).toBe("弹出悬浮窗");
+    expect(pop.element.previousElementSibling?.matches(".quick-tag-add-button, .todo-heading-add-button")).toBe(true);
+    expect(pop.element.nextElementSibling?.getAttribute("aria-label")).toBe("全屏显示");
+    expect(pop.element.nextElementSibling?.nextElementSibling?.getAttribute("aria-label")).toBe("粘贴");
+    await pop.trigger("click");
+    await flushPromises();
+    expect(pip.document.querySelector(content)).toBe(original);
+    expect(pop.attributes("aria-label")).toBe("收回悬浮窗");
+    await pop.trigger("click");
+    await flushPromises();
+    expect(wrapper.get(content).element).toBe(original);
     await wrapper.get(button).trigger("click");
     const keys = wrapper.findAll("[data-key]").map(item => item.attributes("data-key"));
     expect(keys.indexOf("toggle-pip")).toBe(keys.indexOf(focus) - 1);

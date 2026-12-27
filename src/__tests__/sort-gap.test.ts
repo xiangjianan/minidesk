@@ -168,6 +168,26 @@ describe('sorting landing gap', () => {
     gap.restore();
   });
 
+  it('does not split another family or indent the gap when dragging a parent', () => {
+    const { root, items, pointTo } = fixture();
+    const [source, parent, child] = items;
+    source!.parentElement!.className = 'todo-list';
+    items.forEach(row => row.className = 'todo-item');
+    source!.innerHTML = '<button class="step-toggle" aria-expanded="false"></button>';
+    parent!.dataset.todoId = 'other';
+    child!.dataset.parentId = 'other';
+    child!.classList.add('is-subtask');
+    const gap = createSortGap(source!, '.todo-item');
+    pointTo(parent!);
+    gap.update(root, 20, 70);
+    expect(gap.anchor).toBe(child);
+    expect(gap.before).toBe(false);
+    pointTo(child!);
+    gap.update(root, 20, 85);
+    expect(child!.nextElementSibling?.className).toBe('sort-gap');
+    gap.restore();
+  });
+
   it('keeps the preview in the step list at both edges of the current task', () => {
     const { root, items, pointTo } = fixture();
     root.className = 'current-task';

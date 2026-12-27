@@ -685,7 +685,7 @@ describe("ImagePanel", () => {
       expect(add[1].attributes("title")).toBe("选择本地图片");
       const heading = wrapper.findAll(".image-group-heading")[1];
       expect(heading.findAll("button.icon-button").map(button => button.classes()[0])).toEqual([
-        "image-group-add-button", "image-group-paste-button", "image-group-menu-button",
+        "image-group-add-button", "image-group-focus-button", "image-group-paste-button", "image-group-menu-button",
       ]);
       await add[1].trigger("click");
       await add[1].trigger("dblclick");
@@ -1339,10 +1339,9 @@ describe("image groups interactions", () => {
       },
     );
 
-    // Fullscreen trigger lives in the three-dot menu rather than the list card header.
-    expect(wrapper.find('[data-testid="image-group-focus-button"]').exists()).toBe(false);
-    await wrapper.findAll(".image-group-menu-button")[1].trigger("click");
-    await wrapper.get('[data-key="focus-group"]').trigger("click");
+    const maximize = wrapper.findAll('[data-testid="image-group-focus-button"]')[1];
+    expect(maximize.attributes("aria-label")).toBe("全屏显示");
+    await maximize.trigger("click");
     expect(wrapper.get(".image-panel").classes()).toContain("is-group-fullscreen");
     const groups = wrapper.findAll(".image-group");
     expect(groups[1].classes()).toContain("is-group-focused");
@@ -1351,7 +1350,7 @@ describe("image groups interactions", () => {
     expect(groups[1].get(".image-group-heading").attributes("draggable")).toBe("false");
     expect(groups[1].find('[data-testid="image-group-exit-focus"]').exists()).toBe(true);
     expect(groups[1].findAll(".image-group-heading button").map(button => button.classes()[0])).toEqual([
-      "image-group-focus-button", "image-group-add-button", "image-group-paste-button", "image-group-menu-button",
+      "image-group-add-button", "image-group-focus-button", "image-group-paste-button", "image-group-menu-button",
     ]);
 
     // Escape exits fullscreen when no image preview is open.

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GroupViewButtons from "./GroupViewButtons.vue";
 import { useRemovalMotion } from "../composables/useRemovalMotion";
 import { beginDragDelete, cancelDragDelete, finishDragDelete, updateDragDelete } from "../utils/dragDelete";
 import { ImagesAreaIcon as ImageOutline } from "../utils/areaIcons";
@@ -127,7 +128,6 @@ const draggingGroupId = ref<string | null>(null);
 const dragHoverGroupId = ref<string | null>(null);
 const isDragHover = ref(false);
 const panelRef = ref<HTMLElement | null>(null);
-const focusButtonHoverSuppressedId = ref<string | null>(null);
 const groupDialogRef = ref<InstanceType<typeof ImageGroupDialog> | null>(null);
 const imageCardRefs = new Map<string, HTMLElement>();
 const imageGroupRefs = new Map<string, HTMLElement>();
@@ -1386,21 +1386,6 @@ function handleImageDragWheel(event: WheelEvent): void {
             <span class="image-group-title" :title="group.title">{{ group.title }}</span>
             <span class="image-group-count">{{ group.images.length }}</span>
             <button
-              v-if="isGroupFocused(group.id)"
-              type="button"
-              class="image-group-focus-button icon-button"
-              :class="{ 'is-hover-suppressed': focusButtonHoverSuppressedId === group.id }"
-              data-testid="image-group-exit-focus"
-              :aria-label="uiText.common.exitFullscreen"
-              :title="uiText.common.exitFullscreen"
-              @mousedown.prevent
-              @click.stop="focusButtonHoverSuppressedId = group.id; exitGroupFocus()"
-              @pointermove="($event.movementX || $event.movementY) && (focusButtonHoverSuppressedId = null)"
-              @dblclick.stop
-            >
-              <NIcon :component="Minimize2" />
-            </button>
-            <button
               type="button"
               class="image-group-add-button icon-button"
               :aria-label="uiText.images.uploadImage"
@@ -1411,6 +1396,12 @@ function handleImageDragWheel(event: WheelEvent): void {
             >
               <NIcon :component="AddOutline" />
             </button>
+            <GroupViewButtons
+              kind="image-group"
+              :language="language"
+              :focused="isGroupFocused(group.id)"
+              @focus="toggleGroupFocus(group.id)"
+            />
             <button
               type="button"
               class="image-group-paste-button icon-button desk-paste-button"

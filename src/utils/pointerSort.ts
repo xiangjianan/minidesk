@@ -1,3 +1,4 @@
+import { createTodoDragPreview, visibleDragSteps } from "./todoDragPreview";
 import { suppressSortCommitMotion } from "./sortCommit";
 import { createSortGap } from "./sortGap";
 /** Pointer-driven in-page sorting keeps wheel events available during a drag.
@@ -77,10 +78,15 @@ export function installPointerSort(root: HTMLElement, selector: string, pauseAut
         ?? (source.matches(".image-group-heading") ? source.closest<HTMLElement>(".image-group") : null)
         ?? (source.matches(".space-card-head") ? source.closest<HTMLElement>(".space-card") : null) ?? source;
       const rect = element.getBoundingClientRect();
-      preview = element.cloneNode(true) as HTMLElement;
-      preview.setAttribute("aria-hidden", "true");
-      preview.inert = true;
-      preview.style.cssText = `position:fixed;z-index:11000;pointer-events:none;width:${rect.width}px;max-height:180px;overflow:hidden;opacity:0.8;margin:0;transform:none;transition:none;animation:none;`;
+      const steps = visibleDragSteps(element);
+      if (steps.length) {
+        preview = createTodoDragPreview(element, steps);
+      } else {
+        preview = element.cloneNode(true) as HTMLElement;
+        preview.setAttribute("aria-hidden", "true");
+        preview.inert = true;
+        preview.style.cssText = `position:fixed;z-index:11000;pointer-events:none;width:${rect.width}px;max-height:180px;overflow:hidden;opacity:0.8;margin:0;transform:none;transition:none;animation:none;`;
+      }
       if (source.matches(".quick-button")) {
         // The floating clone leaves the compact-mode and workbench ancestors.
         const style = getComputedStyle(element);
@@ -152,7 +158,7 @@ export function installPointerSort(root: HTMLElement, selector: string, pauseAut
       const surface = source.closest<HTMLElement>(".todo-item, .todo-section, .quick-button, .quick-tag-group, .image-group, .space-card, .space-tab, .workspace-switcher-item");
       if (surface) {
         gapSelector = '.' + ['todo-item', 'todo-section', 'quick-button', 'quick-tag-group', 'image-group', 'space-card', 'space-tab', 'workspace-switcher-item'].find(name => surface.classList.contains(name));
-        gap = createSortGap(surface, gapSelector);
+        gap = createSortGap(surface, gapSelector, steps);
       }
     }
     event.preventDefault();

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GroupViewButtons from "./GroupViewButtons.vue";
 import { useRemovalMotion } from "../composables/useRemovalMotion";
 import { useGroupPip } from "../composables/useGroupPip";
 import { beginDragDelete, cancelDragDelete } from "../utils/dragDelete";
@@ -8,6 +9,7 @@ import GroupPipHeader from "./GroupPipHeader.vue";
 import ContextMenu from "./ContextMenu.vue";
 import { readAllRemindersTask, rememberAllRemindersTask } from "../state/layoutPrefs";
 import { TITLE_MAX_LENGTH } from "../state/titleLimits";
+import { createTodoDragPreview, visibleDragSteps } from "../utils/todoDragPreview";
 import { installPointerSort } from "../utils/pointerSort";
 import { isGroupDropBefore } from "../utils/groupDrop";
 import { createStickyCollapseController } from "../utils/stickyCollapse";
@@ -803,7 +805,7 @@ const listFocusMorph = createGroupFocusMorph({
   dotSelector: ".todo-color-dot",
   chevronSelector: ".todo-collapse-button",
   exitFocusSelector: ".todo-heading-focus-button",
-  actionsSelectors: [".todo-count", ".todo-heading-add-button", ".desk-paste-button", ".todo-section-menu-button"],
+  actionsSelectors: [".todo-count", ".todo-heading-add-button", ".group-pip-button", ".desk-paste-button", ".todo-section-menu-button"],
 });
 
 function isListFullscreen(listId: TodoListId): boolean {
@@ -1638,7 +1640,20 @@ function handleTodoDragStart(event: DragEvent, period: TodoPeriod, todo: TodoIte
   event.dataTransfer.setData("application/x-todo-id", `${period}:${todo.id}`);
   event.dataTransfer.setData("application/x-todo-text", todo.text);
   const dragPreview = anchor.closest<HTMLElement>(".todo-item");
-  if (dragPreview) event.dataTransfer.setDragImage?.(dragPreview, 0, 0);
+  if (!dragPreview) return;
+  // Native dragging (Alt or a floating window) bypasses pointer sorting.
+  const steps = event.isTrusted ? visibleDragSteps(dragPreview) : [];
+  if (!steps.length) {
+    event.dataTransfer.setDragImage?.(dragPreview, 0, 0);
+    return;
+  }
+  const preview = createTodoDragPreview(dragPreview, steps);
+  const rect = dragPreview.getBoundingClientRect();
+  preview.style.left = `${rect.left}px`;
+  preview.style.top = `${rect.top}px`;
+  dragPreview.ownerDocument.body.append(preview);
+  event.dataTransfer.setDragImage?.(preview, event.clientX - rect.left, event.clientY - rect.top);
+  requestAnimationFrame(() => preview.remove());
 }
 
 function openNotifyPicker(period: TodoPeriod, id: string, anchor?: HTMLElement): void {
@@ -2797,6 +2812,7 @@ export type TodoRowActions = typeof rowActions;
           'is-list-dragging': draggedListId === list.id,
           'drag-hover': dragHoverListId === list.id,
           'is-group-focused': isListFullscreen(list.id),
+          'is-pip-popped': pipId === list.id,
         }"
         :style="list.backgroundColor ? { '--todo-list-color': list.backgroundColor } : undefined"
         :data-list-id="list.id"
@@ -2850,21 +2866,18 @@ export type TodoRowActions = typeof rowActions;
 
           <div class="todo-heading-actions">
             <span class="todo-count">{{ periodStats[list.id] }}</span>
-            <button
-              v-if="isListFullscreen(list.id)"
-              type="button"
-              class="icon-button todo-heading-focus-button"
-              data-testid="todo-list-exit-focus"
-              :aria-label="uiText.common.exitFullscreen"
-              :title="uiText.common.exitFullscreen"
-              @mousedown.prevent
-              @click.stop="exitListFocus()"
-            >
-              <NIcon :component="Minimize2" />
-            </button>
             <button type="button" class="icon-button todo-heading-add-button" :aria-label="uiText.desk.addReminder" :title="uiText.desk.addReminder"
               @mousedown.prevent
               @click.stop="handleHeadingAddClick(list)"><NIcon :component="AddOutline" /></button>
+            <GroupViewButtons
+              kind="todo-list"
+              :language="language"
+              :focused="isListFullscreen(list.id)"
+              :pip-supported="pipSupported"
+              :popped-out="pipId === list.id"
+              @pip="togglePip(list.id)"
+              @focus="toggleListFocus(list.id)"
+            />
             <button type="button" class="icon-button desk-paste-button"
               :aria-label="uiText.common.paste" :title="uiText.common.paste"
               @mousedown.prevent

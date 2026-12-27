@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GroupViewButtons from "./GroupViewButtons.vue";
 import { useRemovalMotion } from "../composables/useRemovalMotion";
 import { useGroupPip } from "../composables/useGroupPip";
 import { beginDragDelete } from "../utils/dragDelete";
@@ -221,7 +222,7 @@ const groupFocusMorph = createGroupFocusMorph({
   dotSelector: ".quick-tag-color-dot",
   chevronSelector: ".quick-tag-collapse-button",
   exitFocusSelector: ".quick-tag-focus-button",
-  actionsSelectors: [".quick-tag-count", ".quick-tag-add-button", ".desk-paste-button", ".quick-tag-menu-button"],
+  actionsSelectors: [".quick-tag-count", ".quick-tag-add-button", ".group-pip-button", ".desk-paste-button", ".quick-tag-menu-button"],
 });
 
 function isGroupFocused(groupId: string): boolean {
@@ -1152,6 +1153,7 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
             'is-empty': group.id === QUICK_BUTTON_EMPTY_GROUP_ID,
             'drag-hover': dragHoverGroupId === group.id,
             'is-group-focused': isGroupFocused(group.id),
+            'is-pip-popped': pipId === group.id,
           }"
           :style="getGroupColor(group.id) ? { '--quick-list-color': getGroupColor(group.id) } : undefined"
           :data-tag-id="group.id"
@@ -1204,19 +1206,6 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
 
             <span v-if="editingTagId !== group.id" class="quick-tag-count">{{ group.buttons.length }}</span>
             <button
-              v-if="isGroupFocused(group.id) && group.title && editingTagId !== group.id && group.id !== QUICK_BUTTON_EMPTY_GROUP_ID"
-              type="button"
-              class="quick-tag-focus-button icon-button"
-              data-testid="quick-tag-exit-focus"
-              :aria-label="uiText.common.exitFullscreen"
-              :title="uiText.common.exitFullscreen"
-              @mousedown.prevent
-              @click.stop="exitGroupFocus()"
-              @dblclick.stop
-            >
-              <NIcon :component="Minimize2" />
-            </button>
-            <button
               v-if="group.title && editingTagId !== group.id"
               type="button"
               class="quick-tag-add-button"
@@ -1228,6 +1217,16 @@ function handleQuickGroupDrop(event: DragEvent, groupId: string): void {
             >
               <NIcon :component="AddOutline" />
             </button>
+            <GroupViewButtons
+              v-if="group.title && editingTagId !== group.id && group.id !== QUICK_BUTTON_EMPTY_GROUP_ID"
+              kind="quick-tag"
+              :language="language"
+              :focused="isGroupFocused(group.id)"
+              :pip-supported="pipSupported"
+              :popped-out="pipId === group.id"
+              @pip="togglePip(group.id)"
+              @focus="toggleGroupFocus(group.id)"
+            />
             <button
               v-if="group.title && editingTagId !== group.id"
               type="button"

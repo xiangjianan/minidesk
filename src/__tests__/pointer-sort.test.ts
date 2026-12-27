@@ -300,6 +300,45 @@ it('drops at the reserved row position after restoring layout and removes gaps o
   expect(drop).toHaveBeenCalledOnce();
 });
 
+it('floats all visible steps with their parent and restores them before drop or cancel', () => {
+  const { root, source, target, drop } = fixture();
+  root.className = 'todo-list';
+  const rows = ['parent', 'a', 'b', 'c'].map((id, index) => {
+    const row = document.createElement('li');
+    row.className = index ? 'todo-item is-subtask' : 'todo-item';
+    row.dataset.todoId = id;
+    if (index) row.dataset.parentId = 'parent';
+    row.innerHTML = '<input class="todo-input">';
+    row.querySelector('input')!.value = id;
+    target.before(row);
+    vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, index * 50, 240, 50));
+    return row;
+  });
+  rows[0]!.prepend(source);
+  target.className = 'todo-item';
+  vi.spyOn(target, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 200, 240, 44));
+  target.addEventListener('drop', () => expect(rows.every(row => row.style.display === '')).toBe(true));
+  for (const cancel of [true, false]) {
+    pointer(source, 'pointerdown', 12);
+    pointer(window, 'pointermove', 40);
+    const preview = document.body.querySelector<HTMLElement>(':scope > [aria-hidden="true"]')!;
+    expect(Array.from(preview.querySelectorAll('input'), input => input.value)).toEqual(['parent', 'a', 'b', 'c']);
+    expect(preview.style.maxHeight).not.toBe('180px');
+    expect(preview.style.top).toBe('28px');
+    expect(rows.every(row => row.style.display === 'none')).toBe(true);
+    expect(root.querySelector<HTMLElement>('.sort-gap')!.style.height).toBe('200px');
+    pointer(window, 'pointermove', 235);
+    expect(preview.style.top).toBe('223px');
+    expect(target.nextElementSibling?.className).toBe('sort-gap');
+    if (cancel) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    else pointer(window, 'pointerup', 235);
+    expect(rows.every(row => row.style.display === '')).toBe(true);
+    expect(preview.isConnected).toBe(false);
+    expect(root.querySelector('.sort-gap')).toBeNull();
+  }
+  expect(drop).toHaveBeenCalledOnce();
+});
+
 it('cancels a drop if a reactive update removed its landing gap', () => {
   const { root, source, target, end } = fixture();
   source.className = 'todo-drag-handle';

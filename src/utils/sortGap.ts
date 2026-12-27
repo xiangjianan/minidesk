@@ -1,20 +1,22 @@
 import { MOTION_DURATION_MEDIUM, MOTION_EASE } from "../state/motion";
 
 /** Temporary layout only: restore before Vue commits the actual order. */
-export function createSortGap(source: HTMLElement, selector: string) {
+export function createSortGap(source: HTMLElement, selector: string, steps: HTMLElement[] = []) {
   const parent = source.parentElement!;
   const next = source.nextSibling;
-  const display = source.style.display;
+  const moving = new Map([source, ...steps].map(row => [row, row.style.display]));
+  const stepsHeight = steps.reduce((sum, step) => sum + step.getBoundingClientRect().height, 0);
+  const movingParent = steps.length > 0 || (selector === '.todo-item' && !!source.querySelector('.step-toggle'));
   const gap = document.createElement(source.tagName);
   const rect = source.getBoundingClientRect();
   gap.className = 'sort-gap';
   gap.setAttribute('aria-hidden', 'true');
   gap.inert = true;
-  gap.style.cssText = `height:${rect.height}px;width:${rect.width}px;max-width:100%;flex-shrink:0;border:0;padding:0;pointer-events:none;box-sizing:border-box;`;
+  gap.style.cssText = `height:${rect.height + stepsHeight}px;width:${rect.width}px;max-width:100%;flex-shrink:0;border:0;padding:0;pointer-events:none;box-sizing:border-box;`;
   if (selector === '.todo-item' || selector === '.image-card') gap.style.width = '100%';
   if (selector === '.todo-item') gap.classList.toggle('is-subtask', source.classList.contains('is-subtask'));
   source.before(gap);
-  source.style.display = 'none';
+  moving.forEach((_, row) => { row.style.display = 'none'; });
   let anchor: HTMLElement | null = null;
   let before = true;
   let container: HTMLElement | null = null;
@@ -30,7 +32,7 @@ export function createSortGap(source: HTMLElement, selector: string) {
   function syncTodoPreview(list: HTMLElement | null) {
     if (selector !== '.todo-item' || !list?.matches('.todo-list')) return;
     previewLists.add(list);
-    const hasRow = Array.from(list.querySelectorAll<HTMLElement>('.todo-item')).some(row => row !== source);
+    const hasRow = Array.from(list.querySelectorAll<HTMLElement>('.todo-item')).some(row => !moving.has(row));
     const hasGap = gap.parentElement === list;
     list.classList.toggle('is-sort-preview-empty', !hasRow && !hasGap);
     list.classList.toggle('is-sort-preview-filled', list.classList.contains('todo-empty-list') && hasGap);
@@ -57,7 +59,7 @@ export function createSortGap(source: HTMLElement, selector: string) {
     const animateRows = selector === '.todo-item' || selector === '.quick-button' || selector === '.image-card';
     const listSelector = selector === '.todo-item' ? '.todo-list' : selector === '.quick-button' ? '.quick-buttons' : '.image-list';
     const parents = animateRows ? Array.from(new Set([oldParent, destination.closest<HTMLElement>(listSelector) ?? destination].filter((el): el is HTMLElement => el instanceof HTMLElement))) : [];
-    const rows = parents.flatMap(parent => Array.from(parent.children).filter((el): el is HTMLElement => el instanceof HTMLElement && el.matches(selector) && el !== source));
+    const rows = parents.flatMap(parent => Array.from(parent.children).filter((el): el is HTMLElement => el instanceof HTMLElement && el.matches(selector) && !moving.has(el)));
     const positions = rows.map(el => ({ visual: el.getBoundingClientRect(), layout: layoutBounds(el) }));
     const wasVisible = gap.style.display !== 'none';
     groups.forEach(group => { heightAnimations.get(group)?.cancel(); heightAnimations.delete(group); });
@@ -164,10 +166,10 @@ export function createSortGap(source: HTMLElement, selector: string) {
     }
     // Grid collapse clips content without removing its children's rectangles.
     // Those invisible rows can geometrically overlap a visible list below.
-    const candidates = Array.from(root.querySelectorAll<HTMLElement>(selector)).filter(el => el !== source && (!todoList || todoList.contains(el)) &&
+    const candidates = Array.from(root.querySelectorAll<HTMLElement>(selector)).filter(el => !moving.has(el) && (!todoList || todoList.contains(el)) &&
       (!['.todo-item', '.quick-button', '.image-card'].includes(selector) || !isClippedContent(el)));
     const hitItem = hit?.closest<HTMLElement>(selector);
-    const item = stepEdgeBefore !== undefined ? candidates.at(stepEdgeBefore ? 0 : -1)
+    let item = stepEdgeBefore !== undefined ? candidates.at(stepEdgeBefore ? 0 : -1)
       : candidates.find(el => contains(layoutBounds(el), x, y))
         ?? (hitItem && candidates.includes(hitItem) && !animations.has(hitItem) ? hitItem : null);
     if (!item) {
@@ -181,7 +183,7 @@ export function createSortGap(source: HTMLElement, selector: string) {
           : selector === '.quick-button' ? hit?.closest('.quick-tag-group:not(:has(.is-collapsed))')?.querySelector<HTMLElement>('.quick-buttons')
           : selector === '.image-card' ? hit?.closest('.image-group:not(.is-collapsed)')?.querySelector<HTMLElement>('.image-list') : null);
       if (destination && !isClippedContent(destination)) {
-        const items = Array.from(destination.querySelectorAll<HTMLElement>(selector)).filter(el => el !== source);
+        const items = Array.from(destination.querySelectorAll<HTMLElement>(selector)).filter(el => !moving.has(el));
         const first = items[0];
         const last = items.at(-1);
         if (!last) {
@@ -204,7 +206,7 @@ export function createSortGap(source: HTMLElement, selector: string) {
       return;
     }
     if (item === source) return;
-    if (selector === '.todo-item') gap.classList.toggle('is-subtask', item.classList.contains('is-subtask'));
+    if (selector === '.todo-item') gap.classList.toggle('is-subtask', !movingParent && item.classList.contains('is-subtask'));
     const heading = item.matches('.todo-section') ? item.querySelector('.todo-heading')
       : item.matches('.quick-tag-group') ? item.querySelector('.quick-tag-heading')
         : item.matches('.image-group') ? item.querySelector('.image-group-heading')
@@ -216,7 +218,15 @@ export function createSortGap(source: HTMLElement, selector: string) {
       top: headingBounds.top - (visual.top - layout.top), width: headingBounds.width, height: headingBounds.height } : layout;
     const style = getComputedStyle(item.parentElement!);
     const horizontal = (style.flexDirection === 'row' && style.display === 'flex') || (style.display === 'grid' && style.gridTemplateColumns.split(' ').length > 1);
-    const insertBefore = stepEdgeBefore ?? (horizontal ? x < bounds.left + bounds.width / 2 : y < bounds.top + bounds.height / 2);
+    let insertBefore = stepEdgeBefore ?? (horizontal ? x < bounds.left + bounds.width / 2 : y < bounds.top + bounds.height / 2);
+    // A parent can't nest. Match dropTodo's placement after the entire target family.
+    if (movingParent && (!insertBefore || item.dataset.parentId)) {
+      insertBefore = false;
+      const parentId = item.dataset.parentId || item.dataset.todoId;
+      while (parentId && item.nextElementSibling instanceof HTMLElement && item.nextElementSibling.dataset.parentId === parentId) {
+        item = item.nextElementSibling;
+      }
+    }
     if (anchor === item && before === insertBefore) return;
     anchor = item; container = null; before = insertBefore;
     // Keep the gap next to the hit row. Jumping past an entire family
@@ -266,7 +276,7 @@ export function createSortGap(source: HTMLElement, selector: string) {
     previewLists.forEach(list => list.classList.remove('is-sort-preview-empty', 'is-sort-preview-filled'));
     previewGroups.forEach(group => group.classList.remove('is-sort-preview-filled'));
     if (source.parentElement !== parent || source.nextSibling !== next) parent.insertBefore(source, next?.parentNode === parent ? next : null);
-    source.style.display = display;
+    moving.forEach((display, row) => { row.style.display = display; });
     animations.forEach(animation => animation.cancel());
     heightAnimations.forEach(animation => animation.cancel());
   }
@@ -274,13 +284,13 @@ export function createSortGap(source: HTMLElement, selector: string) {
     if (!anchor) return null;
     const items = Array.from(parent.querySelectorAll<HTMLElement>(selector));
     const sourceIndex = items.indexOf(source);
-    const others = items.filter(el => el !== source);
+    const others = items.filter(el => !moving.has(el));
     const index = others.indexOf(anchor) + (before ? 0 : 1);
     return items[index] ?? items[sourceIndex] ?? null;
   }
   return { update, restore, indexTarget,
     get collapsedTarget() { return collapsedTarget; },
-    get intact() { return gap.parentElement !== null && source.parentElement === parent; },
+    get intact() { return gap.parentElement !== null && source.parentElement === parent && steps.every(step => step.isConnected); },
     get visible() { return gap.style.display !== 'none'; },
     get container() { return container; }, get anchor() { return anchor; }, get before() { return before; } };
 }

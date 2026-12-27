@@ -1657,23 +1657,44 @@ html[data-theme="dark"] .quick-color-custom-preview {
 @container group-heading (max-width: 280px) {
   .workbench-shell .space-card-actions > .space-card-pip-button:not(.is-pip-active) { display: none; }
 }
-@container group-heading (max-width: 210px) {
-  .workbench-shell :is(.image-group-heading, .quick-tag-heading, .todo-heading-actions, .space-card-actions) > button {
+@container group-heading (max-width: 252px) {
+  /* Let titles use the space under hidden shortcuts, keeping More fixed. */
+  .workbench-shell :is(.image-group-heading, .quick-tag-heading, .todo-heading-actions) > :is(.icon-button, .quick-tag-add-button):not([aria-haspopup], [aria-expanded]) {
+    margin-inline-start: calc((var(--group-action-opacity, 1) - 1) * var(--group-action-size, 30px));
+  }
+  .workbench-shell :is(.quick-tag-heading, .todo-heading-actions) > button {
     --group-action-size: 26px;
   }
   .workbench-shell .todo-heading-actions > .todo-count { display: none; }
 }
+@container group-heading (max-width: 210px) {
+  .workbench-shell :is(.image-group-heading, .space-card-actions) > button {
+    --group-action-size: 26px;
+  }
+  .workbench-shell .quick-tag-count { display: none; }
+}
 @container group-heading (max-width: 182px) {
-  .workbench-shell :is(.image-group-count, .quick-tag-count) {
+  .workbench-shell :is(.quick-tag-heading, .todo-heading-actions) > .group-pip-button:not(.is-pip-active) { display: none; }
+  .workbench-shell :is(.image-group-heading, .quick-tag-heading, .todo-heading-actions) > button {
+    --group-action-size: 24px;
+  }
+  .workbench-shell .image-group-count {
     min-width: 12px;
     padding-inline: 0;
     margin-inline-end: 2px;
     font-size: 11px;
   }
 }
+@container group-heading (max-width: 166px) {
+  .workbench-shell .image-group-count { display: none; }
+  .workbench-shell :is(.image-group-heading, .quick-tag-heading, .todo-heading-actions) > button {
+    --group-action-size: 22px;
+  }
+}
 @container group-heading (max-width: 154px) {
-  .workbench-shell :is(.image-group-count, .quick-tag-count) { display: none; }
-  .workbench-shell :is(.image-group-heading, .quick-tag-heading, .todo-heading-actions, .space-card-actions) > button {
+  .workbench-shell .image-group-menu-button { margin-inline-end: -4px; }
+  .workbench-shell button.image-group-collapse-button { margin-inline-start: -4px; }
+  .workbench-shell .space-card-actions > button {
     --group-action-size: 24px;
   }
   .workbench-shell button:is(.quick-tag-collapse-button, .image-group-collapse-button, .todo-collapse-button, .space-collapse-button) {
@@ -1686,11 +1707,13 @@ html[data-theme="dark"] .quick-color-custom-preview {
   .workbench-shell .space-card-head .space-card-actions > .space-focus-button { display: none; }
 }
 @container group-heading (max-width: 105px) {
+  .workbench-shell .group-pip-button { display: none; }
   .workbench-shell :is(.image-group-heading, .quick-tag-heading, .todo-heading-actions) > .desk-paste-button,
   .workbench-shell .space-card-actions > .space-card-paste-button,
   .workbench-shell :is(.group-color-dot, .space-card-dot) { display: none; }
 }
 @container group-heading (max-width: 82px) {
+  .workbench-shell :is(.quick-tag-focus-button, .image-group-focus-button, .todo-heading-focus-button) { display: none; }
   .workbench-shell :is(.image-group-heading, .quick-tag-heading, .todo-heading-actions, .space-card-actions) > button[aria-haspopup] {
     margin-inline-end: -6px;
   }
@@ -3397,6 +3420,7 @@ html[data-theme="dark"] .workbench-shell .space-focus-shell.has-card-color > .sp
 }
 
 /* Document Picture-in-Picture floating note & in-place return placeholder */
+.workbench-shell .group-pip-button.is-pip-active,
 .workbench-shell .space-card-action-btn.is-pip-active {
   color: var(--primary);
 }

@@ -1879,7 +1879,8 @@ describe("QuickButtons", () => {
 
     const smart = wrapper.get(".quick-tag-heading .desk-paste-button");
     expect(smart.attributes("aria-label")).toBe("粘贴");
-    expect(smart.element.previousElementSibling?.classList.contains("quick-tag-add-button")).toBe(true);
+    expect(smart.element.previousElementSibling?.classList.contains("quick-tag-focus-button")).toBe(true);
+    expect(smart.element.previousElementSibling?.previousElementSibling?.classList.contains("quick-tag-add-button")).toBe(true);
 
     Object.assign(navigator, { clipboard: { readText: vi.fn(async () => "https://github.com") } });
     await smart.trigger("click");
@@ -2270,9 +2271,9 @@ describe("QuickButtons 跨空间移动", () => {
       ],
     });
 
-    expect(wrapper.find('[data-testid="quick-tag-focus-button"]').exists()).toBe(false);
-    await wrapper.get('.quick-tag-group[data-tag-id="g2"] .quick-tag-menu-button').trigger("click");
-    await wrapper.get('[data-key="focus-tag"]').trigger("click");
+    const maximize = wrapper.get('.quick-tag-group[data-tag-id="g2"] [data-testid="quick-tag-focus-button"]');
+    expect(maximize.attributes("aria-label")).toBe("全屏显示");
+    await maximize.trigger("click");
 
     expect(wrapper.get(".quick-block").classes()).toContain("is-group-fullscreen");
     const g2 = wrapper.get('.quick-tag-group[data-tag-id="g2"]');
@@ -2282,7 +2283,7 @@ describe("QuickButtons 跨空间移动", () => {
     expect(g2.get(".quick-tag-heading").attributes("draggable")).toBe("false");
     expect(g2.find('[data-testid="quick-tag-exit-focus"]').exists()).toBe(true);
     expect(g2.findAll(".quick-tag-heading > button").map(button => button.element)).toEqual([
-      g2.get(".quick-tag-focus-button").element, g2.get(".quick-tag-add-button").element,
+      g2.get(".quick-tag-add-button").element, g2.get(".quick-tag-focus-button").element,
       g2.get(".desk-paste-button").element, g2.get(".quick-tag-menu-button").element,
     ]);
 

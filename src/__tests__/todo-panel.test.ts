@@ -6220,7 +6220,7 @@ describe("完成提醒共用两秒倒计时", () => {
 
     try {
       await nextTick();
-      expect(wrapper.find('[data-testid="todo-list-focus-button"]').exists()).toBe(false);
+      expect(wrapper.get('[data-testid="todo-list-focus-button"]').attributes("aria-label")).toBe("全屏显示");
 
       // Maximize collapsed second list via three-dot menu
       await wrapper.get('.todo-section[data-list-id="second"] .todo-section-menu-button').trigger("click");
@@ -6234,7 +6234,7 @@ describe("完成提醒共用两秒倒计时", () => {
       expect(second.get(".todo-heading").attributes("draggable")).toBe("false");
       expect(second.find('[data-testid="todo-list-exit-focus"]').exists()).toBe(true);
       expect(second.findAll(".todo-heading-actions > button").map(button => button.element)).toEqual([
-        second.get(".todo-heading-focus-button").element, second.get(".todo-heading-add-button").element,
+        second.get(".todo-heading-add-button").element, second.get(".todo-heading-focus-button").element,
         second.get(".desk-paste-button").element, second.get(".todo-section-menu-button").element,
       ]);
 

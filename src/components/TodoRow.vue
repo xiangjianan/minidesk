@@ -24,6 +24,7 @@ const time = computed(() => props.actions.getTodoCompactNotifyLabel(props.todo))
   <li
     class="todo-item"
     :data-todo-id="todo.id"
+    :data-parent-id="todo.parentId"
     :class="[
       {
         'is-subtask': todo.parentId && !(inCard && todo.current),
