@@ -590,11 +590,9 @@ html[data-theme="dark"] .workbench-shell .space-text-panel {
 
 @media (min-width: 901px) and (max-width: 1180px) {
   .workbench-shell { --desk-group-scroll-gutter: 8px; }
-  .workbench-zone { padding: 10px 8px; border-bottom: 1px solid transparent; }
-  .workbench-zone:first-of-type,
-  .workbench-zone:nth-of-type(odd) { padding-inline-start: 16px; }
-  .workbench-zone:last-of-type { padding-inline-end: 8px; }
-  .workbench-zone:nth-of-type(even) { padding-inline-end: 16px; }
+  .workbench-zone { padding: 10px 8px; }
+  .workbench-zone:first-of-type { padding-inline-start: 16px; }
+  .workbench-zone:last-of-type { padding-inline-end: 16px; }
   .workbench-zone.workbench-zone-collapsed { padding: 12px 4px; }
   .workbench-shell .quick-buttons { grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); }
   .workbench-shell button.quick-button { min-height: 48px; }

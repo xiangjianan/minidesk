@@ -106,7 +106,6 @@ function selectHeaderMenu(key: string): void {
   if (key === "guide" && anchor) emit("randomTip", anchor);
 }
 
-const DESKTOP_RESIZE_BREAKPOINT = 1180;
 const WORKBENCH_HEADER_STORAGE_KEY = "mini-desk-workbench-header-hidden";
 const LEGACY_WORKBENCH_HEADER_STORAGE_KEY = "todo-board-workbench-header-hidden";
 // Default zone widths: images, quick actions, reminders, and notes.
@@ -464,9 +463,7 @@ function readGridMetrics(): { rect: DOMRect; contentWidth: number } | undefined 
 // Splits `width` across columns in proportion to `weights`, flooring any column
 // that would land below its minimum at that minimum and re-splitting the rest
 // among the remaining columns (water-filling). The weights describe the FULL
-// on-screen column width — divider line to divider line — so the default proportions and user-dragged ratios both hold at any window size. With the
-// 1180px desktop breakpoint and the 100px minimums the floor never fires in
-// practice; it only keeps the min-width contract intact for narrower mounts.
+// on-screen column width — divider line to divider line — so the default proportions and user-dragged ratios both hold at any window size.
 function splitWidthByWeights(
   width: number,
   weights: readonly number[],
@@ -594,12 +591,6 @@ function refreshWorkbenchLayout(preserveVisibilityAnimation = false): void {
   syncImagePreviewTop();
   const metrics = readGridMetrics();
   if (!metrics) return;
-  if (window.innerWidth <= DESKTOP_RESIZE_BREAKPOINT) {
-    columnWidths.value = [];
-    soloAssetsEngaged.value = false;
-    void nextTick(syncImagePreviewLeft);
-    return;
-  }
   const mins = activeMins.value;
   const indices = activeIndices.value;
   // When only the image zone is visible, pin it to ~15% on the left and leave the
@@ -832,7 +823,7 @@ watch(
     stopVisibilityAnimation();
     if (workspaceId !== previousWorkspaceId) return;
     const grid = gridRef.value;
-    const animate = grid && window.innerWidth > DESKTOP_RESIZE_BREAKPOINT
+    const animate = grid
       && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
       && typeof Element.prototype.animate === "function";
     const names = ["assets", "notes", "tasks", "workspace"];

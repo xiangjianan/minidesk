@@ -5080,17 +5080,6 @@ button.workbench-resizer {
   border-bottom: 0;
 }
 
-@media (max-width: 1180px) {
-  .workbench-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: repeat(2, minmax(0, 1fr));
-  }
-
-  .workbench-resizer {
-    display: none;
-  }
-}
-
 ::selection {
   color: var(--selection-text);
   background: var(--selection-bg);
