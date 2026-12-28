@@ -803,6 +803,7 @@ const listFocusMorph = createGroupFocusMorph({
   cardAttr: "data-list-id",
   getScrollContainers: () => Object.values(columnElements).filter((el): el is HTMLElement => Boolean(el)),
   headSelector: ".todo-heading",
+  cornerBadgeSelector: ".todo-overdue-badge",
   titleSelector: "h3",
   dotSelector: ".todo-color-dot",
   chevronSelector: ".todo-collapse-button",

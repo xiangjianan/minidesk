@@ -8,6 +8,7 @@ export interface GroupFocusMorphConfig {
   cardAttr: string;
   getScrollContainers: () => HTMLElement[];
   headSelector: string;
+  cornerBadgeSelector?: string;
   titleSelector: string;
   dotSelector: string;
   chevronSelector: string;
@@ -219,6 +220,30 @@ export function createGroupFocusMorph(config: GroupFocusMorphConfig) {
     }
   }
 
+  function animateCard(
+    card: HTMLElement,
+    { dx, dy, rightInset, bottomInset }: ReturnType<typeof computeCardMorphGeometry>,
+    direction: "enter" | "exit",
+    options: KeyframeAnimationOptions,
+  ): Animation {
+    const badge = config.cornerBadgeSelector ? card.querySelector<HTMLElement>(config.cornerBadgeSelector) : null;
+    // Match the reminder card's top clearance and keep the badge on the
+    // moving right edge when expanding a column into the full panel.
+    const radius = "var(--desk-card-radius, 14px)";
+    const clip = (right: number, bottom: number) => badge
+      ? `inset(-8px ${right}px ${bottom}px 0px round 0 0 ${radius} ${radius})`
+      : `inset(0px ${right}px ${bottom}px 0px round ${radius})`;
+    if (badge && rightInset > 0) {
+      const shifts = [{ transform: `translateX(-${rightInset}px)` }, { transform: "translateX(0px)" }];
+      trackAnimation(badge.animate(direction === "enter" ? shifts : shifts.reverse(), options));
+    }
+    const frames = [
+      { transform: `translate(${dx}px, ${dy}px)`, clipPath: clip(rightInset, bottomInset) },
+      { transform: "translate(0px, 0px)", clipPath: clip(0, 0) },
+    ];
+    return trackAnimation(card.animate(direction === "enter" ? frames : frames.reverse(), options));
+  }
+
   function enter(id: string, applyState: () => void): void {
     cleanup();
     const root = config.getPanel();
@@ -279,7 +304,7 @@ export function createGroupFocusMorph(config: GroupFocusMorphConfig) {
       cleanups.add(() => { focusCard.style.zIndex = prevZIndex; });
 
       const options: KeyframeAnimationOptions = { duration: MOTION_DURATION_MEDIUM, easing: MOTION_EASE };
-      const { dx, dy, rightInset, bottomInset } = computeCardMorphGeometry(sourceRect, targetRect);
+      const geometry = computeCardMorphGeometry(sourceRect, targetRect);
       const focusMetrics = captureHeaderMetrics(focusCard, targetRect);
       animateHeader(
         focusCard.querySelector<HTMLElement>(config.headSelector),
@@ -299,19 +324,7 @@ export function createGroupFocusMorph(config: GroupFocusMorphConfig) {
         ));
       }
 
-      const primary = trackAnimation(focusCard.animate(
-        [
-          {
-            transform: `translate(${dx}px, ${dy}px)`,
-            clipPath: `inset(0px ${rightInset}px ${bottomInset}px 0px round var(--desk-card-radius, 14px))`,
-          },
-          {
-            transform: "translate(0px, 0px)",
-            clipPath: "inset(0px 0px 0px 0px round var(--desk-card-radius, 14px))",
-          },
-        ],
-        options,
-      ));
+      const primary = animateCard(focusCard, geometry, "enter", options);
       const finish = () => {
         if (gen === generation) cleanup();
       };
@@ -372,7 +385,7 @@ export function createGroupFocusMorph(config: GroupFocusMorphConfig) {
       cleanups.add(() => { targetCard.style.visibility = prevVisibility; });
 
       const options: KeyframeAnimationOptions = { duration: MOTION_DURATION_MEDIUM, easing: MOTION_EASE };
-      const { dx, dy, rightInset, bottomInset } = computeCardMorphGeometry(cardRect, focusRect);
+      const geometry = computeCardMorphGeometry(cardRect, focusRect);
       const cardMetrics = captureHeaderMetrics(targetCard, cardRect);
       animateHeader(
         focusGhost.querySelector<HTMLElement>(config.headSelector),
@@ -392,19 +405,7 @@ export function createGroupFocusMorph(config: GroupFocusMorphConfig) {
         ));
       }
 
-      const primary = trackAnimation(focusGhost.animate(
-        [
-          {
-            transform: "translate(0px, 0px)",
-            clipPath: "inset(0px 0px 0px 0px round var(--desk-card-radius, 14px))",
-          },
-          {
-            transform: `translate(${dx}px, ${dy}px)`,
-            clipPath: `inset(0px ${rightInset}px ${bottomInset}px 0px round var(--desk-card-radius, 14px))`,
-          },
-        ],
-        options,
-      ));
+      const primary = animateCard(focusGhost, geometry, "exit", options);
       const finish = () => {
         if (gen === generation) cleanup();
       };

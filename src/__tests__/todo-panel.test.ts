@@ -6294,7 +6294,7 @@ describe("完成提醒共用两秒倒计时", () => {
         ],
         todos: {
           first: [{ id: "t1", text: "事项一", done: false }],
-          second: [{ id: "t2", text: "事项二", done: false }],
+          second: [{ id: "t2", text: "事项二", done: false, notifyAt: Date.now() - 60000 }],
         },
         showCompleted: { first: false, second: false },
         titles: DEFAULT_TITLES,
@@ -6329,11 +6329,11 @@ describe("完成提醒共用两秒倒计时", () => {
       if (this.classList.contains("todo-panel")) return rect(0, 0, 400, 700);
       if (this.classList.contains("todo-content-scroll")) return rect(10, 48, 380, 636);
       if (this.classList.contains("todo-section") && this.dataset.listId === "second") {
-        return this.classList.contains("is-group-focused") ? rect(10, 48, 380, 636) : rect(10, 240, 380, 42);
+        return this.classList.contains("is-group-focused") ? rect(10, 48, 380, 636) : rect(10, 240, 240, 42);
       }
       if (this.classList.contains("todo-heading") && this.closest('.todo-section[data-list-id="second"]')) {
         const focused = this.closest(".todo-section")?.classList.contains("is-group-focused");
-        return focused ? rect(10, 48, 380, 42) : rect(10, 240, 380, 42);
+        return focused ? rect(10, 48, 380, 42) : rect(10, 240, 240, 42);
       }
       if (this.classList.contains("todo-collapse-button") && this.closest('.todo-section[data-list-id="second"]')) {
         return rect(18, 248, 26, 26);
@@ -6385,6 +6385,11 @@ describe("完成提醒共用两秒倒计时", () => {
       const enterCount = animateCalls.find((c) => c.el.classList.contains("todo-count"));
       const enterExitBtn = animateCalls.find((c) => c.el.classList.contains("todo-heading-focus-button"));
       expect(enterBackdrop?.el.dataset.focusMorphOverlay).toBe("backdrop");
+      const enterBadge = animateCalls.find(c => c.el.classList.contains("todo-overdue-badge"));
+      expect(enterBadge?.keyframes).toEqual([{ transform: "translateX(-140px)" }, { transform: "translateX(0px)" }]);
+      expect(enterCard?.keyframes.map(frame => frame.clipPath)).toEqual([
+        expect.stringContaining("inset(-8px 140px "), expect.stringContaining("inset(-8px 0px "),
+      ]);
       expect(enterCard?.options).toEqual({ duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
       expect(enterTitle?.keyframes).toEqual([{ transform: "translateX(28px)" }, { transform: "translateX(0px)" }]);
       expect(enterAddBtn).toBeUndefined();
@@ -6410,6 +6415,8 @@ describe("完成提醒共用两秒倒计时", () => {
       const exitCount = animateCalls.find((c) => c.el.classList.contains("todo-count"));
       const exitFocusBtn = animateCalls.find((c) => c.el.classList.contains("todo-heading-focus-button"));
       expect(exitCard?.el.dataset.focusMorphOverlay).toBe("focus");
+      const exitBadge = animateCalls.find(c => c.el.classList.contains("todo-overdue-badge"));
+      expect(exitBadge?.keyframes).toEqual([...enterBadge!.keyframes].reverse());
       expect(exitCard?.keyframes).toEqual([...enterCard!.keyframes].reverse());
       expect(exitStage?.keyframes).toEqual([...enterBackdrop!.keyframes].reverse());
       expect(exitTitle?.keyframes).toEqual([...enterTitle!.keyframes].reverse());
