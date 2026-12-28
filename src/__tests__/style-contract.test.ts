@@ -545,6 +545,15 @@ describe("workbench style contract", () => {
     expectSelectorBody(styles, 'html[data-theme="dark"] .text-selection-mirror .is-selected[class*="mark-highlight-"]', "var(--selected-highlight)");
   });
 
+  it("paints mixed selections containing italics with the styled mirror glyphs", () => {
+    const styles = readFileSync(resolve(__dirname, "../styles.css"), "utf8");
+    const mirror = ".text-selection-mirror:has(.is-selected.mark-italic)";
+    const native = `${mirror} + .text-editor-textarea::selection`;
+    expectSelectorBody(styles, native, "color: transparent");
+    expectSelectorBody(styles, native, "-webkit-text-fill-color: transparent");
+    expectSelectorBody(styles, `${mirror} .is-selected:not([class*="mark-highlight-"])`, "color: var(--selection-text) !important");
+  });
+
   it("never paints the focus ring on quick add buttons after dialog focus restore", () => {
     const styles = readFileSync(resolve(__dirname, "../styles.css"), "utf8");
     const desk = readFileSync(resolve(__dirname, "../desk.css"), "utf8");

@@ -91,10 +91,12 @@ const baseMirrorSegments = computed(() => {
 const showSelectionToolbar = ref(false);
 const toolbarElement = ref<HTMLElement | null>(null);
 const visibleSelection = ref<{ start: number; end: number } | null>(null);
+type SelectionPart = MirrorSegment & { selected: boolean };
+type SelectionSegment = SelectionPart | { parts: SelectionPart[] };
 const mirrorSegments = computed(() => {
   const selection = visibleSelection.value;
   let offset = 0;
-  return baseMirrorSegments.value.flatMap((segment) => {
+  return baseMirrorSegments.value.flatMap<SelectionSegment>((segment) => {
     const start = offset;
     const end = start + segment.chunk.length;
     offset = end;
@@ -109,11 +111,13 @@ const mirrorSegments = computed(() => {
       if (selection.end > start && selection.end < end) boundaries.push(selection.end);
     }
     const uniqueBoundaries = [...new Set(boundaries)].sort((a, b) => a - b);
-    return uniqueBoundaries.slice(0, -1).map((point, index) => ({
+    const parts = uniqueBoundaries.slice(0, -1).map((point, index) => ({
       ...segment,
       chunk: segment.chunk.slice(point - start, uniqueBoundaries[index + 1] - start),
       selected: Boolean(selection && point >= selection.start && point < selection.end),
     }));
+    // Keep a split italic run in one skewed box so selection edges cannot introduce line breaks.
+    return segment.italic && parts.length > 1 ? [{ parts }] : parts;
   });
 });
 /** textarea 会为结尾 \n 多出一行可滚动空行（光标要能落上去），pre-wrap 的 div 不渲染
@@ -1699,11 +1703,19 @@ function restoreSelection(textarea: HTMLTextAreaElement, selection: { start: num
         :key="index"
         :class="mirrorSegmentClasses(segment)"
       >{{ segment.chunk }}</span><span v-if="hasTrailingLineBreak" class="mirror-trailing-pad">&#8203;</span></div>
-      <div ref="selectionMirrorRef" class="text-mirror text-selection-mirror" aria-hidden="true"><span
-        v-for="(segment, index) in mirrorSegments"
-        :key="index"
-        :class="mirrorSegmentClasses(segment)"
-      >{{ segment.chunk }}</span><span v-if="hasTrailingLineBreak" class="mirror-trailing-pad">&#8203;</span></div>
+      <div ref="selectionMirrorRef" class="text-mirror text-selection-mirror" aria-hidden="true">
+        <span
+          v-for="(segment, index) in mirrorSegments"
+          :key="index"
+          :class="'parts' in segment ? 'mark-italic' : mirrorSegmentClasses(segment)"
+        >
+          <template v-if="'parts' in segment">
+            <span v-for="(part, i) in segment.parts" :key="i" :class="mirrorSegmentClasses(part)">{{ part.chunk }}</span>
+          </template>
+          <template v-else>{{ segment.chunk }}</template>
+        </span>
+        <span v-if="hasTrailingLineBreak" class="mirror-trailing-pad">&#8203;</span>
+      </div>
       <textarea
         ref="textareaRef"
         v-model="text"

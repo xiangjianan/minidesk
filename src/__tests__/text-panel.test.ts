@@ -2908,6 +2908,28 @@ describe("TextPanel", () => {
     wrapper.unmount();
   });
 
+  it("keeps a partially selected italic word in one wrapping box", async () => {
+    const wrapper = mount(TextPanel, {
+      attachTo: document.body,
+      props: { titleId: "n", title: "Notes", lines: [{ text: "Hello world", indent: 0, marks: [
+        { type: "italic", start: 6, end: 11 },
+        { type: "bold", start: 6, end: 11 },
+      ] }] },
+    });
+    const input = wrapper.get("textarea");
+    input.element.focus();
+    input.element.setSelectionRange(7, 10);
+    await input.trigger("select");
+    const mirror = wrapper.get(".text-selection-mirror");
+    expect(mirror.get(".is-selected.mark-italic.mark-bold").text()).toBe("orl");
+    expect(mirror.findAll(":scope > .mark-italic").map(word => word.text())).toEqual(["world"]);
+    input.element.setSelectionRange(10, 10);
+    await input.trigger("select");
+    expect(mirror.find(".is-selected").exists()).toBe(false);
+    expect(mirror.get(".mark-italic.mark-bold").text()).toBe("world");
+    wrapper.unmount();
+  });
+
   it("toggles italic with Ctrl+I and Cmd+I", async () => {
     const wrapper = mount(TextPanel, { props: { titleId: "n", title: "Notes", lines: [{ text: "hello", indent: 0 }] } });
     const input = wrapper.get("textarea");
