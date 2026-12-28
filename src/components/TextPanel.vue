@@ -10,7 +10,7 @@ import {
   Trash2 as TrashOutline,
   Scissors as CutOutline,
 } from "lucide-vue-next";
-import { Bold, ListMinus, ListOrdered, Paintbrush, RemoveFormatting, Strikethrough, Underline } from "lucide-vue-next";
+import { Bold, ListMinus, ListOrdered, Paintbrush, RotateCcw, RemoveFormatting, Strikethrough, Underline } from "lucide-vue-next";
 import { POLISH_STYLE_ENTRIES } from "../state/polishStyles";
 import SparklesOutlineIcon from "./SparklesOutlineIcon.vue";
 import type { LineItem, MarkColor, TextMark } from "../types";
@@ -352,6 +352,7 @@ function applyFormatShortcut(textarea: HTMLTextAreaElement, shortcut: FormatShor
 const listStyleOptions = computed<DropdownOption[]>(() => [
   { label: uiText.value.common.numberedList, key: "list-numbered", icon: renderIcon(ListOrdered) },
   { label: uiText.value.common.dashList, key: "list-bullet", icon: renderIcon(ListMinus) },
+  { label: uiText.value.common.defaultListStyle, key: "list-plain", icon: renderIcon(RotateCcw) },
 ]);
 
 const menuOptions = computed<DropdownOption[]>(() => {
@@ -1106,13 +1107,16 @@ let toolbarMenuCloseTimer: ReturnType<typeof setTimeout> | undefined;
 function cancelToolbarMenuClose(): void {
   clearTimeout(toolbarMenuCloseTimer);
 }
-function closeColorMenu(): void {
+function hasHoverMenu(): boolean {
+  return toolbarMenuKind.value !== null && toolbarMenuKind.value !== "polish";
+}
+function closeHoverMenu(): void {
   cancelToolbarMenuClose();
-  if (toolbarMenuKind.value === "highlight" || toolbarMenuKind.value === "color") closeMenu();
+  if (hasHoverMenu()) closeMenu();
 }
 function scheduleToolbarMenuClose(): void {
   cancelToolbarMenuClose();
-  if (toolbarMenuKind.value === "highlight" || toolbarMenuKind.value === "color") {
+  if (hasHoverMenu()) {
     toolbarMenuCloseTimer = setTimeout(closeMenu, 150);
   }
 }
@@ -1272,11 +1276,12 @@ async function handleMenuSelect(key: string): Promise<void> {
     await polishSelection(target, selectionText, polishStyle);
     return;
   }
-  if ((key === "list-numbered" || key === "list-bullet") && target) {
+  const listStyle = key.startsWith("list-") ? key.slice("list-".length) : null;
+  if (target && (listStyle === "numbered" || listStyle === "bullet" || listStyle === "plain")) {
     const range = getTextSelectionRange(target);
     if (!editing.value || target.readOnly) startEditingFromTextarea(target);
     target.setSelectionRange(range.start, range.end);
-    setTextareaListStyle(target, key === "list-numbered" ? "numbered" : "bullet");
+    setTextareaListStyle(target, listStyle);
     finishTextEdit(target, range);
     return;
   }
@@ -1717,9 +1722,9 @@ function restoreSelection(textarea: HTMLTextAreaElement, selection: { start: num
       <div v-if="showSelectionToolbar" ref="toolbarElement" class="selection-toolbar" @mousedown.prevent @mouseenter="cancelToolbarMenuClose" @mouseleave="scheduleToolbarMenuClose">
         <button type="button" :aria-label="uiText.common.highlight" :title="uiText.common.highlight" @mouseenter="openToolbarMenu($event, 'highlight')" @click="openToolbarMenu($event, 'highlight')"><span class="selection-color-icon selection-background-icon" aria-hidden="true">A</span></button>
         <button type="button" :aria-label="uiText.common.textColor" :title="uiText.common.textColor" @mouseenter="openToolbarMenu($event, 'color')" @click="openToolbarMenu($event, 'color')"><span class="selection-color-icon selection-foreground-icon" aria-hidden="true">A</span></button>
-        <button type="button" :aria-label="uiText.common.bold" :title="uiText.common.bold" @mouseenter="closeColorMenu" @click="toolbarBold"><Bold :size="16" /></button>
-        <button type="button" :aria-label="uiText.common.listStyle" :title="uiText.common.listStyle" @mouseenter="closeColorMenu" @click="openToolbarMenu($event, 'list')"><ListOrdered :size="16" /></button>
-        <button v-if="polish" type="button" :aria-label="uiText.common.smartPolish" :title="uiText.common.smartPolish" @mouseenter="closeColorMenu" @click="openToolbarMenu($event, 'polish')"><SparklesOutlineIcon class="selection-toolbar-icon" /><span>{{ uiText.common.smartPolish }}</span></button>
+        <button type="button" :aria-label="uiText.common.bold" :title="uiText.common.bold" @mouseenter="closeHoverMenu" @click="toolbarBold"><Bold :size="16" /></button>
+        <button type="button" :aria-label="uiText.common.listStyle" :title="uiText.common.listStyle" @mouseenter="openToolbarMenu($event, 'list')" @click="openToolbarMenu($event, 'list')"><ListOrdered :size="16" /></button>
+        <button v-if="polish" type="button" :aria-label="uiText.common.smartPolish" :title="uiText.common.smartPolish" @mouseenter="closeHoverMenu" @click="openToolbarMenu($event, 'polish')"><SparklesOutlineIcon class="selection-toolbar-icon" /><span>{{ uiText.common.smartPolish }}</span></button>
       </div>
     </Teleport>
     <ContextMenu v-if="menu" :x="menu.x" :y="menu.y" :options="activeMenuOptions" :to="portalTarget"

@@ -470,10 +470,10 @@ function listItemParts(line: string): ListLineParts {
   return { ...parts, marker: "", kind: "plain", content: line.slice(parts.indent.length) };
 }
 
-export function setTextareaListStyle(textarea: HTMLTextAreaElement, kind: "numbered" | "bullet"): void {
+export function setTextareaListStyle(textarea: HTMLTextAreaElement, kind: ListMarkerKind): void {
   const { value, selectionStart, selectionEnd } = textarea;
   const range = getSelectedLineRange(value, selectionStart, selectionEnd);
-  const marker = kind === "numbered" ? "1. " : "- ";
+  const marker = kind === "numbered" ? "1. " : kind === "bullet" ? "- " : "";
   const lines = value.slice(range.start, range.end).split("\n");
   const formatted = lines.map(line => {
     if (lines.length > 1 && !line.trim()) return line;

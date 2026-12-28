@@ -14,7 +14,7 @@ const tooltipStub = {
 
 /** 右键菜单「格式」组在 menuDropdownStub 里被拍平后的文案序列（子级 + 孙级按渲染顺序，分隔项渲染为空文案）。 */
 const FORMAT_GROUP_LABELS = [
-  "设置编号", "数字编号", "短横线编号",
+  "设置编号", "数字编号", "短横线编号", "恢复默认",
   "格式",
   "背景色", "琥珀", "玫红", "翠绿", "天蓝", "紫罗兰", "", "清除背景色",
   "文字颜色", "琥珀", "玫红", "翠绿", "天蓝", "紫罗兰", "", "恢复默认",
@@ -65,6 +65,43 @@ describe("TextPanel", () => {
       else Reflect.deleteProperty(navigator, "clipboard");
     }
   }
+
+  it("opens numbering on hover and resets only the selected lines, preserving indentation and formatting", async () => {
+    const lines: LineItem[] = [
+      { text: "1. one", indent: 0 },
+      { text: "- two", indent: 1, marks: [{ type: "bold", start: 2, end: 5 }] },
+      { text: "- three", indent: 0 },
+    ];
+    const wrapper = mount(TextPanel, {
+      attachTo: document.body, props: { titleId: "n", title: "Notes", lines },
+      global: { stubs: { Dropdown: menuDropdownStub, NDropdown: menuDropdownStub } },
+    });
+    try {
+      const input = wrapper.get("textarea");
+      const target = input.element;
+      target.focus();
+      const end = target.value.indexOf("- three");
+      target.setSelectionRange(3, end);
+      await input.trigger("select");
+      await flushPromises();
+      const button = document.querySelector<HTMLButtonElement>('.selection-toolbar button[aria-label="设置编号"]')!;
+      button.dispatchEvent(new MouseEvent("mouseenter"));
+      await wrapper.vm.$nextTick();
+      expect(wrapper.findAll(".dropdown-option").map(item => item.text())).toEqual(["数字编号", "短横线编号", "恢复默认"]);
+      expect([target.selectionStart, target.selectionEnd]).toEqual([3, end]);
+      await wrapper.get('[data-key="list-plain"]').trigger("click");
+      expect(target.value).toBe("one\n    two\n- three");
+      expect(wrapper.emitted("update")?.at(-1)?.[0]).toEqual([
+        { text: "one", indent: 0 },
+        { text: "two", indent: 1, marks: [{ type: "bold", start: 0, end: 3 }] },
+        lines[2],
+      ]);
+      await input.trigger("keydown", { key: "z", ctrlKey: true });
+      expect(wrapper.emitted("update")?.at(-1)?.[0]).toEqual(lines);
+    } finally {
+      wrapper.unmount();
+    }
+  });
 
   it("sets numbering on the current line or selected lines and keeps marks and undo", async () => {
     const wrapper = mount(TextPanel, {
