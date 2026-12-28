@@ -18,7 +18,7 @@ const FORMAT_GROUP_LABELS = [
   "格式",
   "背景色", "琥珀", "玫红", "翠绿", "天蓝", "紫罗兰", "", "清除背景色",
   "文字颜色", "琥珀", "玫红", "翠绿", "天蓝", "紫罗兰", "", "恢复默认",
-  "加粗", "中划线", "下划线", "", "清除全部格式",
+  "加粗", "斜体", "下划线", "中划线", "", "清除全部格式",
 ];
 
 describe("TextPanel", () => {
@@ -176,6 +176,34 @@ describe("TextPanel", () => {
     });
   });
 
+  it.each(["bold", "italic", "underline", "strike"])("opens text styles on hover and toggles %s", async type => {
+    const wrapper = mount(TextPanel, {
+      attachTo: document.body,
+      props: { titleId: "n", title: "Notes", lines: [{ text: "hello", indent: 0 }] },
+      global: { stubs: { Dropdown: menuDropdownStub, NDropdown: menuDropdownStub } },
+    });
+    try {
+      const input = wrapper.get("textarea");
+      input.element.focus();
+      input.element.setSelectionRange(1, 4);
+      await input.trigger("select");
+      await flushPromises();
+      const button = document.querySelector<HTMLButtonElement>('.selection-toolbar button[aria-label="加粗"]')!;
+      button.dispatchEvent(new MouseEvent("mouseenter"));
+      await wrapper.vm.$nextTick();
+      expect(wrapper.findAll(".dropdown-option").map(item => item.text())).toEqual(["加粗", "斜体", "下划线", "中划线"]);
+      expect([input.element.selectionStart, input.element.selectionEnd]).toEqual([1, 4]);
+      await wrapper.get(`[data-key="format-${type}"]`).trigger("click");
+      expect(wrapper.get(`.text-mirror:not(.text-selection-mirror) .mark-${type}`).text()).toBe("ell");
+      expect(wrapper.find(".dropdown-option").exists()).toBe(false);
+      expect(input.element.value).toBe("hello");
+      await input.trigger("keydown", { key: "z", ctrlKey: true });
+      expect(wrapper.find(`.mark-${type}`).exists()).toBe(false);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it("shows selection actions and applies bold to the selected text", async () => {
     guardSelectionOrigin(document);
     const wrapper = mount(TextPanel, { attachTo: document.body, props: {
@@ -188,6 +216,8 @@ describe("TextPanel", () => {
     await flushPromises();
     const button = document.querySelector<HTMLButtonElement>('.selection-toolbar button[aria-label="加粗"]');
     expect(button).not.toBeNull();
+    button!.dispatchEvent(new MouseEvent("mouseenter"));
+    await wrapper.vm.$nextTick();
     button!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
     button!.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
     button!.click();
@@ -2830,6 +2860,31 @@ describe("TextPanel", () => {
     await wrapper.get("textarea").trigger("keydown", { key: "h", ctrlKey: true, shiftKey: true });
     update = wrapper.emitted("update")?.at(-1)?.[0] as LineItem[];
     expect(update[0].marks).toBeUndefined();
+  });
+
+  it("keeps spaces and line breaks between italic runs in the mirror", () => {
+    const text = "中文，Hello World";
+    const wrapper = mount(TextPanel, { props: { titleId: "n", title: "Notes", lines: [
+      { text, indent: 0, marks: [{ type: "italic", start: 0, end: text.length }] },
+      { text: "next", indent: 0 },
+    ] } });
+    const mirror = wrapper.get(".text-mirror");
+    expect(mirror.element.textContent).toBe(text + "\nnext");
+    expect(mirror.findAll(".mark-italic").map(el => el.text())).toEqual(["中", "文，", "Hello", "World"]);
+    wrapper.unmount();
+  });
+
+  it("toggles italic with Ctrl+I and Cmd+I", async () => {
+    const wrapper = mount(TextPanel, { props: { titleId: "n", title: "Notes", lines: [{ text: "hello", indent: 0 }] } });
+    const input = wrapper.get("textarea");
+    await input.trigger("click");
+    input.element.setSelectionRange(0, 5);
+    await input.trigger("keydown", { key: "i", ctrlKey: true });
+    expect(wrapper.get(".mark-italic").text()).toBe("hello");
+    input.element.setSelectionRange(0, 5);
+    await input.trigger("keydown", { key: "i", metaKey: true });
+    expect(wrapper.find(".mark-italic").exists()).toBe(false);
+    wrapper.unmount();
   });
 
   it("Ctrl+Shift+X 中划线；IME 拼字期间不触发", async () => {

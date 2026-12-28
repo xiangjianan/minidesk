@@ -43,6 +43,14 @@ describe("normalizeMarkList — 入口修剪", () => {
   });
 });
 
+it("preserves italic alongside bold through storage and toggles only italic off", () => {
+  const bold = { type: "bold", start: 0, end: 2 } as const;
+  const marks = normalizeMarkList([bold, { type: "italic", start: 0, end: 2 }], 2);
+  const restored = editorStateFromLines(linesFromEditorState("重点", marks));
+  expect(buildMirrorSegments(restored.text, restored.marks)).toEqual([{ chunk: "重点", bold: true, italic: true }]);
+  expect(toggleMarkInRange(restored.text, restored.marks, { start: 0, end: 2 }, "italic")).toEqual([bold]);
+});
+
 describe("bold marks", () => {
   it("survives storage normalization and renders without changing the text", () => {
     const marks = toggleMarkInRange("hello", [], { start: 1, end: 4 }, "bold");

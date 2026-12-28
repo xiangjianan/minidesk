@@ -10,7 +10,7 @@ import {
   Trash2 as TrashOutline,
   Scissors as CutOutline,
 } from "lucide-vue-next";
-import { Bold, ListMinus, ListOrdered, Paintbrush, RotateCcw, RemoveFormatting, Strikethrough, Underline } from "lucide-vue-next";
+import { Bold, Italic, ListMinus, ListOrdered, Paintbrush, RotateCcw, RemoveFormatting, Strikethrough, Underline } from "lucide-vue-next";
 import { POLISH_STYLE_ENTRIES } from "../state/polishStyles";
 import SparklesOutlineIcon from "./SparklesOutlineIcon.vue";
 import type { LineItem, MarkColor, TextMark } from "../types";
@@ -77,7 +77,17 @@ const editorMarks = ref<TextMark[]>(initialEditorState.marks);
 const committedText = ref(initialEditorState.text);
 const mirrorRef = ref<HTMLElement | null>(null);
 const selectionMirrorRef = ref<HTMLElement | null>(null);
-const baseMirrorSegments = computed(() => buildMirrorSegments(text.value, editorMarks.value));
+// Skew short runs after layout so the caret keeps the same glyph advances.
+// Keep whitespace in normal flow and allow wrapping between CJK characters.
+function italicRuns(segment: MirrorSegment): MirrorSegment[] {
+  if (!segment.italic) return [segment];
+  const runs = segment.chunk.split(/(\s+|[（《「『【“‘]*[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]\p{M}*[，。！？、：；）》」』】”’]*)/u);
+  return runs.filter(Boolean).map(chunk => ({ ...segment, chunk, italic: !!chunk.trim() }));
+}
+const baseMirrorSegments = computed(() => {
+  const segments = buildMirrorSegments(text.value, editorMarks.value);
+  return segments.some(segment => segment.italic) ? segments.flatMap(italicRuns) : segments;
+});
 const showSelectionToolbar = ref(false);
 const toolbarElement = ref<HTMLElement | null>(null);
 const visibleSelection = ref<{ start: number; end: number } | null>(null);
@@ -178,6 +188,7 @@ function mirrorSegmentClasses(segment: MirrorSegment & { selected?: boolean }): 
   if (segment.strike) classes.push("mark-strike");
   if (segment.underline) classes.push("mark-underline");
   if (segment.bold) classes.push("mark-bold");
+  if (segment.italic) classes.push("mark-italic");
   if (segment.selected) classes.push("is-selected");
   if (segment.chunk === "\n") classes.push("mirror-newline");
   return classes;
@@ -278,6 +289,16 @@ function finishFormatChange(target: HTMLTextAreaElement, caret: number): void {
   });
 }
 
+const textStyles = [
+  { type: "bold", icon: Bold },
+  { type: "italic", icon: Italic },
+  { type: "underline", icon: Underline },
+  { type: "strike", icon: Strikethrough },
+] as const;
+const textStyleOptions = computed<DropdownOption[]>(() => textStyles.map(({ type, icon }) => ({
+  label: uiText.value.common[type], key: `format-${type}`, icon: renderIcon(icon),
+})));
+
 /** 右键「格式」组：toggle 施加/取消选区格式；父级 key（自身带子菜单）忽略。 */
 function applyFormatFromMenu(key: string, target: HTMLTextAreaElement): void {
   if (key === "format" || key === "format-highlight" || key === "format-color") return;
@@ -301,16 +322,9 @@ function applyFormatFromMenu(key: string, target: HTMLTextAreaElement): void {
     apply(clearMarksInRange(editorMarks.value, range, "color"));
     return;
   }
-  if (key === "format-bold") {
-    apply(toggleMarkInRange(textValue, editorMarks.value, range, "bold"));
-    return;
-  }
-  if (key === "format-strike") {
-    apply(toggleMarkInRange(textValue, editorMarks.value, range, "strike"));
-    return;
-  }
-  if (key === "format-underline") {
-    apply(toggleMarkInRange(textValue, editorMarks.value, range, "underline"));
+  const style = textStyles.find(({ type }) => key === `format-${type}`);
+  if (style) {
+    apply(toggleMarkInRange(textValue, editorMarks.value, range, style.type));
     return;
   }
   const highlightColor = key.startsWith("format-highlight-") ? parseMarkColor(key.slice("format-highlight-".length)) : null;
@@ -334,6 +348,7 @@ function getFormatShortcut(event: KeyboardEvent): FormatShortcut | null {
   if (!(event.ctrlKey || event.metaKey) || event.altKey) return null;
   const key = event.key.toLowerCase();
   if (!event.shiftKey && key === "b") return { type: "bold" };
+  if (!event.shiftKey && key === "i") return { type: "italic" };
   if (!event.shiftKey) return null;
   if (key === "h") return { type: "highlight", color: "amber" };
   if (key === "x") return { type: "strike" };
@@ -397,9 +412,7 @@ const menuOptions = computed<DropdownOption[]>(() => {
             icon: () => h("span", { class: "selection-color-icon selection-foreground-icon", "aria-hidden": "true" }, "A"),
             children: buildColorSubmenu("color"),
           },
-          { label: uiText.value.common.bold, key: "format-bold", icon: renderIcon(Bold) },
-          { label: uiText.value.common.strike, key: "format-strike", icon: renderIcon(Strikethrough) },
-          { label: uiText.value.common.underline, key: "format-underline", icon: renderIcon(Underline) },
+          ...textStyleOptions.value,
           { type: "divider", key: "format-divider" },
           { label: uiText.value.common.clearAllMarks, key: "format-clear-all", icon: renderIcon(RemoveFormatting) },
         ],
@@ -1121,7 +1134,7 @@ function scheduleToolbarMenuClose(): void {
   }
 }
 
-type ToolbarMenu = "highlight" | "color" | "list" | "polish";
+type ToolbarMenu = "highlight" | "color" | "style" | "list" | "polish";
 function openToolbarMenu(event: MouseEvent, kind: ToolbarMenu): void {
   cancelToolbarMenuClose();
   const target = textareaRef.value;
@@ -1134,11 +1147,13 @@ function openToolbarMenu(event: MouseEvent, kind: ToolbarMenu): void {
 const toolbarMenuKind = ref<ToolbarMenu | null>(null);
 const activeMenuOptions = computed<DropdownOption[]>(() => {
   const kind = toolbarMenuKind.value;
+  if (kind === "style") return textStyleOptions.value;
   if (kind === "list") return listStyleOptions.value;
   if (kind === "polish") return POLISH_STYLE_ENTRIES.map(({ key, labelKey }) => ({ label: uiText.value.common[labelKey], key }));
   return kind ? buildColorSubmenu(kind) : menuOptions.value;
 });
 function toolbarBold(): void {
+  closeMenu();
   if (textareaRef.value) applyFormatFromMenu("format-bold", textareaRef.value);
 }
 
@@ -1722,7 +1737,7 @@ function restoreSelection(textarea: HTMLTextAreaElement, selection: { start: num
       <div v-if="showSelectionToolbar" ref="toolbarElement" class="selection-toolbar" @mousedown.prevent @mouseenter="cancelToolbarMenuClose" @mouseleave="scheduleToolbarMenuClose">
         <button type="button" :aria-label="uiText.common.highlight" :title="uiText.common.highlight" @mouseenter="openToolbarMenu($event, 'highlight')" @click="openToolbarMenu($event, 'highlight')"><span class="selection-color-icon selection-background-icon" aria-hidden="true">A</span></button>
         <button type="button" :aria-label="uiText.common.textColor" :title="uiText.common.textColor" @mouseenter="openToolbarMenu($event, 'color')" @click="openToolbarMenu($event, 'color')"><span class="selection-color-icon selection-foreground-icon" aria-hidden="true">A</span></button>
-        <button type="button" :aria-label="uiText.common.bold" :title="uiText.common.bold" @mouseenter="closeHoverMenu" @click="toolbarBold"><Bold :size="16" /></button>
+        <button type="button" :aria-label="uiText.common.bold" :title="uiText.common.bold" aria-haspopup="menu" :aria-expanded="toolbarMenuKind === 'style'" @mouseenter="openToolbarMenu($event, 'style')" @click="toolbarBold"><Bold :size="16" /></button>
         <button type="button" :aria-label="uiText.common.listStyle" :title="uiText.common.listStyle" @mouseenter="openToolbarMenu($event, 'list')" @click="openToolbarMenu($event, 'list')"><ListOrdered :size="16" /></button>
         <button v-if="polish" type="button" :aria-label="uiText.common.smartPolish" :title="uiText.common.smartPolish" @mouseenter="closeHoverMenu" @click="openToolbarMenu($event, 'polish')"><SparklesOutlineIcon class="selection-toolbar-icon" /><span>{{ uiText.common.smartPolish }}</span></button>
       </div>

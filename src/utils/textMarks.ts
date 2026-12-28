@@ -1,7 +1,7 @@
 import type { MarkColor, MarkType, TextMark } from "../types";
 import { isPlainObject } from "../state/storage/shared";
 
-export const MARK_TYPES: readonly MarkType[] = ["highlight", "strike", "underline", "color", "bold"];
+export const MARK_TYPES: readonly MarkType[] = ["highlight", "strike", "underline", "color", "bold", "italic"];
 export const MARK_COLORS: readonly MarkColor[] = ["amber", "rose", "green", "blue", "violet"];
 
 function isColoredType(type: MarkType): boolean {
@@ -378,6 +378,7 @@ export interface MirrorSegment {
   strike?: boolean;
   underline?: boolean;
   bold?: boolean;
+  italic?: boolean;
   color?: MarkColor;
 }
 
@@ -441,6 +442,7 @@ function buildRawMirrorSegments(text: string, marks: TextMark[]): MirrorSegment[
       if (mark.type === "strike") segment.strike = true;
       if (mark.type === "underline") segment.underline = true;
       if (mark.type === "bold") segment.bold = true;
+      if (mark.type === "italic") segment.italic = true;
     }
     segments.push(segment);
   }

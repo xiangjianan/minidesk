@@ -45,10 +45,10 @@ export type GuideKey =
   | "theme";
 
 /** 记事本行内标注格式：使用不改变字形宽度的镜像渲染。 */
-export type MarkType = "highlight" | "strike" | "underline" | "color" | "bold";
+export type MarkType = "highlight" | "strike" | "underline" | "color" | "bold" | "italic";
 /** 语义色名：明暗主题由 CSS 变量各自映射，不存裸 CSS 值。 */
 export type MarkColor = "amber" | "rose" | "green" | "blue" | "violet";
-/** [start, end) 相对 line.text（不含 4 空格缩进）。strike/underline 无 color；highlight/color 必带。 */
+/** [start, end) 相对 line.text（不含 4 空格缩进）。仅 highlight/color 需要 color。 */
 export interface TextMark {
   type: MarkType;
   start: number;

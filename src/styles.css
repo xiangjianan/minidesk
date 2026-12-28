@@ -7907,6 +7907,7 @@ button.preview-toolbar-button:focus-visible:not(:disabled),
 }
 
 /* Keep glyph advances unchanged so the textarea caret stays aligned with its mirror. */
+.text-mirror .mark-italic { display: inline-block; max-width: 100%; transform: skewX(-12deg); }
 .text-mirror .mark-bold { text-shadow: 0.6px 0 currentColor, -0.6px 0 currentColor; }
 .text-selection-mirror .is-selected.mark-bold:not([class*="mark-highlight-"]) { text-shadow: 0.6px 0 var(--selection-text), -0.6px 0 var(--selection-text); }
 .selection-toolbar { position: fixed; z-index: 10050; display: flex; width: max-content; max-width: calc(100vw - 16px); align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--border); border-radius: 9px; background: var(--material-elevated); box-shadow: 0 4px 18px #0003; }
