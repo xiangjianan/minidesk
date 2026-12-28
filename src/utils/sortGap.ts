@@ -20,6 +20,7 @@ export function createSortGap(source: HTMLElement, selector: string, steps: HTML
   let anchor: HTMLElement | null = null;
   let before = true;
   let container: HTMLElement | null = null;
+  let directTarget: HTMLElement | null = null;
   let collapsedTarget: HTMLElement | null = null;
   function clearCollapsedTarget() {
     collapsedTarget?.classList.remove('is-sort-drop-target');
@@ -123,6 +124,13 @@ export function createSortGap(source: HTMLElement, selector: string, steps: HTML
   function update(root: HTMLElement, x: number, y: number) {
     clearCollapsedTarget();
     const hit = document.elementFromPoint?.(x, y);
+    // Keep the layout still while the row itself accepts the drop. Moving
+    // the insertion gap here would shift the highlighted row out of reach.
+    if (selector === '.todo-item') {
+      directTarget = root.contains(hit) ? hit?.closest<HTMLElement>('.todo-item[data-drop-parent]') ?? null : null;
+      gap.style.visibility = directTarget ? 'hidden' : '';
+      if (directTarget) return;
+    }
     const groupSelector = selector === '.todo-item' ? '.todo-section'
       : selector === '.quick-button' ? '.quick-tag-group'
       : selector === '.image-card' ? '.image-group' : '';
@@ -289,6 +297,7 @@ export function createSortGap(source: HTMLElement, selector: string, steps: HTML
     return items[index] ?? items[sourceIndex] ?? null;
   }
   return { update, restore, indexTarget,
+    get directTarget() { return directTarget; },
     get collapsedTarget() { return collapsedTarget; },
     get intact() { return gap.parentElement !== null && source.parentElement === parent && steps.every(step => step.isConnected); },
     get visible() { return gap.style.display !== 'none'; },

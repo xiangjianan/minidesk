@@ -172,9 +172,10 @@ export function installPointerSort(root: HTMLElement, selector: string, pauseAut
       if (!started || !source) return;
       const legacy = source.matches('.space-tab, .workspace-switcher-item');
       const withinRoot = Boolean(target && root.contains(target));
-      const anchor = withinRoot ? (legacy ? gap?.indexTarget() : gap?.anchor) : null;
+      const directTarget = withinRoot ? gap?.directTarget : null;
+      const anchor = directTarget ?? (withinRoot ? (legacy ? gap?.indexTarget() : gap?.anchor) : null);
       const before = gap?.before;
-      const container = withinRoot ? gap?.container : null;
+      const container = withinRoot && !directTarget ? gap?.container : null;
       const collapsedTarget = withinRoot ? gap?.collapsedTarget : null;
       const hasGap = Boolean(gap);
       if (hasGap && withinRoot) suppressSortCommitMotion(root);
@@ -185,7 +186,9 @@ export function installPointerSort(root: HTMLElement, selector: string, pauseAut
             : anchor.matches('.image-group') ? anchor.querySelector('.image-group-heading')
               : anchor.matches('.space-card') ? anchor.querySelector('.space-card-head') : null;
         const rect = (heading ?? anchor).getBoundingClientRect();
-        y = rect.top + rect.height * (before ? 0.25 : 0.75);
+        // Recreate the intended zone after restoring the source changes row positions.
+        const edge = anchor.matches('.todo-item') ? 0.125 : 0.25;
+        y = rect.top + rect.height * (directTarget ? 0.5 : before ? edge : 1 - edge);
         x = rect.left + rect.width * (before ? 0.25 : 0.75);
         target = anchor.matches('.todo-section') ? anchor.querySelector('.todo-heading') ?? anchor
           : anchor.matches('.quick-tag-group') ? anchor.querySelector('.quick-tag-heading') ?? anchor

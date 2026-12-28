@@ -284,7 +284,7 @@ it('drops at the reserved row position after restoring layout and removes gaps o
     expect(root.querySelector('.sort-gap')).toBeNull();
     expect(root.classList.contains('is-sort-committing')).toBe(true);
     expect(row.style.display).toBe('');
-    expect((event as DragEvent).clientY).toBe(70);
+    expect((event as DragEvent).clientY).toBe(75);
   });
   target.addEventListener('drop', drop);
   pointer(source, 'pointerdown', 20);
@@ -298,6 +298,26 @@ it('drops at the reserved row position after restoring layout and removes gaps o
   expect(root.querySelector('.sort-gap')).toBeNull();
   expect(row.style.display).toBe('');
   expect(drop).toHaveBeenCalledOnce();
+});
+
+it('lands on the highlighted reminder instead of a previous insertion gap', () => {
+  const { root, source, target } = fixture();
+  const row = document.createElement('div');
+  row.className = 'todo-item';
+  source.before(row); row.append(source);
+  target.className = 'todo-item';
+  vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 120, 40));
+  vi.spyOn(target, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 40, 120, 40));
+  const drop = vi.fn((event: Event) => (event as DragEvent).clientY);
+  target.addEventListener('drop', drop);
+  pointer(source, 'pointerdown', 20);
+  pointer(window, 'pointermove', 76);
+  target.setAttribute('data-drop-parent', '');
+  pointer(window, 'pointermove', 60);
+  expect(root.querySelector<HTMLElement>('.sort-gap')?.style.visibility).toBe('hidden');
+  pointer(window, 'pointerup', 60);
+  expect(drop).toHaveReturnedWith(60);
+  expect(root.querySelector('.sort-gap')).toBeNull();
 });
 
 it('floats all visible steps with their parent and restores them before drop or cancel', () => {

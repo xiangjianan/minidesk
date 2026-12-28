@@ -3837,20 +3837,16 @@ html[data-theme="dark"] .workbench-shell.workbench-shell :is(.space-card, .space
   width: var(--scrollbar-size);
 }
 
-/* Reminder list group fullscreen */
+/* Keep the normal column’s 6px top clearance for the overdue badge in fullscreen. */
 .workbench-shell .todo-panel.is-group-fullscreen > .todo-content-scroll:not([data-focus-morph-overlay]) .todo-focus-region {
   display: none;
 }
 .workbench-shell .todo-panel.is-group-fullscreen > .todo-content-scroll:not([data-focus-morph-overlay]) .todo-sections {
   grid-template-columns: minmax(0, 1fr);
-  margin-block-start: 0;
 }
 .workbench-shell .todo-panel.is-group-fullscreen > .todo-content-scroll:not([data-focus-morph-overlay]) .todo-column {
   overflow: hidden;
   padding-block: 0;
-}
-.workbench-shell .todo-panel.is-group-fullscreen > .todo-content-scroll:not([data-focus-morph-overlay]) .todo-column::before {
-  display: none;
 }
 .workbench-shell .todo-panel.is-group-fullscreen > .todo-content-scroll:not([data-focus-morph-overlay]) .todo-section:not(.is-group-focused) {
   display: none;
@@ -3967,7 +3963,7 @@ body.pip-body .group-pip-root {
 }
 .workbench-shell .todo-start-button:hover { color: var(--primary); }
 .workbench-shell .todo-item.is-current-task { box-shadow: inset 3px 0 var(--primary); }
-.workbench-shell .todo-item.is-drop-parent { background: var(--accent); outline: 1px solid var(--primary); }
+.workbench-shell .todo-item[data-drop-parent] { background: var(--accent); outline: 1px solid var(--primary); }
 .workbench-shell .today-focus-item[data-parent] {
   height: auto;
   min-height: 56px;

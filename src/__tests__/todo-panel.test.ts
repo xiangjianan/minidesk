@@ -4125,6 +4125,38 @@ describe("TodoPanel", () => {
     wrapper.unmount();
   });
 
+  it("highlights a root and appends a child on its center, keeping its edges for sorting", async () => {
+    const todos = { morning: [
+      { id: "p", text: "Parent", done: false, folded: true },
+      { id: "a", text: "First", done: false, parentId: "p" },
+      { id: "b", text: "Outside", done: false },
+      { id: "c", text: "Done", done: true },
+    ] };
+    const wrapper = mount(TodoPanel, { props: { todos, titles: DEFAULT_TITLES, showCompleted: { morning: true } } });
+    const row = (id: string) => wrapper.get(`.todo-list [data-todo-id="${id}"]`);
+    for (const id of ["p", "b", "c"]) {
+      vi.spyOn(row(id).element, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 40, 300, 40));
+    }
+    const handle = row("b").get(".todo-drag-handle");
+    await handle.trigger("dragstart");
+    await row("p").trigger("dragover", { clientY: 60 });
+    expect(row("p").attributes("data-drop-parent")).toBeDefined();
+    await row("p").trigger("dragover", { clientY: 43 });
+    expect(row("p").attributes("data-drop-parent")).toBeUndefined();
+    await row("c").trigger("dragover", { clientY: 60 });
+    expect(row("c").attributes("data-drop-parent")).toBeUndefined();
+    await row("p").trigger("drop", { clientY: 60 });
+    const args = wrapper.emitted("treeDrop")![0] as [{ period: string; id: string }, string, string?, string?];
+    expect(dropTodo(todos, ...args).morning).toMatchObject([
+      { id: "p", folded: false }, { id: "a", parentId: "p" }, { id: "b", parentId: "p" }, { id: "c" },
+    ]);
+    await handle.trigger("dragend");
+    await row("p").get(".todo-drag-handle").trigger("dragstart");
+    await row("b").trigger("dragover", { clientY: 60 });
+    expect(row("b").attributes("data-drop-parent")).toBeUndefined();
+    wrapper.unmount();
+  });
+
   it("uses the row under the pointer for sibling sorting, lifting and nesting, independent of x", async () => {
     const todos = { morning: [
       { id: "p", text: "Parent", done: false },

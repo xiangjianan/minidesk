@@ -1012,8 +1012,9 @@ function handleTodoItemDrop(event: DragEvent, period: TodoPeriod, targetId: stri
   }
   event.preventDefault();
   event.stopPropagation();
-  const before = getTodoItemDropTargetId(event, period, targetId);
-  const parent = dropParent(period, targetId);
+  if (dragged.value.period === period && dragged.value.id === targetId) return;
+  const parent = dropParent(period, event.currentTarget as HTMLElement, event.clientY);
+  const before = parent === targetId ? undefined : getTodoItemDropTargetId(event, period, targetId);
   if (parent || children.value[period]?.size || children.value[dragged.value.period]?.size) {
     emit("treeDrop", dragged.value, period, before, parent);
   } else emitTodoDropMove(dragged.value, period, before);
@@ -2430,13 +2431,20 @@ function getListIdFromDragEvent(event: DragEvent): TodoListId | null {
   return (el?.dataset.listId as TodoListId) ?? null;
 }
 
-// The hit row determines the group. Its midpoint only determines the slot
-// within that group, including the lower half of its last child.
-function dropParent(period: string, targetId?: string): string | undefined {
+// The middle of a root row accepts children. Its edges still sort roots,
+// and either half of an existing child sorts within that child's family.
+function dropParent(period: string, row: HTMLElement | null, y: number): string | undefined {
   const source = dragged.value;
-  if (!source || !targetId || children.value[source.period]?.has(source.id)) return;
-  const parentId = getTodoById(period, targetId)?.parentId;
-  if (!parentId) return;
+  const targetId = row?.dataset.todoId;
+  if (!source || !row || !targetId || children.value[source.period]?.has(source.id)) return;
+  const target = getTodoById(period, targetId);
+  if (!target || (source.period === period && source.id === targetId)) return;
+  const parentId = target.parentId;
+  if (!parentId) {
+    const { top, height } = row.getBoundingClientRect();
+    if (!target.done && target.text.trim() && y > top + height / 4 && y < top + 3 * height / 4) return targetId;
+    return;
+  }
   if (source.period === period && getTodoById(period, source.id)?.parentId === parentId) return parentId;
   const parent = getTodoById(period, parentId);
   if (parent && !parent.done && parent.text.trim()) return parent.id;
@@ -2444,7 +2452,7 @@ function dropParent(period: string, targetId?: string): string | undefined {
 
 let dropHint: HTMLElement | undefined;
 function clearDropHint() {
-  dropHint?.classList.remove("is-drop-parent");
+  dropHint?.removeAttribute("data-drop-parent");
   dropHint = undefined;
 }
 
@@ -2458,12 +2466,15 @@ function handleTodoDragOver(event: DragEvent): void {
     const period = getListIdFromDragEvent(event);
     if (period) {
       const target = (event.target as Element).closest<HTMLElement>(".todo-item");
-      const parentId = dropParent(period, target?.dataset.todoId);
+      const parentId = dropParent(period, target, event.clientY);
       const source = dragged.value;
-      if (parentId && (source.period !== period || getTodoById(period, source.id)?.parentId !== parentId)) {
+      if (parentId && target?.dataset.todoId === parentId) {
+        dropHint = target;
+      } else if (parentId && (source.period !== period || getTodoById(period, source.id)?.parentId !== parentId)) {
         dropHint = getVisibleTodoItemElements(period).find(el => el.dataset.todoId === parentId);
-        dropHint?.classList.add("is-drop-parent");
       }
+      // Vue can refresh the row classes mid-drag when a notification expires.
+      dropHint?.setAttribute("data-drop-parent", "");
     }
     if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
     todoDragScroll.update(findDragScrollContainer(event.target, "todo-list-scrollbar"), event.clientY);
