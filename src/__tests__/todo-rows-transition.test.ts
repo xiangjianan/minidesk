@@ -4,6 +4,37 @@ import { h } from "vue";
 import TodoRowsTransition, { createTodoLeaveHooks } from "../components/TodoRowsTransition";
 
 describe("reminder row leave layout", () => {
+  it("lets folding steps shrink in flow without a second list animation", () => {
+    const list = document.createElement("ul");
+    const first = list.appendChild(document.createElement("li"));
+    const last = list.appendChild(document.createElement("li"));
+    first.dataset.parentId = last.dataset.parentId = "parent";
+    const folded = new Set(["parent"]);
+    const hooks = createTodoLeaveHooks(() => folded);
+    let height = 150;
+    vi.spyOn(list, "getBoundingClientRect").mockImplementation(() => ({ height }) as DOMRect);
+    list.animate = vi.fn();
+    hooks.beforeUpdate(list);
+    hooks.onBeforeLeave(first);
+    hooks.onBeforeLeave(last);
+    hooks.afterUpdate(list);
+    expect(first.hasAttribute("data-folding-step")).toBe(true);
+    expect(last.hasAttribute("data-folding-step")).toBe(true);
+    expect(list.style.height).toBe("");
+    expect(list.style.minHeight).toBe("");
+    height = 100;
+    first.remove();
+    hooks.onAfterLeave(first);
+    hooks.onLeaveCancelled(last);
+    expect(last.hasAttribute("data-folding-step")).toBe(false);
+    expect(list.animate).not.toHaveBeenCalled();
+
+    folded.clear();
+    hooks.onBeforeLeave(last);
+    expect(list.style.height).toBe("100px");
+    hooks.dispose();
+  });
+
   it("grows immediately when the first reminder replaces a hidden empty marker", () => {
     const list = document.createElement("ul");
     const marker = list.appendChild(document.createElement("li"));

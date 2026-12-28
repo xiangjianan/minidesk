@@ -1573,6 +1573,19 @@ html[data-theme="dark"] .quick-color-custom-preview {
 }
 /* Match the in-flow list inset while a reminder fades out. */
 .workbench-shell .todo-list > .todo-move-leave-active { left: 8px; right: 8px; }
+.workbench-shell .todo-list > .todo-item[data-folding-step].todo-move-leave-active {
+  position: relative;
+  inset: auto;
+  overflow: hidden;
+  transition-property: height, min-height, padding-block, opacity;
+  transition-duration: var(--motion-medium);
+  transition-timing-function: var(--motion-ease);
+}
+.workbench-shell .todo-list > .todo-item[data-folding-step].todo-move-leave-to {
+  height: 0;
+  min-height: 0;
+  padding-block: 0;
+}
 
 /* Match the inline add row rhythm of quick actions and reminders when an image group is empty. */
 .workbench-shell .image-group-clip > button.image-empty-hint {

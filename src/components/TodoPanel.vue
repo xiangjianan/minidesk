@@ -735,12 +735,16 @@ const notifyDisplays = computed<Map<TodoItem, NotifyDisplay>>((previous) => {
   return displays;
 });
 
+const foldedParents = computed(() => Object.fromEntries(
+  contentTodoLists.value.map(({ id }) => [id, new Set(getTodos(id).filter(todo => todo.folded).map(todo => todo.id))]),
+));
+
 const visibleOrdered = computed(() =>
   Object.fromEntries(
     contentTodoLists.value.map((list) => {
       const period = list.id;
       const deferredIds = getDeferredTodoIds(period);
-      const folded = new Set(getTodos(period).filter(todo => todo.folded).map(todo => todo.id));
+      const folded = foldedParents.value[period];
       return [
         period,
         ordered.value[period].filter(todo => {
@@ -2957,6 +2961,7 @@ export type TodoRowActions = typeof rowActions;
         >
           <div class="todo-list-scrollbar">
           <TodoRowsTransition
+            :folded-parents="foldedParents[list.id]"
             :memo="[listEntries[list.id], todoRenderSignatures[list.id], notifyDisplays, editingTodoKey, selectedMenuTodoKey, dragged?.period === list.id ? dragged.id : null, notificationFlashKeys.join('|'), uiText]"
             name="todo-move"
             tag="ul"

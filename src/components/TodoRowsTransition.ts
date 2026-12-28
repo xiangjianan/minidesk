@@ -2,7 +2,7 @@ import { defineComponent, h, onBeforeUnmount, onUpdated, TransitionGroup, withMe
 import type { PropType, VNode } from "vue";
 import { MOTION_DURATION_MEDIUM, MOTION_EASE } from "../state/motion";
 
-export function createTodoLeaveHooks() {
+export function createTodoLeaveHooks(getFoldedParents?: () => ReadonlySet<string> | undefined) {
   const lists = new Map<HTMLElement, { count: number; minHeight: string; height: string }>();
   const rows = new Map<HTMLElement, { list: HTMLElement; top: string }>();
   const animations = new Map<HTMLElement, Animation>();
@@ -22,6 +22,7 @@ export function createTodoLeaveHooks() {
   }
   function finish(element: Element) {
     const row = element as HTMLElement;
+    row.removeAttribute("data-folding-step");
     if (hiddenRows.has(row)) {
       row.style.visibility = hiddenRows.get(row)!;
       hiddenRows.delete(row);
@@ -60,6 +61,11 @@ export function createTodoLeaveHooks() {
       if (row.closest(".is-sort-committing")) {
         hiddenRows.set(row, row.style.visibility);
         row.style.visibility = "hidden";
+        return;
+      }
+      // Folding rows shrink in flow, so the list follows them throughout the fade.
+      if (row.dataset.parentId && getFoldedParents?.()?.has(row.dataset.parentId)) {
+        row.setAttribute("data-folding-step", "");
         return;
       }
       // Hidden empty-state markers have no layout to preserve. Holding their
@@ -113,10 +119,11 @@ export default defineComponent({
   inheritAttrs: false,
   props: {
     memo: { type: Array as PropType<unknown[]>, required: true },
+    foldedParents: Object as PropType<ReadonlySet<string>>,
   },
   setup(props, { attrs, slots }) {
     const cache: VNode[] = [];
-    const { dispose, beforeUpdate, afterUpdate, ...leaveHooks } = createTodoLeaveHooks();
+    const { dispose, beforeUpdate, afterUpdate, ...leaveHooks } = createTodoLeaveHooks(() => props.foldedParents);
     let listElement: HTMLElement | undefined;
     let previousTops = new Map<Element, number>();
     const moveAnimations = new Map<Element, Animation>();
