@@ -5,6 +5,7 @@ import { mergeMarkList, translateMarksForEdit } from "./textMarks";
 export { serializeTextLines, textLinesToText };
 
 const INDENT_UNIT = "    ";
+const SPACED_DATE_PATTERN = /^\d{4}\.\s+(?:0?[1-9]|1[0-2])(?:\s|[./-]|$)/;
 const ORDERED_MARKER_PATTERN = /^(\d+)\.\s+(.*)$/;
 
 export interface EditorState {
@@ -103,7 +104,7 @@ export function renumberOrderedListText(value = ""): string {
     const markerNumber = Number(match[1]);
     // A spaced year/month date can resemble a marker ("2026. 05 launch").
     // Preserve that prose without imposing a maximum length on real lists.
-    const isSpacedDate = /^\d{4}\.\s+(?:0?[1-9]|1[0-2])(?:\s|[./-]|$)/.test(content);
+    const isSpacedDate = SPACED_DATE_PATTERN.test(content);
     const startsList = !isSpacedDate && (markerNumber === 1 || active.has(indent));
     if (!startsList) {
       counters.delete(indent);
@@ -460,6 +461,65 @@ function splitListLine(line: string): ListLineParts {
     depth: getIndentInfo(line).depth,
     content: body.slice(marker.length),
   };
+}
+
+// Preserve dates like "2026. 05 launch" when replacing an existing prefix.
+function listItemParts(line: string): ListLineParts {
+  const parts = splitListLine(line);
+  if (!SPACED_DATE_PATTERN.test(line.trimStart())) return parts;
+  return { ...parts, marker: "", kind: "plain", content: line.slice(parts.indent.length) };
+}
+
+export function setTextareaListStyle(textarea: HTMLTextAreaElement, kind: "numbered" | "bullet"): void {
+  const { value, selectionStart, selectionEnd } = textarea;
+  const range = getSelectedLineRange(value, selectionStart, selectionEnd);
+  const marker = kind === "numbered" ? "1. " : "- ";
+  const lines = value.slice(range.start, range.end).split("\n");
+  const formatted = lines.map(line => {
+    if (lines.length > 1 && !line.trim()) return line;
+    const { indent, content } = listItemParts(line);
+    return indent + marker + content;
+  }).join("\n");
+  textarea.setRangeText(formatted, range.start, range.end, "end");
+  if (selectionStart === selectionEnd) {
+    const { indent, content } = listItemParts(lines[0]);
+    const offset = Math.max(0, content.length - (range.end - selectionStart));
+    const caret = range.start + indent.length + marker.length + offset;
+    textarea.setSelectionRange(caret, caret);
+  }
+}
+
+/** Return only the text to insert. Leave native paste alone outside a list. */
+export function continueListPaste(value: string, range: { start: number; end: number }, pasted: string): string | undefined {
+  const block = pasted.replace(/\r\n?/g, "\n");
+  if (!block.includes("\n") || !block.trim()) return;
+  const line = getLineAt(value, range.start);
+  const prefix = value.slice(line.start, range.start);
+  const onBlank = !prefix.trim();
+  const context = onBlank ? getPreviousPhysicalLine(value, line.start) : prefix;
+  if (!context) return;
+  const { kind, marker, indent, content } = listItemParts(context);
+  if (kind === "plain") return;
+
+  // Fill an empty marker left by Enter. At the end of a populated item,
+  // start a new one. Inline replacements retain the first line's prefix.
+  const append = !onBlank && !!content.trim() && range.start === range.end && range.start === line.end;
+  let number = Number.parseInt(marker, 10);
+  const lines = block.split("\n");
+  if (append && lines[0] !== "") lines.unshift("");
+  // A block inserted at the beginning of another item must not join its text.
+  if (onBlank && range.start === range.end && range.start < line.end && lines.at(-1) !== "") lines.push("");
+  const baseIndent = lines.find(raw => raw.trim())?.match(/^[ \t]*/)?.[0] ?? "";
+  return lines.map((raw, index) => {
+    if (!raw.trim()) return raw;
+    const item = listItemParts(raw);
+    if (index === 0 && !onBlank) return content.trim() ? raw : item.content;
+    // Keep the relative indentation and markers of nested clipboard items.
+    if (item.indent.length > baseIndent.length) return indent + raw.slice(baseIndent.length);
+    const nextMarker = kind === "numbered" ? `${++number}. ` : `${marker[0]} `;
+    const padding = index === 0 && prefix ? indent.slice(prefix.length) : indent;
+    return padding + nextMarker + item.content;
+  }).join("\n");
 }
 
 function moveLineInText(value: string, caret: number, direction: -1 | 1): { text: string; caret: number; ranges: { start: number; end: number; delta: number }[] } | undefined {

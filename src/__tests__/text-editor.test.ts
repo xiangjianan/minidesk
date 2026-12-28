@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   appendContinuingListFormat,
+  continueListPaste,
+  setTextareaListStyle,
   editorStateFromLines,
   editorTextToLines,
   computeCaretRevealScroll,
@@ -30,6 +32,32 @@ function apply(value: string, caret: number, shift = false): { value: string; ca
 // (run by the panel). renumbered() applies that pass so tests can assert the
 // final, user-visible result for the numbered-conversion cases.
 const renumbered = renumberOrderedListText;
+
+describe("notebook list styles", () => {
+  it("replaces only markers, retaining indentation, blank lines and dates", () => {
+    const input = textareaWith("1. one\n    - two\n\n2026. 05 launch", 0);
+    input.select();
+    setTextareaListStyle(input, "bullet");
+    expect(input.value).toBe("- one\n    - two\n\n- 2026. 05 launch");
+  });
+
+  it("keeps nested clipboard items and separates the following list item", () => {
+    const value = "1. one\n2. last";
+    const start = value.indexOf("2.");
+    const block = continueListPaste(value, { start, end: start }, "- two\n    - nested\n3. three");
+    expect(renumbered(value.slice(0, start) + block + value.slice(start)))
+      .toBe("1. one\n2. two\n    - nested\n3. three\n4. last");
+  });
+
+  it.each([
+    ["plain", "one\ntwo"],
+    ["1. one", "two"],
+    ["2026. 05 launch", "one\ntwo"],
+    ["- one\n\n", "two\nthree"],
+  ])("preserves native paste for %j and %j", (value, block) => {
+    expect(continueListPaste(value, { start: value.length, end: value.length }, block)).toBeUndefined();
+  });
+});
 
 describe("numbered list line breaks", () => {
   it("keeps an existing marker when splitting a joined list item", () => {

@@ -14,6 +14,7 @@ const tooltipStub = {
 
 /** 右键菜单「格式」组在 menuDropdownStub 里被拍平后的文案序列（子级 + 孙级按渲染顺序，分隔项渲染为空文案）。 */
 const FORMAT_GROUP_LABELS = [
+  "设置编号", "数字编号", "短横线编号",
   "格式",
   "背景色", "琥珀", "玫红", "翠绿", "天蓝", "紫罗兰", "", "清除背景色",
   "文字颜色", "琥珀", "玫红", "翠绿", "天蓝", "紫罗兰", "", "恢复默认",
@@ -64,6 +65,79 @@ describe("TextPanel", () => {
       else Reflect.deleteProperty(navigator, "clipboard");
     }
   }
+
+  it("sets numbering on the current line or selected lines and keeps marks and undo", async () => {
+    const wrapper = mount(TextPanel, {
+      attachTo: document.body,
+      props: { titleId: "n", title: "Notes", lines: [
+        { text: "one", indent: 0 }, { text: "- two", indent: 0, marks: [{ type: "bold", start: 2, end: 5 }] },
+        { text: "three", indent: 0 },
+      ] },
+      global: { stubs: { Dropdown: menuDropdownStub, NDropdown: menuDropdownStub } },
+    });
+    const input = wrapper.get("textarea");
+    const target = input.element;
+    target.focus();
+    target.setSelectionRange(1, 10);
+    await input.trigger("select");
+    await flushPromises();
+    document.querySelector<HTMLButtonElement>('.selection-toolbar button[aria-label="设置编号"]')!.click();
+    await flushPromises();
+    await wrapper.get('[data-key="list-numbered"]').trigger("click");
+    expect(target.value).toBe("1. one\n2. two\nthree");
+    expect(wrapper.emitted("update")?.at(-1)?.[0]).toMatchObject([
+      { text: "1. one" }, { text: "2. two", marks: [{ type: "bold", start: 3, end: 6 }] }, { text: "three" },
+    ]);
+    await input.trigger("keydown", { key: "z", ctrlKey: true });
+    expect(target.value).toBe("one\n- two\nthree");
+    target.setSelectionRange(2, 2);
+    await input.trigger("select");
+    await input.trigger("contextmenu");
+    await wrapper.get('[data-key="list-bullet"]').trigger("click");
+    expect(target.value).toBe("- one\n- two\nthree");
+    expect(target.selectionStart).toBe(4);
+    wrapper.unmount();
+  });
+
+  it.each([
+    ["1. one", "two\r\n- three", "1. one\n2. two\n3. three"],
+    ["    - one\n    - ", "two\nthree", "    - one\n    - two\n    - three"],
+    ["1. one\n", "two\n3. three", "1. one\n2. two\n3. three"],
+  ])("continues list paste after %j in one undo step", async (value, pasted, expected) => {
+    const wrapper = mount(TextPanel, { props: {
+      titleId: "n", title: "Notes", lines: value.split("\n").map(text => ({ text, indent: 0 })),
+    } });
+    const input = wrapper.get("textarea");
+    await input.trigger("click");
+    input.element.setSelectionRange(value.length, value.length);
+    await input.trigger("paste", { clipboardData: { getData: () => pasted } });
+    expect(input.element.value).toBe(expected);
+    expect(input.element.selectionStart).toBe(expected.length);
+    await input.trigger("keydown", { key: "z", ctrlKey: true });
+    expect(input.element.value).toBe(value);
+    wrapper.unmount();
+  });
+
+  it.each(["header", "context"])("continues numbered clipboard text from the %s menu", async (entry) => {
+    await withClipboard(async () => {
+      vi.mocked(navigator.clipboard.readText).mockResolvedValue("two\nthree");
+      const wrapper = mount(TextPanel, {
+        props: { titleId: "n", title: "Notes", lines: [{ text: "1. one", indent: 0 }] },
+        global: { stubs: { Dropdown: menuDropdownStub, NDropdown: menuDropdownStub } },
+      });
+      const input = wrapper.get("textarea");
+      if (entry === "header") {
+        await (wrapper.vm as unknown as { appendPaste: () => Promise<void> }).appendPaste();
+      } else {
+        input.element.setSelectionRange(6, 6);
+        await input.trigger("contextmenu");
+        await wrapper.get('[data-key="paste"]').trigger("click");
+        await flushPromises();
+      }
+      expect(input.element.value).toBe("1. one\n2. two\n3. three");
+      wrapper.unmount();
+    });
+  });
 
   it("shows selection actions and applies bold to the selected text", async () => {
     guardSelectionOrigin(document);

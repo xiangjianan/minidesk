@@ -10,7 +10,7 @@ import {
   Trash2 as TrashOutline,
   Scissors as CutOutline,
 } from "lucide-vue-next";
-import { Bold, Paintbrush, RemoveFormatting, Strikethrough, Underline } from "lucide-vue-next";
+import { Bold, ListMinus, ListOrdered, Paintbrush, RemoveFormatting, Strikethrough, Underline } from "lucide-vue-next";
 import { POLISH_STYLE_ENTRIES } from "../state/polishStyles";
 import SparklesOutlineIcon from "./SparklesOutlineIcon.vue";
 import type { LineItem, MarkColor, TextMark } from "../types";
@@ -19,6 +19,7 @@ import { getUiText } from "../state/i18n";
 import type { AppLanguage } from "../types";
 import {
   computeCaretRevealScroll,
+  continueListPaste,
   editorStateFromLines,
   getLineTextStartOffset,
   handleTextareaTab,
@@ -29,6 +30,7 @@ import {
   moveCaretToLineBoundary,
   moveTextareaLineWithMarks,
   renumberOrderedListText,
+  setTextareaListStyle,
 } from "../utils/textEditor";
 import { clearMarksInRange, MARK_COLORS, toggleMarkInRange, buildMirrorSegments, translateMarksForEdit, type MirrorSegment } from "../utils/textMarks";
 import { createExclusiveContextMenu } from "../utils/contextMenu";
@@ -347,6 +349,11 @@ function applyFormatShortcut(textarea: HTMLTextAreaElement, shortcut: FormatShor
   finishFormatChange(textarea, range.end);
 }
 
+const listStyleOptions = computed<DropdownOption[]>(() => [
+  { label: uiText.value.common.numberedList, key: "list-numbered", icon: renderIcon(ListOrdered) },
+  { label: uiText.value.common.dashList, key: "list-bullet", icon: renderIcon(ListMinus) },
+]);
+
 const menuOptions = computed<DropdownOption[]>(() => {
   const options: DropdownOption[] = [];
   const target = menu.value?.target;
@@ -366,6 +373,10 @@ const menuOptions = computed<DropdownOption[]>(() => {
         children: POLISH_STYLE_ENTRIES.map(({ key, labelKey }) => ({ label: uiText.value.common[labelKey], key })),
       });
     }
+    options.push({
+      label: uiText.value.common.listStyle, key: "list-style",
+      icon: renderIcon(ListOrdered), children: listStyleOptions.value,
+    });
     {
       options.push({
         label: uiText.value.common.format,
@@ -1106,7 +1117,8 @@ function scheduleToolbarMenuClose(): void {
   }
 }
 
-function openToolbarMenu(event: MouseEvent, kind: "highlight" | "color" | "polish"): void {
+type ToolbarMenu = "highlight" | "color" | "list" | "polish";
+function openToolbarMenu(event: MouseEvent, kind: ToolbarMenu): void {
   cancelToolbarMenuClose();
   const target = textareaRef.value;
   if (!target) return;
@@ -1115,10 +1127,13 @@ function openToolbarMenu(event: MouseEvent, kind: "highlight" | "color" | "polis
   menu.value = { x: rect.left, y: rect.bottom, anchor: event.currentTarget as HTMLElement, target, selectionText: selectedTextareaText(target) };
   toolbarMenuKind.value = kind;
 }
-const toolbarMenuKind = ref<"highlight" | "color" | "polish" | null>(null);
-const activeMenuOptions = computed<DropdownOption[]>(() => toolbarMenuKind.value === "polish"
-  ? POLISH_STYLE_ENTRIES.map(({ key, labelKey }) => ({ label: uiText.value.common[labelKey], key }))
-  : toolbarMenuKind.value ? buildColorSubmenu(toolbarMenuKind.value) : menuOptions.value);
+const toolbarMenuKind = ref<ToolbarMenu | null>(null);
+const activeMenuOptions = computed<DropdownOption[]>(() => {
+  const kind = toolbarMenuKind.value;
+  if (kind === "list") return listStyleOptions.value;
+  if (kind === "polish") return POLISH_STYLE_ENTRIES.map(({ key, labelKey }) => ({ label: uiText.value.common[labelKey], key }));
+  return kind ? buildColorSubmenu(kind) : menuOptions.value;
+});
 function toolbarBold(): void {
   if (textareaRef.value) applyFormatFromMenu("format-bold", textareaRef.value);
 }
@@ -1257,6 +1272,14 @@ async function handleMenuSelect(key: string): Promise<void> {
     await polishSelection(target, selectionText, polishStyle);
     return;
   }
+  if ((key === "list-numbered" || key === "list-bullet") && target) {
+    const range = getTextSelectionRange(target);
+    if (!editing.value || target.readOnly) startEditingFromTextarea(target);
+    target.setSelectionRange(range.start, range.end);
+    setTextareaListStyle(target, key === "list-numbered" ? "numbered" : "bullet");
+    finishTextEdit(target, range);
+    return;
+  }
   if (key.startsWith("format-") && target) {
     applyFormatFromMenu(key, target);
     return;
@@ -1310,6 +1333,17 @@ function deleteTextSelection(target: HTMLTextAreaElement): void {
   emit("update", linesFromEditorState(text.value, editorMarks.value));
 }
 
+function handleListPaste(event: ClipboardEvent): void {
+  if (!editing.value || event.defaultPrevented) return;
+  const target = event.currentTarget as HTMLTextAreaElement;
+  const range = readSelection(target);
+  const replacement = continueListPaste(target.value, range, event.clipboardData?.getData("text/plain") ?? "");
+  if (replacement === undefined) return;
+  event.preventDefault();
+  target.setRangeText(replacement, range.start, range.end, "end");
+  finishTextEdit(target, range);
+}
+
 async function pasteTextFromClipboard(target: HTMLTextAreaElement, range = getTextSelectionRange(target), appendOnNewLine = false): Promise<void> {
   if (!editing.value || target.readOnly) startEditingFromTextarea(target);
   const revision = editorRevision;
@@ -1317,7 +1351,9 @@ async function pasteTextFromClipboard(target: HTMLTextAreaElement, range = getTe
   const probe = await probeClipboardForTextPaste(getOwnerWindow());
   if (isUnmounted || editorRevision !== revision) return;
   if (probe.kind === "text") {
-    target.setRangeText(probe.text, range.start, range.end, "end");
+    const replacement = continueListPaste(target.value, range, probe.text);
+    target.setRangeText(replacement ?? probe.text, range.start, range.end, "end");
+    if (replacement !== undefined) appendOnNewLine = false;
   } else if (!pasteWithBrowserCommand(target, range)) {
     // 剪贴板没有文字（或是图片）：不再静默返回，出对应气泡——图片还给出去向
     //（Ctrl+V 会贴到贴图区）。
@@ -1332,9 +1368,12 @@ async function pasteTextFromClipboard(target: HTMLTextAreaElement, range = getTe
     target.setRangeText("\n", range.start, range.start, "end");
     target.setSelectionRange(end + 1, end + 1);
   }
+  finishTextEdit(target, range);
+}
+
+function finishTextEdit(target: HTMLTextAreaElement, range: EditorSelection): void {
   normalizeTextareaText(target, range);
-  lastTextSelection.value = null;
-  collapseSelection(target, target.selectionEnd ?? 0);
+  finishFormatChange(target, target.selectionEnd);
   emit("update", linesFromEditorState(text.value, editorMarks.value));
 }
 
@@ -1394,14 +1433,12 @@ function insertTextsAtSelection(
   const { range } = landing;
   if (!editing.value || target.readOnly) startEditingFromTextarea(target);
   target.setSelectionRange(range.start, range.end);
+  const block = texts.join("\n");
   const replacement = mode === "replace"
     ? polishedSelectionForRange(landing.baseline, range, texts)
-    : textBlockForRange(landing.baseline, range, texts.join("\n"));
+    : continueListPaste(landing.baseline, range, block) ?? textBlockForRange(landing.baseline, range, block);
   target.setRangeText(replacement, range.start, range.end, "end");
-  normalizeTextareaText(target, range);
-  lastTextSelection.value = null;
-  collapseSelection(target, target.selectionEnd ?? target.selectionStart ?? 0);
-  emit("update", linesFromEditorState(text.value, editorMarks.value));
+  finishTextEdit(target, range);
 }
 
 /** 整理结果是整行条目：插入点落在既有行中间时在块前后补换行，避免把整理结果拼进行内。 */
@@ -1653,6 +1690,7 @@ function restoreSelection(textarea: HTMLTextAreaElement, selection: { start: num
         :inputmode="editing ? 'text' : 'none'"
         :draggable="canDragSelectedText"
         spellcheck="false"
+        @paste="handleListPaste"
         @beforeinput="handleBeforeInput"
         @compositionstart="compositionStart = snapshot()"
         @compositionend="finishComposition"
@@ -1680,6 +1718,7 @@ function restoreSelection(textarea: HTMLTextAreaElement, selection: { start: num
         <button type="button" :aria-label="uiText.common.highlight" :title="uiText.common.highlight" @mouseenter="openToolbarMenu($event, 'highlight')" @click="openToolbarMenu($event, 'highlight')"><span class="selection-color-icon selection-background-icon" aria-hidden="true">A</span></button>
         <button type="button" :aria-label="uiText.common.textColor" :title="uiText.common.textColor" @mouseenter="openToolbarMenu($event, 'color')" @click="openToolbarMenu($event, 'color')"><span class="selection-color-icon selection-foreground-icon" aria-hidden="true">A</span></button>
         <button type="button" :aria-label="uiText.common.bold" :title="uiText.common.bold" @mouseenter="closeColorMenu" @click="toolbarBold"><Bold :size="16" /></button>
+        <button type="button" :aria-label="uiText.common.listStyle" :title="uiText.common.listStyle" @mouseenter="closeColorMenu" @click="openToolbarMenu($event, 'list')"><ListOrdered :size="16" /></button>
         <button v-if="polish" type="button" :aria-label="uiText.common.smartPolish" :title="uiText.common.smartPolish" @mouseenter="closeColorMenu" @click="openToolbarMenu($event, 'polish')"><SparklesOutlineIcon class="selection-toolbar-icon" /><span>{{ uiText.common.smartPolish }}</span></button>
       </div>
     </Teleport>
