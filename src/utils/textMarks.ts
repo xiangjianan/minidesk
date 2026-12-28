@@ -317,16 +317,18 @@ function isRangeFullyMarked(
   return isGapExempt(text, covered, range.end);
 }
 
-/** 清除选区内指定 type（不传 color = 该 type 全部颜色）的 marks，边界外保留。 */
+/** 一次清除选区内指定的一个或多个标注类型，保留选区外的部分。 */
 export function clearMarksInRange(
   marks: TextMark[],
   range: { start: number; end: number },
-  type?: MarkType,
+  type?: MarkType | MarkType[],
   color?: MarkColor,
 ): TextMark[] {
   const result: TextMark[] = [];
   for (const mark of marks) {
-    const hits = mark.end > range.start && mark.start < range.end && sameMarkKind(mark, type, color);
+    const hits = mark.end > range.start && mark.start < range.end && (Array.isArray(type)
+      ? type.some(kind => sameMarkKind(mark, kind, color))
+      : sameMarkKind(mark, type, color));
     if (!hits) {
       result.push(mark);
       continue;

@@ -250,6 +250,10 @@ const MARK_COLOR_LABEL_KEYS = {
   violet: "markColorViolet",
 } as const;
 
+function restoreDefaultOption(key: string): DropdownOption {
+  return { key, label: uiText.value.common.restoreDefault, icon: renderIcon(RotateCcw) };
+}
+
 /** 「高亮 / 文字颜色」共用的色板子菜单：5 色 + 清除项。色点用 icon 槽渲染，label 保持纯字符串。 */
 function buildColorSubmenu(type: "highlight" | "color"): DropdownOption[] {
   return [
@@ -259,10 +263,7 @@ function buildColorSubmenu(type: "highlight" | "color"): DropdownOption[] {
       icon: () => h("span", { class: `mark-swatch mark-swatch-${color}` }),
     })),
     { type: "divider", key: `format-${type}-divider` },
-    {
-      label: type === "highlight" ? uiText.value.common.clearHighlight : uiText.value.common.defaultColor,
-      key: `format-${type}-clear`,
-    },
+    restoreDefaultOption(`format-${type}-clear`),
   ];
 }
 
@@ -312,6 +313,10 @@ function applyFormatFromMenu(key: string, target: HTMLTextAreaElement): void {
   };
   if (key === "format-clear-all") {
     apply(clearMarksInRange(editorMarks.value, range));
+    return;
+  }
+  if (key === "format-style-clear") {
+    apply(clearMarksInRange(editorMarks.value, range, textStyles.map(style => style.type)));
     return;
   }
   if (key === "format-highlight-clear") {
@@ -367,7 +372,7 @@ function applyFormatShortcut(textarea: HTMLTextAreaElement, shortcut: FormatShor
 const listStyleOptions = computed<DropdownOption[]>(() => [
   { label: uiText.value.common.numberedList, key: "list-numbered", icon: renderIcon(ListOrdered) },
   { label: uiText.value.common.dashList, key: "list-bullet", icon: renderIcon(ListMinus) },
-  { label: uiText.value.common.defaultListStyle, key: "list-plain", icon: renderIcon(RotateCcw) },
+  restoreDefaultOption("list-plain"),
 ]);
 
 const menuOptions = computed<DropdownOption[]>(() => {
@@ -1147,7 +1152,7 @@ function openToolbarMenu(event: MouseEvent, kind: ToolbarMenu): void {
 const toolbarMenuKind = ref<ToolbarMenu | null>(null);
 const activeMenuOptions = computed<DropdownOption[]>(() => {
   const kind = toolbarMenuKind.value;
-  if (kind === "style") return textStyleOptions.value;
+  if (kind === "style") return [...textStyleOptions.value, restoreDefaultOption("format-style-clear")];
   if (kind === "list") return listStyleOptions.value;
   if (kind === "polish") return POLISH_STYLE_ENTRIES.map(({ key, labelKey }) => ({ label: uiText.value.common[labelKey], key }));
   return kind ? buildColorSubmenu(kind) : menuOptions.value;

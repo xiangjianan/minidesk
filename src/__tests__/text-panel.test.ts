@@ -16,7 +16,7 @@ const tooltipStub = {
 const FORMAT_GROUP_LABELS = [
   "设置编号", "数字编号", "短横线编号", "恢复默认",
   "格式",
-  "背景色", "琥珀", "玫红", "翠绿", "天蓝", "紫罗兰", "", "清除背景色",
+  "背景色", "琥珀", "玫红", "翠绿", "天蓝", "紫罗兰", "", "恢复默认",
   "文字颜色", "琥珀", "玫红", "翠绿", "天蓝", "紫罗兰", "", "恢复默认",
   "加粗", "斜体", "下划线", "中划线", "", "清除全部格式",
 ];
@@ -191,7 +191,7 @@ describe("TextPanel", () => {
       const button = document.querySelector<HTMLButtonElement>('.selection-toolbar button[aria-label="加粗"]')!;
       button.dispatchEvent(new MouseEvent("mouseenter"));
       await wrapper.vm.$nextTick();
-      expect(wrapper.findAll(".dropdown-option").map(item => item.text())).toEqual(["加粗", "斜体", "下划线", "中划线"]);
+      expect(wrapper.findAll(".dropdown-option").map(item => item.text())).toEqual(["加粗", "斜体", "下划线", "中划线", "恢复默认"]);
       expect([input.element.selectionStart, input.element.selectionEnd]).toEqual([1, 4]);
       await wrapper.get(`[data-key="format-${type}"]`).trigger("click");
       expect(wrapper.get(`.text-mirror:not(.text-selection-mirror) .mark-${type}`).text()).toBe("ell");
@@ -199,6 +199,40 @@ describe("TextPanel", () => {
       expect(input.element.value).toBe("hello");
       await input.trigger("keydown", { key: "z", ctrlKey: true });
       expect(wrapper.find(`.mark-${type}`).exists()).toBe(false);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it("resets only the four text styles in the selection and undoes them together", async () => {
+    const styles = (["bold", "italic", "underline", "strike"] as const).map(type => ({ type, start: 0, end: 5 }));
+    const colors = [
+      { type: "highlight", color: "rose", start: 0, end: 5 },
+      { type: "color", color: "blue", start: 0, end: 5 },
+    ] as const;
+    const lines: LineItem[] = [{ text: "hello", indent: 0, marks: [...colors, ...styles] }];
+    const wrapper = mount(TextPanel, {
+      attachTo: document.body, props: { titleId: "n", title: "Notes", lines },
+      global: { stubs: { Dropdown: menuDropdownStub, NDropdown: menuDropdownStub } },
+    });
+    try {
+      const input = wrapper.get("textarea");
+      input.element.focus();
+      input.element.setSelectionRange(1, 4);
+      await input.trigger("select");
+      await flushPromises();
+      const button = document.querySelector<HTMLButtonElement>('.selection-toolbar button[aria-label="加粗"]')!;
+      button.dispatchEvent(new MouseEvent("mouseenter"));
+      await wrapper.vm.$nextTick();
+      await wrapper.get('[data-key="format-style-clear"]').trigger("click");
+      expect(wrapper.emitted("update")).toHaveLength(1);
+      expect(wrapper.emitted("update")?.[0][0]).toEqual([{ text: "hello", indent: 0, marks: [
+        ...styles.map(mark => ({ ...mark, end: 1 })),
+        ...colors,
+        ...styles.map(mark => ({ ...mark, start: 4 })),
+      ] }]);
+      await input.trigger("keydown", { key: "z", ctrlKey: true });
+      expect(wrapper.emitted("update")?.at(-1)?.[0]).toEqual(lines);
     } finally {
       wrapper.unmount();
     }
